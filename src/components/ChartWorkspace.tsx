@@ -474,6 +474,10 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       x: number;
       y: number;
     } | null>(null);
+    const [isHoveringPriceScale, setIsHoveringPriceScale] = useState(false);
+    const isHoveringPriceScaleRef = useRef(false);
+    const [isHoveringBottomNavZone, setIsHoveringBottomNavZone] = useState(false);
+    const isHoveringBottomNavZoneRef = useRef(false);
     const [ctxSubmenu, setCtxSubmenu] = useState<'none' | 'template' | 'order' | 'visibility'>(
       'none'
     );
@@ -4519,6 +4523,40 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     };
 
     const handleWrapperMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+      // Track exact TradingView localized hover zones (Price Axis for USDT/A/L, Bottom-Center for Zoom/Scroll/Reset)
+      const wrapRect = wrapperRef.current?.getBoundingClientRect();
+      if (wrapRect && wrapRect.width > 0 && wrapRect.height > 0) {
+        const relX = e.clientX - wrapRect.left;
+        const relY = e.clientY - wrapRect.top;
+        const placement = chartSettingsRef.current.scales.scalesPlacement;
+        const scaleW = Math.max(58, chartRef.current?.priceScale(placement).width() || rightScaleWidth || 66);
+
+        const inPriceScale =
+          relY >= 0 &&
+          relY <= wrapRect.height - 24 &&
+          (placement === 'left'
+            ? relX >= 0 && relX <= scaleW
+            : relX >= wrapRect.width - scaleW && relX <= wrapRect.width);
+        if (isHoveringPriceScaleRef.current !== inPriceScale) {
+          isHoveringPriceScaleRef.current = inPriceScale;
+          setIsHoveringPriceScale(inPriceScale);
+        }
+
+        const plotLeft = placement === 'left' ? scaleW : 0;
+        const plotWidth = Math.max(0, wrapRect.width - scaleW);
+        const plotCenterX = plotLeft + plotWidth / 2;
+        const halfNavZone = Math.min(180, Math.max(115, plotWidth * 0.22));
+        const inBottomNav =
+          !inPriceScale &&
+          relY >= wrapRect.height - 125 &&
+          relY <= wrapRect.height - 26 &&
+          Math.abs(relX - plotCenterX) <= halfNavZone;
+        if (isHoveringBottomNavZoneRef.current !== inBottomNav) {
+          isHoveringBottomNavZoneRef.current = inBottomNav;
+          setIsHoveringBottomNavZone(inBottomNav);
+        }
+      }
+
       if (draggingAlertRef.current) return;
 
       const clearAlertHoverIfNeeded = () => {
@@ -4649,6 +4687,14 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     };
 
     const handleWrapperMouseLeave = () => {
+      if (isHoveringPriceScaleRef.current) {
+        isHoveringPriceScaleRef.current = false;
+        setIsHoveringPriceScale(false);
+      }
+      if (isHoveringBottomNavZoneRef.current) {
+        isHoveringBottomNavZoneRef.current = false;
+        setIsHoveringBottomNavZone(false);
+      }
       if (hoveredDrawingIdRef.current !== null) {
         hoveredDrawingIdRef.current = null;
         redrawOverlay();
@@ -6971,34 +7017,42 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             );
           })()}
 
-          {/* Top-Right Price Axis Currency Selector Box (USDT v) */}
+          {/* Top-Right Price Axis Currency Selector Box (USDT v) — visible ONLY when hovering Price Axis */}
           <div
             data-ui-overlay="true"
             style={{
               width: `${Math.max(58, rightScaleWidth)}px`,
               ...(chartSettings.scales.scalesPlacement === 'left' ? { left: 0 } : { right: 0 }),
             }}
-            className="absolute top-[4px] z-10 flex items-center justify-center pointer-events-none"
+            className={`absolute top-[4px] z-20 flex items-center justify-center transition-opacity duration-150 ${
+              isHoveringPriceScale
+                ? 'opacity-100 pointer-events-auto'
+                : 'opacity-0 pointer-events-none'
+            }`}
           >
             <button
               type="button"
               onClick={() => onOpenChartSettings('scales')}
               title="Price Scale & Currency Settings"
-              className="pointer-events-auto h-[24px] px-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-app)]/95 hover:bg-[var(--bg-hover)] text-[12px] font-normal text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+              className="h-[24px] px-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-app)]/95 hover:bg-[var(--bg-hover)] text-[12px] font-normal text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer transition-colors"
             >
               <span>{symbol.endsWith('USDT') ? 'USDT' : symbol.endsWith('USD') ? 'USD' : 'Quote'}</span>
               <TvChevronDownIcon className="w-[7px] h-[4px] text-[var(--text-muted)]" />
             </button>
           </div>
 
-          {/* Hover-Revealed Price Axis Bottom [A] (Auto) & [L] (Log) Toggle Buttons (Exact TradingView Match) */}
+          {/* Price Axis Bottom [A] (Auto) & [L] (Log) Toggle Buttons — visible ONLY when hovering Price Axis */}
           <div
             data-ui-overlay="true"
             style={{
               width: `${Math.max(58, rightScaleWidth)}px`,
               ...(chartSettings.scales.scalesPlacement === 'left' ? { left: 0 } : { right: 0 }),
             }}
-            className="absolute bottom-[31px] z-20 flex items-center justify-center gap-1 opacity-0 group-hover/chart:opacity-100 focus-within:opacity-100 transition-opacity duration-150"
+            className={`absolute bottom-[31px] z-20 flex items-center justify-center gap-1 transition-opacity duration-150 ${
+              isHoveringPriceScale
+                ? 'opacity-100 pointer-events-auto'
+                : 'opacity-0 pointer-events-none'
+            }`}
           >
             <button
               type="button"
@@ -7033,14 +7087,24 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             </button>
           </div>
 
-          {/* Floating Bottom-Center Chart Navigation Bar (Exact TradingView Hover Controls) */}
+          {/* Floating Bottom-Center Chart Navigation Bar — visible ONLY when cursor enters bottom-center zone */}
           {!isReplayMode && effectiveCandles.length > 2 && (
             <div
               data-ui-overlay="true"
-              className="absolute bottom-[46px] left-1/2 -translate-x-1/2 z-20 opacity-0 group-hover/chart:opacity-100 focus-within:opacity-100 transition-opacity duration-150 flex items-center gap-[6px] pointer-events-none"
+              style={{
+                left:
+                  chartSettings.scales.scalesPlacement === 'left'
+                    ? `calc(50% + ${Math.max(58, rightScaleWidth) / 2}px)`
+                    : `calc(50% - ${Math.max(58, rightScaleWidth) / 2}px)`,
+              }}
+              className={`absolute bottom-[46px] -translate-x-1/2 z-20 transition-opacity duration-150 flex items-center gap-[6px] ${
+                isHoveringBottomNavZone
+                  ? 'opacity-100 pointer-events-auto'
+                  : 'opacity-0 pointer-events-none'
+              }`}
             >
               {/* Zoom Out / Zoom In Pair */}
-              <div className="pointer-events-auto flex items-center gap-[2px]">
+              <div className="flex items-center gap-[2px]">
                 <button
                   type="button"
                   onClick={() => applyZoomRange(savedZoomRef.current.visibleBars * 1.35)}
@@ -7062,7 +7126,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
               </div>
 
               {/* Scroll Left / Scroll Right Pair */}
-              <div className="pointer-events-auto flex items-center gap-[2px]">
+              <div className="flex items-center gap-[2px]">
                 <button
                   type="button"
                   onClick={() => {
@@ -7108,7 +7172,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                 }}
                 title="Reset chart view"
                 aria-label="Reset chart view"
-                className="pointer-events-auto w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+                className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
               >
                 <NavResetViewIcon className="w-[16px] h-[16px]" />
               </button>
