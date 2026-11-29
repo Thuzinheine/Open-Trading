@@ -4930,38 +4930,58 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
               )}
 
               {chartSettings.statusLine.openMarketStatus && (
-                <span
-                  className={`inline-flex items-center gap-[5px] h-[18px] px-[6px] rounded-[4px] text-[11px] font-normal leading-none ${
-                    isReplayMode
-                      ? 'bg-[var(--amber)]/15 text-[var(--amber)]'
-                      : wsStatus === 'live'
-                      ? 'bg-[#089981]/14 text-[#056656] dark:text-[#22ab94]'
-                      : wsStatus === 'connecting'
-                      ? 'bg-[var(--amber)]/15 text-[var(--amber)]'
-                      : 'bg-[var(--down)]/15 text-[var(--down)]'
-                  }`}
-                >
+                <div className="inline-flex items-center gap-[2px] rounded-full overflow-hidden select-none">
                   <span
-                    className={`w-[6px] h-[6px] rounded-full shrink-0 ${
+                    className={`inline-flex items-center h-[18px] pl-[2px] pr-[6px] rounded-[2px] text-[12px] leading-[16px] font-normal whitespace-nowrap ${
                       isReplayMode
-                        ? 'bg-[var(--amber)]'
+                        ? 'bg-[var(--amber)]/15 text-[var(--amber)]'
                         : wsStatus === 'live'
-                        ? 'bg-[#089981]'
+                        ? 'bg-[#089981]/14 text-[#056656] dark:text-[#22ab94]'
                         : wsStatus === 'connecting'
-                        ? 'bg-[var(--amber)]'
-                        : 'bg-[var(--down)]'
+                        ? 'bg-[var(--amber)]/15 text-[var(--amber)]'
+                        : 'bg-[var(--down)]/15 text-[var(--down)]'
                     }`}
-                  />
-                  <span>
-                    {isReplayMode
-                      ? 'Replay'
-                      : wsStatus === 'live'
-                      ? 'Open'
-                      : wsStatus === 'connecting'
-                      ? 'Connecting'
-                      : 'Offline'}
+                  >
+                    <svg
+                      viewBox="0 0 18 18"
+                      className="w-[18px] h-[18px] shrink-0"
+                      aria-hidden="true"
+                    >
+                      <path fill="currentColor" d="M9 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8" />
+                    </svg>
+                    <span className="ml-[2px]">
+                      {isReplayMode
+                        ? 'Replay'
+                        : wsStatus === 'live'
+                        ? 'Open'
+                        : wsStatus === 'connecting'
+                        ? 'Connecting'
+                        : 'Offline'}
+                    </span>
                   </span>
-                </span>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenChartSettings('symbol')}
+                    title="Indicative data — Get real-time market data"
+                    className="group/rt inline-flex items-center h-[18px] pl-[2px] pr-0 rounded-[2px] bg-[#c2185b]/12 dark:bg-[#e91e63]/20 text-[#b71c5c] dark:text-[#f48fb1] text-[12px] leading-[16px] font-normal whitespace-nowrap cursor-pointer"
+                  >
+                    <svg
+                      viewBox="0 0 18 18"
+                      className="w-[18px] h-[18px] shrink-0"
+                      aria-hidden="true"
+                    >
+                      <path
+                        fill="currentColor"
+                        d="M14 9.78q-.7 2.77-2.57 2.77-.9 0-2.5-.5a9 9 0 0 0-2.26-.53q-.95 0-1.45 1.03H4q.2-1.15.88-1.96t1.59-.81q.96 0 2.6.52 1.64.5 2.3.51 1.1 0 1.45-1.03zm0-4.43q-.7 2.78-2.57 2.78-.9 0-2.5-.51a9 9 0 0 0-2.26-.52q-.95 0-1.45 1.03H4q.2-1.15.88-1.96t1.59-.82q.96 0 2.6.53a9 9 0 0 0 2.3.5q1.1 0 1.45-1.03z"
+                      />
+                    </svg>
+                    <span className="ml-[2px]">Indicative data</span>
+                    <span className="ml-[6px] h-[18px] px-[6px] rounded-full bg-[#b71c5c] group-hover/rt:bg-[#9c154d] text-white text-[12px] leading-[16px] font-normal inline-flex items-center transition-colors">
+                      Get real-time
+                    </span>
+                  </button>
+                </div>
               )}
 
               {legendBar &&
