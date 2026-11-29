@@ -133,6 +133,7 @@ export interface ChartWorkspaceHandle {
   takeSnapshot: () => void;
   captureSnapshot: () => Promise<SnapshotCaptureResult | null>;
   setScaleMode: (mode: ScaleMode) => void;
+  toggleScaleMode: (mode: 'log' | 'pct') => void;
 }
 
 interface ChartWorkspaceProps {
@@ -406,9 +407,11 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     const onUpdateAlertPriceRef = useRef(onUpdateAlertPrice);
     onUpdateAlertPriceRef.current = onUpdateAlertPrice;
 
-    // UI states
-    const [scaleMode, setScaleMode] = useState<ScaleMode>('auto');
+    // UI states (Auto Scale + Logarithmic ON by default just like TradingView)
+    const [scaleMode, setScaleMode] = useState<ScaleMode>('log');
+    const [scalePriceChartOnly, setScalePriceChartOnly] = useState(false);
     const [scaleMenuOpen, setScaleMenuOpen] = useState(false);
+    const [scaleSubmenu, setScaleSubmenu] = useState<'none' | 'labels' | 'lines'>('none');
     const scaleMenuRef = useRef<HTMLDivElement>(null);
     const [goToDateOpen, setGoToDateOpen] = useState(false);
     const [goToDateVal, setGoToDateVal] = useState<string>(() =>
@@ -1491,6 +1494,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         },
         rightPriceScale: {
           borderColor: isDarkMode ? '#2a2e39' : '#e0e3eb',
+          mode: PriceScaleMode.Logarithmic,
           autoScale: true,
           minimumWidth: 66,
           scaleMargins: { top: 0.06, bottom: 0.07 },
@@ -2108,12 +2112,16 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         bbMidSeriesRef.current,
         bbLowerSeriesRef.current,
       ].forEach((s) => {
-        s?.applyOptions({ priceScaleId: targetScaleId, lastValueVisible: false });
+        s?.applyOptions({
+          priceScaleId: targetScaleId,
+          lastValueVisible: false,
+          autoscaleInfoProvider: scalePriceChartOnly ? () => null : undefined,
+        });
       });
 
       drawEmaCloud();
       requestAnimationFrame(() => updateCountdownPos());
-    }, [chartSettings, isDarkMode, chartType, scaleMode, activeTool, symbol, interval, isReplayMode, drawEmaCloud, updateCountdownPos]);
+    }, [chartSettings, isDarkMode, chartType, scaleMode, scalePriceChartOnly, activeTool, symbol, interval, isReplayMode, drawEmaCloud, updateCountdownPos]);
 
     // Update all series data & STRICTLY PRESERVE PER-COIN ZOOM/POSITION across coin & timeframe switches
     useEffect(() => {
@@ -2945,8 +2953,16 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
     const applyScaleMode = useCallback(
       (mode: ScaleMode) => {
-        setScaleMode(mode);
         const chart = chartRef.current;
+        if (mode === 'auto') {
+          if (chart) {
+            chart
+              .priceScale(chartSettings.scales.scalesPlacement)
+              .applyOptions({ autoScale: true });
+          }
+          return;
+        }
+        setScaleMode(mode);
         if (!chart) return;
         const priceMode =
           mode === 'pct'
@@ -2956,10 +2972,31 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             : mode === 'indexed100'
             ? PriceScaleMode.IndexedTo100
             : PriceScaleMode.Normal;
-        const isAuto = mode === 'auto' ? true : chartSettings.scales.autoScale;
         chart
           .priceScale(chartSettings.scales.scalesPlacement)
-          .applyOptions({ mode: priceMode, autoScale: isAuto });
+          .applyOptions({ mode: priceMode, autoScale: chartSettings.scales.autoScale });
+      },
+      [chartSettings.scales.autoScale, chartSettings.scales.scalesPlacement]
+    );
+
+    const toggleScaleMode = useCallback(
+      (mode: 'log' | 'pct') => {
+        setScaleMode((prev) => {
+          const next: ScaleMode = prev === mode ? 'regular' : mode;
+          const chart = chartRef.current;
+          if (chart) {
+            const priceMode =
+              next === 'pct'
+                ? PriceScaleMode.Percentage
+                : next === 'log'
+                ? PriceScaleMode.Logarithmic
+                : PriceScaleMode.Normal;
+            chart
+              .priceScale(chartSettings.scales.scalesPlacement)
+              .applyOptions({ mode: priceMode, autoScale: chartSettings.scales.autoScale });
+          }
+          return next;
+        });
       },
       [chartSettings.scales.autoScale, chartSettings.scales.scalesPlacement]
     );
@@ -2970,6 +3007,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       zoomOut: () => applyZoomRange(savedZoomRef.current.visibleBars * 1.35),
       setVisibleBars: (bars: number) => applyZoomRange(bars),
       setScaleMode: (mode: ScaleMode) => applyScaleMode(mode),
+      toggleScaleMode: (mode: 'log' | 'pct') => toggleScaleMode(mode),
       fitContent: () => {
         chartRef.current?.timeScale().fitContent();
       },
@@ -7281,43 +7319,53 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           >
             <button
               type="button"
-              onClick={() => setScaleMenuOpen((v) => !v)}
+              onClick={() => {
+                setScaleMenuOpen((v) => !v);
+                setScaleSubmenu('none');
+              }}
               title="Price Scale Settings"
               className={`w-[26px] h-[26px] rounded inline-flex items-center justify-center transition-colors cursor-pointer ${
                 scaleMenuOpen
-                  ? 'bg-[var(--bg-hover)] text-[var(--accent)]'
+                  ? 'bg-[var(--bg-hover)] text-[var(--text-main)]'
                   : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
               }`}
             >
-              <HexSettingsIcon className="w-[16.5px] h-[16.5px]" />
+              <HexSettingsIcon className="w-[17px] h-[17px]" />
             </button>
 
             {scaleMenuOpen && (
               <div
+                onMouseLeave={() => setScaleSubmenu('none')}
                 className={`absolute ${
                   chartSettings.scales.scalesPlacement === 'left' ? 'left-1' : 'right-1'
-                } bottom-7 w-64 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1.5 z-50 text-xs text-[var(--text-main)]`}
+                } bottom-[30px] w-[240px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[6px] shadow-[0_2px_12px_rgba(0,0,0,0.18)] py-[6px] z-50 text-[14px] leading-[20px] font-normal text-[var(--text-main)] select-none`}
               >
+                {/* Group 1: Auto, Lock ratio, Scale price chart only, Invert */}
                 <button
                   type="button"
+                  onMouseEnter={() => setScaleSubmenu('none')}
                   onClick={() => {
                     const next = !chartSettings.scales.autoScale;
                     onUpdateChartSettings({
                       ...chartSettings,
                       scales: { ...chartSettings.scales, autoScale: next },
                     });
+                    if (next) applyScaleMode('auto');
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-4 inline-flex justify-center">
-                    {chartSettings.scales.autoScale && <Check className="w-3.5 h-3.5" />}
+                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                    {chartSettings.scales.autoScale && (
+                      <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                    )}
                   </span>
-                  <span className="flex-1">Auto (fits data to screen)</span>
+                  <span className="flex-1 truncate">Auto (fits data to screen)</span>
                 </button>
 
                 <button
                   type="button"
+                  onMouseEnter={() => setScaleSubmenu('none')}
                   onClick={() => {
                     onUpdateChartSettings({
                       ...chartSettings,
@@ -7328,16 +7376,36 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                     });
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-4 inline-flex justify-center">
-                    {chartSettings.scales.lockPriceToBarRatio && <Check className="w-3.5 h-3.5" />}
+                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                    {chartSettings.scales.lockPriceToBarRatio && (
+                      <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                    )}
                   </span>
-                  <span className="flex-1">Lock price to bar ratio</span>
+                  <span className="flex-1 truncate">Lock price to bar ratio</span>
                 </button>
 
                 <button
                   type="button"
+                  onMouseEnter={() => setScaleSubmenu('none')}
+                  onClick={() => {
+                    setScalePriceChartOnly((v) => !v);
+                    setScaleMenuOpen(false);
+                  }}
+                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                >
+                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                    {scalePriceChartOnly && (
+                      <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                    )}
+                  </span>
+                  <span className="flex-1 truncate">Scale price chart only</span>
+                </button>
+
+                <button
+                  type="button"
+                  onMouseEnter={() => setScaleSubmenu('none')}
                   onClick={() => {
                     onUpdateChartSettings({
                       ...chartSettings,
@@ -7348,17 +7416,22 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                     });
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-4 inline-flex justify-center">
-                    {chartSettings.scales.invertScale && <Check className="w-3.5 h-3.5" />}
+                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                    {chartSettings.scales.invertScale && (
+                      <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                    )}
                   </span>
-                  <span className="flex-1">Invert scale</span>
-                  <span className="text-[11px] text-[var(--text-muted)]">Alt + I</span>
+                  <span className="flex-1 truncate">Invert scale</span>
+                  <span className="text-[12px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                    Alt + I
+                  </span>
                 </button>
 
-                <div className="border-t border-[var(--border)] my-1" />
+                <div className="border-t border-[var(--border)] my-[6px]" />
 
+                {/* Group 2: Regular, Percent, Indexed to 100, Logarithmic */}
                 {(
                   [
                     { id: 'regular', label: 'Regular', shortcut: '' },
@@ -7375,18 +7448,19 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                     <button
                       key={item.id}
                       type="button"
+                      onMouseEnter={() => setScaleSubmenu('none')}
                       onClick={() => {
                         applyScaleMode(item.id);
                         setScaleMenuOpen(false);
                       }}
-                      className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                      className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                     >
-                      <span className="w-4 inline-flex justify-center">
-                        {active && <Check className="w-3.5 h-3.5" />}
+                      <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                        {active && <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />}
                       </span>
-                      <span className="flex-1">{item.label}</span>
+                      <span className="flex-1 truncate">{item.label}</span>
                       {item.shortcut && (
-                        <span className="text-[11px] text-[var(--text-muted)]">
+                        <span className="text-[12px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
                           {item.shortcut}
                         </span>
                       )}
@@ -7394,10 +7468,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                   );
                 })}
 
-                <div className="border-t border-[var(--border)] my-1" />
+                <div className="border-t border-[var(--border)] my-[6px]" />
 
+                {/* Group 3: Move scale to left/right */}
                 <button
                   type="button"
+                  onMouseEnter={() => setScaleSubmenu('none')}
                   onClick={() => {
                     onUpdateChartSettings({
                       ...chartSettings,
@@ -7409,18 +7485,237 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                     });
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-4" />
-                  <span className="flex-1">
+                  <span className="w-[26px] shrink-0" />
+                  <span className="flex-1 truncate">
                     {chartSettings.scales.scalesPlacement === 'left'
                       ? 'Move scale to right'
                       : 'Move scale to left'}
                   </span>
                 </button>
 
+                <div className="border-t border-[var(--border)] my-[6px]" />
+
+                {/* Group 4: Labels >, Lines >, Plus button */}
+                <div
+                  className="relative"
+                  onMouseEnter={() => setScaleSubmenu('labels')}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setScaleSubmenu((prev) => (prev === 'labels' ? 'none' : 'labels'))
+                    }
+                    className={`w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors ${
+                      scaleSubmenu === 'labels' ? 'bg-[var(--bg-hover)]' : ''
+                    }`}
+                  >
+                    <span className="w-[26px] shrink-0" />
+                    <span className="flex-1 truncate">Labels</span>
+                    <ChevronRight className="w-[14px] h-[14px] text-[var(--text-main)] ml-2 shrink-0" strokeWidth={1.6} />
+                  </button>
+
+                  {scaleSubmenu === 'labels' && (
+                    <div
+                      className={`absolute top-[-6px] ${
+                        chartSettings.scales.scalesPlacement === 'left'
+                          ? 'left-full ml-[2px]'
+                          : 'right-full mr-[2px]'
+                      } w-[224px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[6px] shadow-[0_2px_12px_rgba(0,0,0,0.18)] py-[6px] z-50 text-[14px]`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateChartSettings({
+                            ...chartSettings,
+                            scales: {
+                              ...chartSettings.scales,
+                              symbolLabel:
+                                chartSettings.scales.symbolLabel === 'hidden'
+                                  ? 'value_line'
+                                  : 'hidden',
+                            },
+                          });
+                        }}
+                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                      >
+                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                          {chartSettings.scales.symbolLabel !== 'hidden' && (
+                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                          )}
+                        </span>
+                        <span className="flex-1 truncate">Symbol last price</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateChartSettings({
+                            ...chartSettings,
+                            scales: {
+                              ...chartSettings.scales,
+                              indicatorsLabel:
+                                chartSettings.scales.indicatorsLabel === 'hidden'
+                                  ? 'value'
+                                  : 'hidden',
+                            },
+                          });
+                        }}
+                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                      >
+                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                          {chartSettings.scales.indicatorsLabel !== 'hidden' && (
+                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                          )}
+                        </span>
+                        <span className="flex-1 truncate">Indicators value</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateChartSettings({
+                            ...chartSettings,
+                            scales: {
+                              ...chartSettings.scales,
+                              countdownToBarClose: !chartSettings.scales.countdownToBarClose,
+                            },
+                          });
+                        }}
+                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                      >
+                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                          {chartSettings.scales.countdownToBarClose && (
+                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                          )}
+                        </span>
+                        <span className="flex-1 truncate">Countdown to bar close</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateChartSettings({
+                            ...chartSettings,
+                            scales: {
+                              ...chartSettings.scales,
+                              noOverlappingLabels: !chartSettings.scales.noOverlappingLabels,
+                            },
+                          });
+                        }}
+                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                      >
+                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                          {chartSettings.scales.noOverlappingLabels && (
+                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                          )}
+                        </span>
+                        <span className="flex-1 truncate">No overlapping labels</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  className="relative"
+                  onMouseEnter={() => setScaleSubmenu('lines')}
+                >
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setScaleSubmenu((prev) => (prev === 'lines' ? 'none' : 'lines'))
+                    }
+                    className={`w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors ${
+                      scaleSubmenu === 'lines' ? 'bg-[var(--bg-hover)]' : ''
+                    }`}
+                  >
+                    <span className="w-[26px] shrink-0" />
+                    <span className="flex-1 truncate">Lines</span>
+                    <ChevronRight className="w-[14px] h-[14px] text-[var(--text-main)] ml-2 shrink-0" strokeWidth={1.6} />
+                  </button>
+
+                  {scaleSubmenu === 'lines' && (
+                    <div
+                      className={`absolute top-[-6px] ${
+                        chartSettings.scales.scalesPlacement === 'left'
+                          ? 'left-full ml-[2px]'
+                          : 'right-full mr-[2px]'
+                      } w-[224px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[6px] shadow-[0_2px_12px_rgba(0,0,0,0.18)] py-[6px] z-50 text-[14px]`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateChartSettings({
+                            ...chartSettings,
+                            scales: {
+                              ...chartSettings.scales,
+                              symbolLabel:
+                                chartSettings.scales.symbolLabel === 'value_line'
+                                  ? 'value'
+                                  : 'value_line',
+                            },
+                          });
+                        }}
+                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                      >
+                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                          {chartSettings.scales.symbolLabel === 'value_line' && (
+                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                          )}
+                        </span>
+                        <span className="flex-1 truncate">Price line</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateChartSettings({
+                            ...chartSettings,
+                            scales: {
+                              ...chartSettings.scales,
+                              highLowLines:
+                                chartSettings.scales.highLowLines === 'hidden'
+                                  ? 'value_line'
+                                  : 'hidden',
+                            },
+                          });
+                        }}
+                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                      >
+                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                          {chartSettings.scales.highLowLines !== 'hidden' && (
+                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                          )}
+                        </span>
+                        <span className="flex-1 truncate">High and low price</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onUpdateChartSettings({
+                            ...chartSettings,
+                            scales: {
+                              ...chartSettings.scales,
+                              bidAskLines:
+                                chartSettings.scales.bidAskLines === 'hidden'
+                                  ? 'value_line'
+                                  : 'hidden',
+                            },
+                          });
+                        }}
+                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                      >
+                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                          {chartSettings.scales.bidAskLines !== 'hidden' && (
+                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                          )}
+                        </span>
+                        <span className="flex-1 truncate">Bid and ask</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
+                  onMouseEnter={() => setScaleSubmenu('none')}
                   onClick={() => {
                     onUpdateChartSettings({
                       ...chartSettings,
@@ -7431,28 +7726,33 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                     });
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-4 inline-flex justify-center">
-                    {chartSettings.scales.plusButton && <Check className="w-3.5 h-3.5" />}
+                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                    {chartSettings.scales.plusButton && (
+                      <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                    )}
                   </span>
-                  <span className="flex-1">Plus button</span>
+                  <span className="flex-1 truncate">Plus button</span>
                 </button>
 
-                <div className="border-t border-[var(--border)] my-1" />
+                <div className="border-t border-[var(--border)] my-[6px]" />
 
+                {/* Group 5: More settings... */}
                 <button
                   type="button"
+                  onMouseEnter={() => setScaleSubmenu('none')}
                   onClick={() => {
                     setScaleMenuOpen(false);
+                    setScaleSubmenu('none');
                     onOpenChartSettings('scales');
                   }}
-                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 font-medium cursor-pointer"
+                  className="w-full h-[34px] pl-[8px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-4 inline-flex justify-center">
-                    <HexSettingsIcon className="w-3.5 h-3.5" />
+                  <span className="w-[28px] shrink-0 inline-flex items-center justify-start">
+                    <HexSettingsIcon className="w-[19px] h-[19px]" />
                   </span>
-                  <span>More settings...</span>
+                  <span className="flex-1 truncate">More settings...</span>
                 </button>
               </div>
             )}

@@ -16,6 +16,15 @@ export interface ToolGroup {
   tools: ToolDefinition[];
 }
 
+const Tv28Icon: React.FC<{ children: React.ReactNode; className?: string }> = ({
+  children,
+  className = 'w-[28px] h-[28px]',
+}) => (
+  <svg viewBox="0 0 28 28" className={className} aria-hidden="true">
+    {children}
+  </svg>
+);
+
 const SvgIcon: React.FC<{ children: React.ReactNode; className?: string }> = ({
   children,
   className = 'w-[24px] h-[24px]',
@@ -34,15 +43,16 @@ const SvgIcon: React.FC<{ children: React.ReactNode; className?: string }> = ({
 );
 
 /**
- * Exact 8 top-level Drawing Tool Groups matching the TradingView Left Toolbox screenshot 1:1:
+ * Exact 8 top-level Drawing Tool Groups matching TradingView Left Toolbox 1:1
+ * with verbatim 28x28 official TradingView SVG paths:
  * 1. Crosshair
- * 2. Trendline (diagonal + 2 hollow end circles)
- * 3. Fib Retracement (4 horizontal lines, hollow circle right of line 2 & left of line 4)
- * 4. Patterns (XABCD 5-node geometric web)
- * 5. Projection / Long Position (monochrome L between horizontal lines with 2 left circles)
- * 6. Brush (curved teardrop artist paintbrush)
- * 7. Text (serif T with hanging top serifs and foot)
- * 8. Icons / Markers (smiley face circle)
+ * 2. Trendline
+ * 3. Fib Retracement
+ * 4. Patterns (XABCD)
+ * 5. Projection / Long Position
+ * 6. Brush
+ * 7. Text (serif T)
+ * 8. Icons / Markers (smiley face)
  */
 export const TOOL_GROUPS: ToolGroup[] = [
   {
@@ -56,12 +66,12 @@ export const TOOL_GROUPS: ToolGroup[] = [
         shortcut: 'Esc',
         section: 'CURSORS',
         renderIcon: (c) => (
-          <SvgIcon className={c}>
-            <line x1="12" y1="4.5" x2="12" y2="9.2" />
-            <line x1="12" y1="14.8" x2="12" y2="19.5" />
-            <line x1="4.5" y1="12" x2="9.2" y2="12" />
-            <line x1="14.8" y1="12" x2="19.5" y2="12" />
-          </SvgIcon>
+          <Tv28Icon className={c}>
+            <g fill="currentColor">
+              <path d="M18 15h8v-1h-8z" />
+              <path d="M14 18v8h1v-8zM14 3v8h1v-8zM3 15h8v-1h-8z" />
+            </g>
+          </Tv28Icon>
         ),
       },
       {
@@ -97,11 +107,12 @@ export const TOOL_GROUPS: ToolGroup[] = [
         shortcut: 'Alt + T',
         section: 'LINES',
         renderIcon: (c) => (
-          <SvgIcon className={c}>
-            <line x1="6.4" y1="17.6" x2="17.6" y2="6.4" />
-            <circle cx="5.2" cy="18.8" r="1.75" fill="var(--bg-surface)" />
-            <circle cx="18.8" cy="5.2" r="1.75" fill="var(--bg-surface)" />
-          </SvgIcon>
+          <Tv28Icon className={c}>
+            <g fill="currentColor" fillRule="nonzero">
+              <path d="M7.354 21.354l14-14-.707-.707-14 14z" />
+              <path d="M22.5 7c.828 0 1.5-.672 1.5-1.5s-.672-1.5-1.5-1.5-1.5.672-1.5 1.5.672 1.5 1.5 1.5zm0 1c-1.381 0-2.5-1.119-2.5-2.5s1.119-2.5 2.5-2.5 2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5zM5.5 24c.828 0 1.5-.672 1.5-1.5s-.672-1.5-1.5-1.5-1.5.672-1.5 1.5.672 1.5 1.5 1.5zm0 1c-1.381 0-2.5-1.119-2.5-2.5s1.119-2.5 2.5-2.5 2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5z" />
+            </g>
+          </Tv28Icon>
         ),
       },
       {
@@ -275,15 +286,15 @@ export const TOOL_GROUPS: ToolGroup[] = [
         shortcut: 'Alt + F',
         section: 'FIBONACCI',
         renderIcon: (c) => (
-          <SvgIcon className={c}>
-            {/* Exact TradingView 4-line Fib icon: circle on line 2 (right) & line 4 (left) */}
-            <line x1="4" y1="6" x2="20" y2="6" />
-            <line x1="4" y1="10" x2="17" y2="10" />
-            <line x1="4" y1="14" x2="20" y2="14" />
-            <line x1="7" y1="18" x2="20" y2="18" />
-            <circle cx="18.6" cy="10" r="1.65" fill="var(--bg-surface)" />
-            <circle cx="5.4" cy="18" r="1.65" fill="var(--bg-surface)" />
-          </SvgIcon>
+          <Tv28Icon className={c}>
+            <g fill="currentColor" fillRule="nonzero">
+              <path d="M3 5h22v-1h-22z" />
+              <path d="M3 17h22v-1h-22z" />
+              <path d="M3 11h19.5v-1h-19.5z" />
+              <path d="M5.5 23h19.5v-1h-19.5z" />
+              <path d="M3.5 24c.828 0 1.5-.672 1.5-1.5s-.672-1.5-1.5-1.5-1.5.672-1.5 1.5.672 1.5 1.5 1.5zm0 1c-1.381 0-2.5-1.119-2.5-2.5s1.119-2.5 2.5-2.5 2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5zM24.5 12c.828 0 1.5-.672 1.5-1.5s-.672-1.5-1.5-1.5-1.5.672-1.5 1.5.672 1.5 1.5 1.5zm0 1c-1.381 0-2.5-1.119-2.5-2.5s1.119-2.5 2.5-2.5 2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5z" />
+            </g>
+          </Tv28Icon>
         ),
       },
       {
@@ -314,20 +325,12 @@ export const TOOL_GROUPS: ToolGroup[] = [
         label: 'XABCD Pattern / Path',
         section: 'PATTERNS',
         renderIcon: (c) => (
-          <SvgIcon className={c}>
-            {/* Exact TradingView 5-node XABCD Harmonic Pattern icon */}
-            <line x1="5.5" y1="18.5" x2="8.2" y2="7" />
-            <line x1="8.2" y1="7" x2="12" y2="12.5" />
-            <line x1="12" y1="12.5" x2="16.5" y2="7.5" />
-            <line x1="16.5" y1="7.5" x2="19" y2="17" />
-            <line x1="5.5" y1="18.5" x2="12" y2="12.5" />
-            <line x1="12" y1="12.5" x2="19" y2="17" />
-            <circle cx="5.5" cy="18.5" r="1.55" fill="var(--bg-surface)" />
-            <circle cx="8.2" cy="7" r="1.55" fill="var(--bg-surface)" />
-            <circle cx="12" cy="12.5" r="1.55" fill="var(--bg-surface)" />
-            <circle cx="16.5" cy="7.5" r="1.55" fill="var(--bg-surface)" />
-            <circle cx="19" cy="17" r="1.55" fill="var(--bg-surface)" />
-          </SvgIcon>
+          <Tv28Icon className={c}>
+            <g fill="currentColor" fillRule="nonzero">
+              <path d="M20.449 8.505l2.103 9.112.974-.225-2.103-9.112zM13.943 14.011l7.631 4.856.537-.844-7.631-4.856zM14.379 11.716l4.812-3.609-.6-.8-4.812 3.609zM10.96 13.828l-4.721 6.744.819.573 4.721-6.744zM6.331 20.67l2.31-13.088-.985-.174-2.31 13.088zM9.041 7.454l1.995 3.492.868-.496-1.995-3.492z" />
+              <path d="M8.5 7c.828 0 1.5-.672 1.5-1.5s-.672-1.5-1.5-1.5-1.5.672-1.5 1.5.672 1.5 1.5 1.5zm0 1c-1.381 0-2.5-1.119-2.5-2.5s1.119-2.5 2.5-2.5 2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5zM5.5 24c.828 0 1.5-.672 1.5-1.5s-.672-1.5-1.5-1.5-1.5.672-1.5 1.5.672 1.5 1.5 1.5zm0 1c-1.381 0-2.5-1.119-2.5-2.5s1.119-2.5 2.5-2.5 2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5zM12.5 14c.828 0 1.5-.672 1.5-1.5s-.672-1.5-1.5-1.5-1.5.672-1.5 1.5.672 1.5 1.5 1.5zm0 1c-1.381 0-2.5-1.119-2.5-2.5s1.119-2.5 2.5-2.5 2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5zM20.5 8c.828 0 1.5-.672 1.5-1.5s-.672-1.5-1.5-1.5-1.5.672-1.5 1.5.672 1.5 1.5 1.5zm0 1c-1.381 0-2.5-1.119-2.5-2.5s1.119-2.5 2.5-2.5 2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5zM23.5 21c.828 0 1.5-.672 1.5-1.5s-.672-1.5-1.5-1.5-1.5.672-1.5 1.5.672 1.5 1.5 1.5zm0 1c-1.381 0-2.5-1.119-2.5-2.5s1.119-2.5 2.5-2.5 2.5 1.119 2.5 2.5-1.119 2.5-2.5 2.5z" />
+            </g>
+          </Tv28Icon>
         ),
       },
       {
@@ -355,15 +358,12 @@ export const TOOL_GROUPS: ToolGroup[] = [
         label: 'Long position',
         section: 'PROJECTION',
         renderIcon: (c) => (
-          <SvgIcon className={c}>
-            {/* Exact TradingView monochrome Projection [o--- / L / --- / o---] icon */}
-            <line x1="7.5" y1="6.2" x2="19.5" y2="6.2" />
-            <line x1="5.5" y1="14.2" x2="19.5" y2="14.2" />
-            <line x1="7.5" y1="18.2" x2="19.5" y2="18.2" />
-            <path d="M11.6 8.3v3.9h2.7" />
-            <circle cx="5.7" cy="6.2" r="1.6" fill="var(--bg-surface)" />
-            <circle cx="5.7" cy="18.2" r="1.6" fill="var(--bg-surface)" />
-          </SvgIcon>
+          <Tv28Icon className={c}>
+            <path
+              fill="currentColor"
+              d="M5.5 20c1.2 0 2.22.86 2.45 2H25v1H7.95a2.5 2.5 0 1 1-2.45-3m0 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3M25 18H5v-1h20zm-11-4h3v1h-4V9h1zM5.5 4c1.2 0 2.22.86 2.45 2H25v1H7.95A2.5 2.5 0 1 1 5.5 4m0 1a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3"
+            />
+          </Tv28Icon>
         ),
       },
       {
@@ -415,13 +415,12 @@ export const TOOL_GROUPS: ToolGroup[] = [
         label: 'Brush',
         section: 'BRUSHES',
         renderIcon: (c) => (
-          <SvgIcon className={c}>
-            {/* Exact TradingView teardrop artist paintbrush */}
-            <path d="M4.2 18.8c3.6.3 6.9-.6 8.3-2.6 1.1-1.6.5-3.6-1-4.5-1.5-.9-3.3-.3-4.1 1.2-1 1.8-1.1 4.1-3.2 5.9z" />
-            <path d="M12.2 12.2l1.8-1.9c.7-.7 1.2-1.8.8-2.6" />
-            <path d="M14.3 13.4l5.2-4.6" />
-            <path d="M12.2 12.2l2.1 1.2" />
-          </SvgIcon>
+          <Tv28Icon className={c}>
+            <g fill="currentColor" fillRule="nonzero">
+              <path d="M1.789 23l.859-.854.221-.228c.18-.19.38-.409.597-.655.619-.704 1.238-1.478 1.815-2.298.982-1.396 1.738-2.776 2.177-4.081 1.234-3.667 5.957-4.716 8.923-1.263 3.251 3.785-.037 9.38-5.379 9.38h-9.211zm9.211-1c4.544 0 7.272-4.642 4.621-7.728-2.45-2.853-6.225-2.015-7.216.931-.474 1.408-1.273 2.869-2.307 4.337-.599.852-1.241 1.653-1.882 2.383l-.068.078h6.853z" />
+              <path d="M18.182 6.002l-1.419 1.286c-1.031.935-1.075 2.501-.096 3.48l1.877 1.877c.976.976 2.553.954 3.513-.045l5.65-5.874-.721-.693-5.65 5.874c-.574.596-1.507.609-2.086.031l-1.877-1.877c-.574-.574-.548-1.48.061-2.032l1.419-1.286-.672-.741z" />
+            </g>
+          </Tv28Icon>
         ),
       },
       {
@@ -480,12 +479,12 @@ export const TOOL_GROUPS: ToolGroup[] = [
         label: 'Text',
         section: 'ANNOTATIONS',
         renderIcon: (c) => (
-          <SvgIcon className={c}>
-            {/* Exact TradingView serif T with hanging top serifs & foot */}
-            <path d="M6.2 7.8V5.8h11.6v2" />
-            <line x1="12" y1="5.8" x2="12" y2="18.4" />
-            <line x1="9.2" y1="18.4" x2="14.8" y2="18.4" />
-          </SvgIcon>
+          <Tv28Icon className={c}>
+            <path
+              fill="currentColor"
+              d="M8 6.5c0-.28.22-.5.5-.5H14v16h-2v1h5v-1h-2V6h5.5c.28 0 .5.22.5.5V9h1V6.5c0-.83-.67-1.5-1.5-1.5h-12C7.67 5 7 5.67 7 6.5V9h1V6.5Z"
+            />
+          </Tv28Icon>
         ),
       },
       {
@@ -510,13 +509,12 @@ export const TOOL_GROUPS: ToolGroup[] = [
         label: 'Price label / Marker',
         section: 'ICONS & LABELS',
         renderIcon: (c) => (
-          <SvgIcon className={c}>
-            {/* Exact TradingView Smiley Face Icon */}
-            <circle cx="12" cy="12" r="7.8" />
-            <circle cx="9.4" cy="10.2" r="0.8" fill="currentColor" stroke="none" />
-            <circle cx="14.6" cy="10.2" r="0.8" fill="currentColor" stroke="none" />
-            <path d="M8.8 14.1a4 4 0 0 0 6.4 0" />
-          </SvgIcon>
+          <Tv28Icon className={c}>
+            <path
+              fill="currentColor"
+              d="M4.05 14a9.95 9.95 0 1 1 19.9 0 9.95 9.95 0 0 1-19.9 0ZM14 3a11 11 0 1 0 0 22 11 11 0 0 0 0-22Zm-3 13.03a.5.5 0 0 1 .64.3 2.5 2.5 0 0 0 4.72 0 .5.5 0 0 1 .94.34 3.5 3.5 0 0 1-6.6 0 .5.5 0 0 1 .3-.64Zm.5-4.53a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm5 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"
+            />
+          </Tv28Icon>
         ),
       },
     ],
@@ -527,14 +525,13 @@ export const MEASURE_TOOL: ToolDefinition = {
   id: 'measure',
   label: 'Measure',
   renderIcon: (c) => (
-    <SvgIcon className={c}>
-      {/* Exact TradingView 45-degree ruler with 4 inner ticks along top-left edge */}
-      <path d="M4.2 16.4L16.4 4.2l3.4 3.4L7.6 19.8 4.2 16.4z" />
-      <line x1="14" y1="6.6" x2="15.5" y2="8.1" />
-      <line x1="11.7" y1="8.9" x2="13.2" y2="10.4" />
-      <line x1="9.4" y1="11.2" x2="10.9" y2="12.7" />
-      <line x1="7.1" y1="13.5" x2="8.6" y2="15" />
-    </SvgIcon>
+    <Tv28Icon className={c}>
+      <path
+        fill="currentColor"
+        d="M2 9.75a1.5 1.5 0 0 0-1.5 1.5v5.5a1.5 1.5 0 0 0 1.5 1.5h24a1.5 1.5 0 0 0 1.5-1.5v-5.5a1.5 1.5 0 0 0-1.5-1.5zm0 1h3v2.5h1v-2.5h3.25v3.9h1v-3.9h3.25v2.5h1v-2.5h3.25v3.9h1v-3.9H22v2.5h1v-2.5h3a.5.5 0 0 1 .5.5v5.5a.5.5 0 0 1-.5.5H2a.5.5 0 0 1-.5-.5v-5.5a.5.5 0 0 1 .5-.5z"
+        transform="rotate(-45 14 14)"
+      />
+    </Tv28Icon>
   ),
 };
 
@@ -542,13 +539,14 @@ export const ZOOM_TOOL: ToolDefinition = {
   id: 'zoom_in',
   label: 'Zoom In (Drag Box)',
   renderIcon: (c) => (
-    <SvgIcon className={c}>
-      {/* Exact TradingView Magnifying Glass + */}
-      <circle cx="10.8" cy="10.8" r="6.1" />
-      <line x1="19.5" y1="19.5" x2="15.3" y2="15.3" />
-      <line x1="10.8" y1="8.1" x2="10.8" y2="13.5" />
-      <line x1="8.1" y1="10.8" x2="13.5" y2="10.8" />
-    </SvgIcon>
+    <Tv28Icon className={c}>
+      <g fill="currentColor">
+        <path d="M17.646 18.354l4 4 .708-.708-4-4z" />
+        <path d="M12.5 21a8.5 8.5 0 1 1 0-17 8.5 8.5 0 0 1 0 17zm0-1a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15z" />
+        <path d="M9 13h7v-1H9z" />
+        <path d="M13 16V9h-1v7z" />
+      </g>
+    </Tv28Icon>
   ),
 };
 

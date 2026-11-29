@@ -1746,12 +1746,12 @@ export default function App() {
         }
         if (k === 'p') {
           e.preventDefault();
-          chartWorkspaceRef.current?.setScaleMode('pct');
+          chartWorkspaceRef.current?.toggleScaleMode('pct');
           return;
         }
         if (k === 'l') {
           e.preventDefault();
-          chartWorkspaceRef.current?.setScaleMode('log');
+          chartWorkspaceRef.current?.toggleScaleMode('log');
           return;
         }
         if (k === 'a') {

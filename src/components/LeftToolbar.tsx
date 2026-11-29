@@ -157,7 +157,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
                     : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
-                {toolDef.renderIcon('w-[25px] h-[25px]')}
+                {toolDef.renderIcon('w-[28px] h-[28px]')}
               </button>
 
               {hasFlyout && (
@@ -211,7 +211,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
                 : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            {MEASURE_TOOL.renderIcon('w-[25px] h-[25px]')}
+            {MEASURE_TOOL.renderIcon('w-[28px] h-[28px]')}
           </button>
         </div>
 
