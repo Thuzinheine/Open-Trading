@@ -17,8 +17,6 @@ import {
   FilePlus2,
   Upload,
   FolderOpen,
-  LayoutGrid,
-  SquarePen,
   ExternalLink,
   Calendar,
   HelpCircle,
@@ -51,6 +49,8 @@ import { CoinLogo, FLAG_COLORS, FlagRibbon, getCoinSector, SplitPrice } from './
 import {
   AppsCircleIcon,
   CornerFullscreenIcon,
+  DetailsAddNoteIcon,
+  DetailsMetricsIcon,
   MoreDotsTvIcon,
   PlusTvIcon,
   RailAiCopilotIcon,
@@ -782,7 +782,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                       listMenuOpen ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]'
                     }`}
                   >
-                    <FlagRibbon color={activeList.color || '#f23645'} size={13} />
+                    <FlagRibbon color={activeList.color || '#f23645'} width={12} height={13} />
                     <span className="max-w-[132px] truncate">{activeList.name}</span>
                     <TvChevronDownIcon
                       className={`w-[8px] h-[4px] text-[var(--text-main)] transition-transform ${
@@ -946,7 +946,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                     title="Add symbol"
                     className="w-[34px] h-[34px] rounded-[6px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer transition-colors"
                   >
-                    <PlusTvIcon className="w-[26px] h-[26px]" />
+                    <PlusTvIcon className="w-[28px] h-[28px]" />
                   </button>
 
                   <button
@@ -959,7 +959,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                       watchlistPrefs.tableView ? 'bg-[var(--bg-active)] text-[var(--accent)]' : 'text-[var(--text-main)]'
                     }`}
                   >
-                    <CornerFullscreenIcon className="w-[26px] h-[26px]" />
+                    <CornerFullscreenIcon className="w-[28px] h-[28px]" />
                   </button>
 
                   {/* (...) More Options Dropdown */}
@@ -1240,7 +1240,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                       }`}
                     >
                       {isSel ? (
-                        <FlagRibbon color={wl.color || '#f23645'} size={11} />
+                        <FlagRibbon color={wl.color || '#f23645'} width={12} height={12} />
                       ) : (
                         <span>{initials}</span>
                       )}
@@ -1500,11 +1500,11 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                         onMouseEnter={() => onPrefetchSymbol?.(w.sym)}
                         onClick={() => onSelectSymbol(w.sym)}
                         style={gridColsStyle}
-                        className={`group relative grid items-center pl-0.5 pr-2 h-[29px] text-[14px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
+                        className={`group relative grid items-center pl-0 pr-2 h-[33px] text-[14px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
                           isDragging ? 'opacity-40' : ''
                         } ${
                           isActive
-                            ? 'ring-1 ring-inset ring-[var(--text-main)]/85 rounded-[3px] bg-[var(--bg-surface)] z-[1]'
+                            ? 'ring-[1.5px] ring-inset ring-[var(--text-main)] rounded-[6px] bg-[var(--bg-surface)] z-[1]'
                             : 'hover:bg-[var(--bg-hover)]'
                         }`}
                       >
@@ -1516,29 +1516,31 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                           <div className="pointer-events-none absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--accent)] z-20" />
                         )}
 
-                        {/* Column 1: Flag + Logo + Symbol/Name */}
-                        <div className="flex items-center gap-1.5 min-w-0 pr-1">
+                        {/* Column 1: Flush Left-Edge Flag (12x13 official) + Logo + Symbol/Name */}
+                        <div className="flex items-center min-w-0 pr-1">
                           <button
                             type="button"
                             onClick={(e) => cycleFlagColor(e, w.sym)}
                             title="Flag symbol (click to cycle color)"
-                            className="w-[14px] h-4 inline-flex items-center justify-center shrink-0 text-[var(--text-muted)] cursor-pointer"
+                            className="w-[15px] h-full inline-flex items-center justify-start shrink-0 text-[var(--text-muted)] cursor-pointer"
                           >
-                            <FlagRibbon color={w.flagColor} size={10} />
+                            <FlagRibbon color={w.flagColor} width={12} height={13} />
                           </button>
 
-                          {watchlistPrefs.showLogo && (
-                            <CoinLogo
-                              symbol={w.sym}
-                              color={w.color}
-                              letter={w.letter}
-                              size={18}
-                            />
-                          )}
+                          <div className="flex items-center gap-[6px] min-w-0">
+                            {watchlistPrefs.showLogo && (
+                              <CoinLogo
+                                symbol={w.sym}
+                                color={w.color}
+                                letter={w.letter}
+                                size={18}
+                              />
+                            )}
 
-                          <span className="font-normal text-[var(--text-main)] truncate">
-                            {watchlistPrefs.symbolDisplay === 'name' ? shortName : w.sym}
-                          </span>
+                            <span className="font-normal text-[var(--text-main)] truncate">
+                              {watchlistPrefs.symbolDisplay === 'name' ? shortName : w.sym}
+                            </span>
+                          </div>
                         </div>
 
                         {/* Column 2: Last Price (Exact TradingView diff-highlighted live digits) */}
@@ -1654,35 +1656,35 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowExtendedDetails((v) => !v)}
-                      title="Toggle 24h High / Low Range"
-                      className={`w-7 h-7 rounded-[4px] inline-flex items-center justify-center cursor-pointer ${
+                      title="Metrics"
+                      className={`w-[32px] h-[32px] rounded-[6px] inline-flex items-center justify-center cursor-pointer transition-colors ${
                         showExtendedDetails
                           ? 'bg-[var(--bg-active)] text-[var(--accent)]'
                           : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                       }`}
                     >
-                      <LayoutGrid className="w-[16px] h-[16px]" strokeWidth={1.5} />
+                      <DetailsMetricsIcon className="w-[28px] h-[28px]" />
                     </button>
                     <button
                       type="button"
                       onClick={() => setNotesOpen((v) => !v)}
-                      title={`Quick notes for ${currentSymbol}`}
-                      className={`w-7 h-7 rounded-[4px] inline-flex items-center justify-center cursor-pointer ${
+                      title={`Add note for ${currentSymbol}`}
+                      className={`w-[32px] h-[32px] rounded-[6px] inline-flex items-center justify-center cursor-pointer transition-colors ${
                         notesOpen || symbolNotes[currentSymbol]
                           ? 'bg-[var(--bg-active)] text-[var(--accent)]'
                           : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                       }`}
                     >
-                      <SquarePen className="w-[16px] h-[16px]" strokeWidth={1.5} />
+                      <DetailsAddNoteIcon className="w-[28px] h-[28px]" />
                     </button>
                     <div className="relative" ref={detailsMoreRef}>
                       <button
                         type="button"
                         onClick={() => setDetailsMoreOpen((v) => !v)}
                         title="More symbol actions"
-                        className="w-7 h-7 rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                        className="w-[32px] h-[32px] rounded-[6px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer transition-colors"
                       >
-                        <MoreDotsTvIcon className="w-[16px] h-[16px]" />
+                        <MoreDotsTvIcon className="w-[18px] h-[18px]" />
                       </button>
                       {detailsMoreOpen && (
                         <div className="absolute right-0 top-8 w-48 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] py-1 z-50 text-[13px] text-[var(--text-main)]">
@@ -2231,25 +2233,30 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
         </aside>
       )}
 
-      {/* Far-Right TradingView Icon Rail (Exact 45px Width, Official 44x44 SVGs) */}
+      {/* Far-Right TradingView Icon Rail (Exact 45px Width, Full Native 44x44 Official SVGs with 3px-inset 8px-radius hover) */}
       <aside className="w-[45px] bg-[var(--bg-surface)] rounded-tl-[4px] flex flex-col items-center py-0.5 justify-between shrink-0 overflow-y-auto overflow-x-hidden">
         {/* Top Rail Icons */}
-        <div className="flex flex-col items-center">
+        <div className="flex flex-col items-center gap-[2px]">
           <button
             type="button"
             onClick={() => handleRailClick('watchlist')}
             title="Watchlist, details, and news"
-            className="w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
             <span
-              className={`w-[36px] h-[36px] rounded-[6px] flex items-center justify-center transition-colors ${
+              className={`absolute inset-[3px] rounded-[8px] transition-colors ${
                 visible && activeTab === 'watchlist'
-                  ? 'bg-[var(--bg-active)] text-[var(--accent)]'
-                  : 'text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)]'
+                  ? 'bg-[var(--bg-hover)]'
+                  : 'group-hover/rail:bg-[var(--bg-hover)]'
               }`}
-            >
-              <WatchlistBookmarkIcon className="w-[36px] h-[36px]" />
-            </span>
+            />
+            <WatchlistBookmarkIcon
+              className={`relative z-[1] w-[44px] h-[44px] transition-colors ${
+                visible && activeTab === 'watchlist'
+                  ? 'text-[var(--text-main)]'
+                  : 'text-[var(--text-main)]'
+              }`}
+            />
           </button>
 
           <button
@@ -2259,16 +2266,15 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
             className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
             <span
-              className={`w-[36px] h-[36px] rounded-[6px] flex items-center justify-center transition-colors ${
+              className={`absolute inset-[3px] rounded-[8px] transition-colors ${
                 visible && activeTab === 'alerts'
-                  ? 'bg-[var(--bg-active)] text-[var(--accent)]'
-                  : 'text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)]'
+                  ? 'bg-[var(--bg-hover)]'
+                  : 'group-hover/rail:bg-[var(--bg-hover)]'
               }`}
-            >
-              <RailAlertsIcon className="w-[36px] h-[36px]" />
-            </span>
+            />
+            <RailAlertsIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
             {activeAlertsCount > 0 && (
-              <span className="absolute top-[7px] right-[7px] w-[7px] h-[7px] rounded-full bg-[var(--down)] border border-[var(--bg-surface)]" />
+              <span className="absolute top-[7px] right-[7px] z-[2] w-[7px] h-[7px] rounded-full bg-[var(--down)] border border-[var(--bg-surface)]" />
             )}
           </button>
 
@@ -2276,42 +2282,39 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
             type="button"
             onClick={() => handleRailClick('orderbook')}
             title="Object tree, Order Book & Market Depth"
-            className="w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
             <span
-              className={`w-[36px] h-[36px] rounded-[6px] flex items-center justify-center transition-colors ${
+              className={`absolute inset-[3px] rounded-[8px] transition-colors ${
                 visible && activeTab === 'orderbook'
-                  ? 'bg-[var(--bg-active)] text-[var(--accent)]'
-                  : 'text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)]'
+                  ? 'bg-[var(--bg-hover)]'
+                  : 'group-hover/rail:bg-[var(--bg-hover)]'
               }`}
-            >
-              <RailObjectTreeIcon className="w-[36px] h-[36px]" />
-            </span>
+            />
+            <RailObjectTreeIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
           </button>
         </div>
 
-        {/* Bottom Rail Icons (Official 44x44 TradingView SVGs, all wired to live features) */}
-        <div className="flex flex-col items-center">
+        {/* Bottom Rail Icons (Full Native 44x44 Official TradingView SVGs) */}
+        <div className="flex flex-col items-center gap-[2px]">
           <button
             type="button"
             onClick={() => onOpenIndicators?.()}
             title="Indicators & Strategies"
-            className="w-[44px] h-[40px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
-            <span className="w-[36px] h-[36px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)] transition-colors">
-              <RailAiCopilotIcon className="w-[36px] h-[36px]" />
-            </span>
+            <span className="absolute inset-[3px] rounded-[8px] group-hover/rail:bg-[var(--bg-hover)] transition-colors" />
+            <RailAiCopilotIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
           </button>
 
           <button
             type="button"
             onClick={onOpenSearch}
             title="Screeners / Symbol Search (Ctrl+K)"
-            className="w-[44px] h-[40px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
-            <span className="w-[36px] h-[36px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)] transition-colors">
-              <RailScreenerIcon className="w-[36px] h-[36px]" />
-            </span>
+            <span className="absolute inset-[3px] rounded-[8px] group-hover/rail:bg-[var(--bg-hover)] transition-colors" />
+            <RailScreenerIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
           </button>
 
           <button
@@ -2324,33 +2327,30 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
               }, 80);
             }}
             title="Pine Screener & Technicals"
-            className="w-[44px] h-[40px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
-            <span className="w-[36px] h-[36px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)] transition-colors">
-              <RailPineScreenerIcon className="w-[36px] h-[36px]" />
-            </span>
+            <span className="absolute inset-[3px] rounded-[8px] group-hover/rail:bg-[var(--bg-hover)] transition-colors" />
+            <RailPineScreenerIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
           </button>
 
           <button
             type="button"
             onClick={() => onOpenIndicators?.()}
             title="Pine Editor & Custom Indicators"
-            className="w-[44px] h-[40px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
-            <span className="w-[36px] h-[36px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)] transition-colors">
-              <RailPineEditorIcon className="w-[36px] h-[36px]" />
-            </span>
+            <span className="absolute inset-[3px] rounded-[8px] group-hover/rail:bg-[var(--bg-hover)] transition-colors" />
+            <RailPineEditorIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
           </button>
 
           <button
             type="button"
             onClick={() => onOpenSettings('events')}
             title="Calendars & Events"
-            className="w-[44px] h-[40px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
-            <span className="w-[36px] h-[36px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)] transition-colors">
-              <RailCalendarIcon className="w-[36px] h-[36px]" />
-            </span>
+            <span className="absolute inset-[3px] rounded-[8px] group-hover/rail:bg-[var(--bg-hover)] transition-colors" />
+            <RailCalendarIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
           </button>
 
           <button
@@ -2361,22 +2361,20 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
               if (!visible) onToggleVisible();
             }}
             title="Community & Live Trades Feed"
-            className="w-[44px] h-[40px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
-            <span className="w-[36px] h-[36px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)] transition-colors">
-              <RailCommunityIcon className="w-[36px] h-[36px]" />
-            </span>
+            <span className="absolute inset-[3px] rounded-[8px] group-hover/rail:bg-[var(--bg-hover)] transition-colors" />
+            <RailCommunityIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
           </button>
 
           <button
             type="button"
             onClick={() => handleRailClick('alerts')}
             title="Notifications"
-            className="w-[44px] h-[40px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
-            <span className="w-[36px] h-[36px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)] transition-colors">
-              <RailNotificationsIcon className="w-[36px] h-[36px]" />
-            </span>
+            <span className="absolute inset-[3px] rounded-[8px] group-hover/rail:bg-[var(--bg-hover)] transition-colors" />
+            <RailNotificationsIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
           </button>
 
           <button
@@ -2390,20 +2388,19 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
               }, 60);
             }}
             title={`Notes & Chats for ${currentSymbol}`}
-            className="w-[44px] h-[40px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
-            <span className="w-[36px] h-[36px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)] transition-colors">
-              <RailChatsIcon className="w-[36px] h-[36px]" />
-            </span>
+            <span className="absolute inset-[3px] rounded-[8px] group-hover/rail:bg-[var(--bg-hover)] transition-colors" />
+            <RailChatsIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
           </button>
 
           <button
             type="button"
             onClick={onToggleTrade}
             title="Products & Paper Trading Panel"
-            className="w-[44px] h-[40px] flex items-center justify-center text-[var(--text-main)] hover:opacity-85 transition-opacity cursor-pointer"
+            className="relative w-[44px] h-[44px] flex items-center justify-center text-[var(--text-main)] hover:opacity-85 transition-opacity cursor-pointer"
           >
-            <AppsCircleIcon className="w-[34px] h-[34px]" />
+            <AppsCircleIcon className="w-[44px] h-[44px]" />
           </button>
 
           <div className="w-[24px] h-px bg-[var(--border)] my-1 shrink-0" />
@@ -2412,11 +2409,10 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
             type="button"
             onClick={() => setShortcutsOpen(true)}
             title="Help Center & Keyboard Shortcuts"
-            className="w-[44px] h-[40px] flex items-center justify-center cursor-pointer group/rail"
+            className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
-            <span className="w-[36px] h-[36px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] group-hover/rail:bg-[var(--bg-hover)] transition-colors">
-              <RailHelpIcon className="w-[36px] h-[36px]" />
-            </span>
+            <span className="absolute inset-[3px] rounded-[8px] group-hover/rail:bg-[var(--bg-hover)] transition-colors" />
+            <RailHelpIcon className="relative z-[1] w-[44px] h-[44px] text-[var(--text-main)]" />
           </button>
         </div>
       </aside>

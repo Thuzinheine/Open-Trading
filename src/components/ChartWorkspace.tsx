@@ -4870,71 +4870,79 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             </div>
           )}
 
-          {/* Chart Legend (Exact TradingView Status Line: 16px Regular Title, Hover Flag/More, 13px OHLC) */}
+          {/* Chart Legend (Exact TradingView Status Line: zero idle gap, bordered hover card with Flag & More, rectangular Open badge, 13px OHLC) */}
           <div
             data-ui-overlay="true"
-            className={`absolute top-2 ${
-              chartSettings.scales.scalesPlacement === 'left' ? 'left-16' : 'left-3'
-            } z-10 pointer-events-none flex flex-col gap-1 max-w-[calc(100%-96px)]`}
+            className={`absolute top-[6px] ${
+              chartSettings.scales.scalesPlacement === 'left' ? 'left-16' : 'left-[10px]'
+            } z-10 pointer-events-none flex flex-col gap-[3px] max-w-[calc(100%-96px)]`}
           >
-            <div className="group/legend pointer-events-auto inline-flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
+            <div className="pointer-events-auto inline-flex items-center flex-wrap gap-x-[6px] gap-y-0.5">
               {(chartSettings.statusLine.logo || chartSettings.statusLine.title) && (
-                <span className="font-normal text-[16px] leading-[22px] text-[var(--text-main)] inline-flex items-center gap-1.5 px-1 -ml-1 rounded-[4px] hover:bg-[var(--bg-hover)]/85 transition-colors">
-                  {chartSettings.statusLine.logo && (
-                    <CoinLogo
-                      symbol={symbol}
-                      color={symbolMeta.color}
-                      letter={symbolMeta.letter}
-                      size={18}
-                    />
-                  )}
-                  {chartSettings.statusLine.title && (
-                    <span>
-                      {chartSettings.statusLine.titleMode === 'ticker'
-                        ? `${symbol} · ${interval.toUpperCase()}`
-                        : chartSettings.statusLine.titleMode === 'description'
-                        ? `${symbolMeta.name} (${symbol}) · ${interval.toUpperCase()} · Binance Spot`
-                        : `${symbolMeta.name} · ${interval.toUpperCase()} · Binance`}
-                    </span>
-                  )}
-                </span>
-              )}
+                <div className="group/title inline-flex items-center h-[26px] pl-[4px] pr-[4px] -ml-[4px] rounded-[6px] border border-transparent hover:border-[var(--border-control)] hover:bg-[var(--bg-surface)] transition-colors">
+                  <span className="font-normal text-[16px] leading-[22px] text-[var(--text-main)] inline-flex items-center gap-[6px]">
+                    {chartSettings.statusLine.logo && (
+                      <CoinLogo
+                        symbol={symbol}
+                        color={symbolMeta.color}
+                        letter={symbolMeta.letter}
+                        size={18}
+                      />
+                    )}
+                    {chartSettings.statusLine.title && (
+                      <span>
+                        {chartSettings.statusLine.titleMode === 'ticker'
+                          ? `${symbol} · ${interval.toUpperCase()}`
+                          : chartSettings.statusLine.titleMode === 'description'
+                          ? `${symbolMeta.name} (${symbol}) · ${interval.toUpperCase()} · Binance Spot`
+                          : `${symbolMeta.name} · ${interval.toUpperCase()} · Binance`}
+                      </span>
+                    )}
+                  </span>
 
-              {/* Hover-revealed Watchlist Flag Ribbon & More (...) Options (Exact TradingView behavior) */}
-              {onToggleSymbolFlag && (
-                <button
-                  type="button"
-                  onClick={onToggleSymbolFlag}
-                  title="Flag symbol"
-                  className="opacity-0 group-hover/legend:opacity-100 focus-visible:opacity-100 inline-flex items-center justify-center w-[22px] h-[22px] rounded-[4px] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] transition-opacity cursor-pointer"
-                >
-                  <FlagRibbon color={symbolMeta.flagColor || '#f23645'} size={12} />
-                </button>
-              )}
+                  {/* Hover-only Flag & More (...) inside the bordered title card — zero layout width when idle */}
+                  <span className="hidden group-hover/title:inline-flex items-center gap-[2px] ml-[6px]">
+                    {onToggleSymbolFlag && (
+                      <button
+                        type="button"
+                        onClick={onToggleSymbolFlag}
+                        title="Flag symbol"
+                        className="inline-flex items-center justify-center w-[22px] h-[22px] rounded-[4px] hover:bg-[var(--bg-hover)] text-[#b2b5be] hover:text-[var(--text-main)] cursor-pointer"
+                      >
+                        <FlagRibbon
+                          color={symbolMeta.flagColor || '#b2b5be'}
+                          width={12}
+                          height={12}
+                        />
+                      </button>
+                    )}
 
-              <button
-                type="button"
-                onClick={() => onOpenChartSettings('symbol')}
-                title={`More options for ${symbolMeta.name}`}
-                className="opacity-0 group-hover/legend:opacity-100 focus-visible:opacity-100 inline-flex items-center justify-center w-[22px] h-[22px] rounded-[4px] hover:bg-[var(--bg-hover)] text-[var(--text-main)] transition-opacity cursor-pointer"
-              >
-                <MoreDotsTvIcon className="w-[16px] h-[16px]" />
-              </button>
+                    <button
+                      type="button"
+                      onClick={() => onOpenChartSettings('symbol')}
+                      title={`More options for ${symbolMeta.name}`}
+                      className="inline-flex items-center justify-center w-[22px] h-[22px] rounded-[4px] hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+                    >
+                      <MoreDotsTvIcon className="w-[16px] h-[16px]" />
+                    </button>
+                  </span>
+                </div>
+              )}
 
               {chartSettings.statusLine.openMarketStatus && (
                 <span
-                  className={`inline-flex items-center gap-1 h-[18px] px-2 rounded-full text-[12px] font-normal leading-none ${
+                  className={`inline-flex items-center gap-[5px] h-[18px] px-[6px] rounded-[4px] text-[11px] font-normal leading-none ${
                     isReplayMode
                       ? 'bg-[var(--amber)]/15 text-[var(--amber)]'
                       : wsStatus === 'live'
-                      ? 'bg-[#089981]/15 text-[#056656] dark:text-[#26a69a]'
+                      ? 'bg-[#089981]/14 text-[#056656] dark:text-[#22ab94]'
                       : wsStatus === 'connecting'
                       ? 'bg-[var(--amber)]/15 text-[var(--amber)]'
                       : 'bg-[var(--down)]/15 text-[var(--down)]'
                   }`}
                 >
                   <span
-                    className={`w-[5px] h-[5px] rounded-full ${
+                    className={`w-[6px] h-[6px] rounded-full shrink-0 ${
                       isReplayMode
                         ? 'bg-[var(--amber)]'
                         : wsStatus === 'live'
@@ -4959,54 +4967,66 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
               {legendBar &&
                 (chartSettings.statusLine.ohlcValues ||
                   chartSettings.statusLine.barChangeValues ||
-                  chartSettings.statusLine.volume) && (
-                  <div className="inline-flex items-center gap-1.5 font-mono-num text-[13px] leading-[18px] text-[var(--text-main)] ml-0.5">
-                    {chartSettings.statusLine.ohlcValues && (
-                      <>
-                        <span>
-                          <span className="font-normal">O</span>
-                          <span className={barDiff >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}>
-                            {fmtPrice(legendBar.open)}
+                  chartSettings.statusLine.volume) && (() => {
+                  const rawOhlcColor =
+                    barDiff >= 0
+                      ? chartSettings.symbol.bordersEnabled
+                        ? chartSettings.symbol.borderUpColor
+                        : chartSettings.symbol.upColor
+                      : chartSettings.symbol.bordersEnabled
+                      ? chartSettings.symbol.borderDownColor
+                      : chartSettings.symbol.downColor;
+                  const ohlcValColor =
+                    isDarkMode &&
+                    (rawOhlcColor.toLowerCase() === '#000000' ||
+                      rawOhlcColor.toLowerCase() === '#131722')
+                      ? 'var(--text-main)'
+                      : rawOhlcColor;
+                  return (
+                    <div className="inline-flex items-center gap-[6px] font-mono-num text-[13px] leading-[18px] text-[var(--text-main)]">
+                      {chartSettings.statusLine.ohlcValues && (
+                        <>
+                          <span>
+                            <span className="font-normal">O</span>
+                            <span style={{ color: ohlcValColor }}>
+                              {fmtPrice(legendBar.open)}
+                            </span>
                           </span>
-                        </span>
-                        <span>
-                          <span className="font-normal">H</span>
-                          <span className={barDiff >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}>
-                            {fmtPrice(legendBar.high)}
+                          <span>
+                            <span className="font-normal">H</span>
+                            <span style={{ color: ohlcValColor }}>
+                              {fmtPrice(legendBar.high)}
+                            </span>
                           </span>
-                        </span>
-                        <span>
-                          <span className="font-normal">L</span>
-                          <span className={barDiff >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}>
-                            {fmtPrice(legendBar.low)}
+                          <span>
+                            <span className="font-normal">L</span>
+                            <span style={{ color: ohlcValColor }}>
+                              {fmtPrice(legendBar.low)}
+                            </span>
                           </span>
-                        </span>
-                        <span>
-                          <span className="font-normal">C</span>
-                          <span className={barDiff >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}>
-                            {fmtPrice(legendBar.close)}
+                          <span>
+                            <span className="font-normal">C</span>
+                            <span style={{ color: ohlcValColor }}>
+                              {fmtPrice(legendBar.close)}
+                            </span>
                           </span>
+                        </>
+                      )}
+                      {chartSettings.statusLine.barChangeValues && (
+                        <span className="font-normal" style={{ color: ohlcValColor }}>
+                          {barDiff >= 0 ? '+' : '\u2212'}
+                          {fmtPrice(Math.abs(barDiff))} ({barDiff >= 0 ? '+' : '\u2212'}
+                          {Math.abs(barPct).toFixed(2)}%)
                         </span>
-                      </>
-                    )}
-                    {chartSettings.statusLine.barChangeValues && (
-                      <span
-                        className={`font-normal ${
-                          barDiff >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'
-                        }`}
-                      >
-                        {barDiff >= 0 ? '+' : '\u2212'}
-                        {fmtPrice(Math.abs(barDiff))} ({barDiff >= 0 ? '+' : '\u2212'}
-                        {Math.abs(barPct).toFixed(2)}%)
-                      </span>
-                    )}
-                    {chartSettings.statusLine.volume && legendVol !== undefined && (
-                      <span className="text-[var(--text-muted)]">
-                        Vol <b className="font-normal text-[var(--text-main)]">{fmtCompact(legendVol)}</b>
-                      </span>
-                    )}
-                  </div>
-                )}
+                      )}
+                      {chartSettings.statusLine.volume && legendVol !== undefined && (
+                        <span className="text-[var(--text-muted)]">
+                          Vol <b className="font-normal text-[var(--text-main)]">{fmtCompact(legendVol)}</b>
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
 
               {chartSettings.statusLine.lastDayChangeValues && tickerData && (
                 <span
@@ -5107,10 +5127,10 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                     <button
                       type="button"
                       onClick={() => setIndExpanded(true)}
-                      className="h-[19px] px-1.5 rounded-[3px] border border-[var(--border-control)] bg-[var(--bg-surface)]/95 hover:bg-[var(--bg-hover)] text-[13px] font-normal text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer leading-none"
+                      className="h-[19px] px-[5px] rounded-[4px] border border-[var(--border-control)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[12px] font-normal text-[var(--text-main)] inline-flex items-center gap-[3px] cursor-pointer leading-none"
                       title="Show indicators legend"
                     >
-                      <ChevronDown className="w-3 h-3 text-[var(--text-main)]" />
+                      <ChevronDown className="w-[11px] h-[11px] text-[var(--text-main)]" strokeWidth={2} />
                       <span className="font-mono-num">{indRowsCount}</span>
                     </button>
                   ) : (

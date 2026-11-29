@@ -351,6 +351,41 @@ export const PlusTvIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]
   </svg>
 );
 
+/** Watchlist Details Header: Metrics 4-Squares Icon (28x28 official) */
+export const DetailsMetricsIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      fillRule="evenodd"
+      d="M7 6h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1ZM5 7c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7Zm12-1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm-2 1c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V7Zm-4 9H7a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1Zm-4-1a2 2 0 0 0-2 2v4c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2v-4a2 2 0 0 0-2-2H7Zm10 1h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1Zm-2 1c0-1.1.9-2 2-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4Z"
+    />
+  </svg>
+);
+
+/** Watchlist Details Header: Add Note Icon (28x28 official) */
+export const DetailsAddNoteIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M15 6H7.5C6.67 6 6 6.67 6 7.5v13c0 .83.67 1.5 1.5 1.5h13c.83 0 1.5-.67 1.5-1.5V16h1v4.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 5 20.5v-13A2.5 2.5 0 0 1 7.5 5H15v1Z"
+    />
+    <path
+      fill="currentColor"
+      d="M22.41 5.7a2 2 0 0 0-2.82 0L11 14.3V18h3.7l8.6-8.59a2 2 0 0 0 0-2.82l-.89-.88Zm-2.12.71a1 1 0 0 1 1.42 0l.88.88a1 1 0 0 1 0 1.42l-.59.58L19.7 7l.6-.59Zm1 3.59-7 7H12v-2.3l7-7 2.3 2.3Z"
+    />
+  </svg>
+);
+
+/** Chart Legend Hover Flag Icon (12x12 official) */
+export const LegendFlagTvIcon: React.FC<IconProps> = ({ className = 'w-[12px] h-[12px]' }) => (
+  <svg viewBox="0 0 12 12" fill="none" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M11.57 0H1a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10.57a.5.5 0 0 0 .41-.78l-3.3-4.94a.5.5 0 0 1 0-.56l3.3-4.94a.5.5 0 0 0-.41-.78z"
+    />
+  </svg>
+);
+
 /* =========================================================================
  * FAR-RIGHT ICON RAIL OFFICIAL TRADINGVIEW 44x44 SVGs
  * ========================================================================= */

@@ -302,29 +302,43 @@ export const CoinLogo: React.FC<CoinLogoProps> = ({
 interface FlagRibbonProps {
   color?: string;
   size?: number;
+  width?: number;
+  height?: number;
   className?: string;
 }
 
 export const FlagRibbon: React.FC<FlagRibbonProps> = ({
   color = '#f23645',
-  size = 12,
+  size,
+  width,
+  height,
   className = '',
 }) => {
+  const w = width ?? size ?? 12;
+  const h = height ?? (size ? Math.round(size * (13 / 12)) : 13);
+
   if (!color) {
     return (
       <svg
-        width={size}
-        height={size}
-        viewBox="0 0 12 12"
+        width={w}
+        height={h}
+        viewBox="0 0 14 12"
+        preserveAspectRatio="none"
         className={`shrink-0 opacity-0 group-hover:opacity-45 hover:!opacity-100 transition-opacity ${className}`}
       >
-        <path d="M1 2h10L8.5 6 11 10H1V2z" fill="currentColor" />
+        <path d="M14 12l-4-6 4-6H0v12z" fill="currentColor" />
       </svg>
     );
   }
   return (
-    <svg width={size} height={size} viewBox="0 0 12 12" className={`shrink-0 ${className}`}>
-      <path d="M1 2h10L8.5 6 11 10H1V2z" fill={color} />
+    <svg
+      width={w}
+      height={h}
+      viewBox="0 0 14 12"
+      preserveAspectRatio="none"
+      className={`shrink-0 ${className}`}
+    >
+      <path d="M14 12l-4-6 4-6H0v12z" fill={color} />
     </svg>
   );
 };
