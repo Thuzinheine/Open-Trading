@@ -8,7 +8,26 @@ interface CoinLogoProps {
   className?: string;
 }
 
-export const FLAG_COLORS = ['#f23645', '#2962ff', '#089981', '#f59e0b', '#9c27b0', ''] as const;
+export const FLAG_PALETTE = [
+  { color: '#f23645', label: 'Red' },
+  { color: '#2962ff', label: 'Blue' },
+  { color: '#66bb6a', label: 'Green' },
+  { color: '#ffb72b', label: 'Orange' },
+  { color: '#ab47bc', label: 'Purple' },
+  { color: '#00d8f5', label: 'Cyan' },
+  { color: '#f48fb1', label: 'Pink' },
+] as const;
+
+export const FLAG_COLORS = [
+  '#f23645',
+  '#2962ff',
+  '#66bb6a',
+  '#ffb72b',
+  '#ab47bc',
+  '#00d8f5',
+  '#f48fb1',
+  '',
+] as const;
 
 export function getCoinSector(sym: string): string {
   const base = sym.replace(/USDT$|BUSD$|FDUSD$|USDC$|BTC$/, '');

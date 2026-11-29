@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Layers,
   AlarmClock,
@@ -38,9 +39,10 @@ import {
   WatchlistViewPrefs,
 } from '../types/trading';
 import { createBinanceSocket, fmtCompact, fmtPrice } from '../utils/binance';
-import { CoinLogo, FLAG_COLORS, FlagRibbon, getCoinSector, SplitPrice } from './CoinLogo';
+import { CoinLogo, FLAG_COLORS, FLAG_PALETTE, FlagRibbon, getCoinSector, SplitPrice } from './CoinLogo';
 import {
   AppsCircleIcon,
+  CompareCirclePlusIcon,
   CornerFullscreenIcon,
   DetailsAddNoteIcon,
   DetailsMetricsIcon,
@@ -165,6 +167,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   const [openListPicker, setOpenListPicker] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [detailsMoreOpen, setDetailsMoreOpen] = useState(false);
+  const [rowContextMenu, setRowContextMenu] = useState<{
+    sym: string;
+    x: number;
+    y: number;
+  } | null>(null);
+  const [watchlistSubmenuOpen, setWatchlistSubmenuOpen] = useState(false);
+  const [pendingAddSymToNewList, setPendingAddSymToNewList] = useState<WatchlistItem | null>(null);
 
   // Inline dialogs
   const [renamingList, setRenamingList] = useState(false);
@@ -315,6 +324,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   const listMenuRef = useRef<HTMLDivElement>(null);
   const moreMenuRef = useRef<HTMLDivElement>(null);
   const detailsMoreRef = useRef<HTMLDivElement>(null);
+  const rowContextMenuRef = useRef<HTMLDivElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
   const handleStartResizeSplit = (e: React.MouseEvent) => {
@@ -347,7 +357,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
     }
   }, [openListModalTrigger]);
 
-  // Close menus on outside click
+  // Close menus on outside click / Escape / Scroll
   useEffect(() => {
     const onDown = (e: MouseEvent) => {
       if (listMenuRef.current && !listMenuRef.current.contains(e.target as Node)) {
@@ -359,10 +369,42 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
       if (detailsMoreRef.current && !detailsMoreRef.current.contains(e.target as Node)) {
         setDetailsMoreOpen(false);
       }
+      if (rowContextMenuRef.current && !rowContextMenuRef.current.contains(e.target as Node)) {
+        setRowContextMenu(null);
+        setWatchlistSubmenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setRowContextMenu(null);
+        setWatchlistSubmenuOpen(false);
+        return;
+      }
+      if (e.altKey && e.key === 'Enter') {
+        const tag = (e.target as HTMLElement | null)?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        e.preventDefault();
+        const targetSym = rowContextMenu?.sym || currentSymbol;
+        if (activeList && targetSym) {
+          onUpdateWatchlistItems(activeList.id, (prev) =>
+            prev.map((item) =>
+              item.sym === targetSym
+                ? { ...item, flagColor: item.flagColor ? '' : '#f23645' }
+                : item
+            )
+          );
+        }
+        setRowContextMenu(null);
+        setWatchlistSubmenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
-  }, []);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [activeList, currentSymbol, onUpdateWatchlistItems, rowContextMenu]);
 
   // Order Book & Live Trades WebSocket
   useEffect(() => {
@@ -600,6 +642,57 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
         return { ...item, flagColor: nextColor };
       })
     );
+  };
+
+  const setSymbolFlagColor = (sym: string, color: string) => {
+    if (!activeList) return;
+    onUpdateWatchlistItems(activeList.id, (prev) =>
+      prev.map((item) => (item.sym === sym ? { ...item, flagColor: color } : item))
+    );
+  };
+
+  const toggleSymbolFlag = (sym: string) => {
+    if (!activeList) return;
+    onUpdateWatchlistItems(activeList.id, (prev) =>
+      prev.map((item) =>
+        item.sym === sym ? { ...item, flagColor: item.flagColor ? '' : '#f23645' } : item
+      )
+    );
+  };
+
+  const unflagAllSymbols = () => {
+    if (!activeList) return;
+    onUpdateWatchlistItems(activeList.id, (prev) =>
+      prev.map((item) => (item.isSection ? item : { ...item, flagColor: '' }))
+    );
+    onToast('Flags Cleared', `Unflagged all symbols in ${activeList.name}.`, 'info');
+  };
+
+  const toggleSymbolInWatchlist = (listId: string, item: WatchlistItem) => {
+    onUpdateWatchlistItems(listId, (prev) => {
+      const exists = prev.some((x) => !x.isSection && x.sym === item.sym);
+      if (exists) {
+        return prev.filter((x) => x.sym !== item.sym);
+      }
+      return [...prev, { ...item }];
+    });
+  };
+
+  const openRowContextMenu = (e: React.MouseEvent, sym: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const menuW = 276;
+    const menuH = 356;
+    const x = Math.min(e.clientX, window.innerWidth - menuW - 8);
+    const y = Math.min(e.clientY, window.innerHeight - menuH - 8);
+    setRowContextMenu({
+      sym,
+      x: Math.max(8, x),
+      y: Math.max(8, y),
+    });
+    setWatchlistSubmenuOpen(false);
+    setListMenuOpen(false);
+    setMoreMenuOpen(false);
   };
 
   const handleAddSection = () => {
@@ -1242,7 +1335,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                   onSubmit={(e) => {
                     e.preventDefault();
                     const nm = newListDraft.trim() || `Watchlist ${watchlists.length + 1}`;
-                    onCreateWatchlist(nm, []);
+                    onCreateWatchlist(nm, pendingAddSymToNewList ? [{ ...pendingAddSymToNewList }] : []);
+                    setPendingAddSymToNewList(null);
                     setCreatingList(false);
                   }}
                   className="px-2.5 py-2 border-y border-[var(--border)] bg-[var(--bg-elevated)] flex items-center gap-1.5"
@@ -1263,7 +1357,10 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={() => setCreatingList(false)}
+                    onClick={() => {
+                      setPendingAddSymToNewList(null);
+                      setCreatingList(false);
+                    }}
                     className="h-7 w-7 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-muted)] cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -1573,6 +1670,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                         onDragEnd={handleDragEnd}
                         onMouseEnter={() => onPrefetchSymbol?.(w.sym)}
                         onClick={() => onSelectSymbol(w.sym)}
+                        onContextMenu={(e) => openRowContextMenu(e, w.sym)}
                         style={gridColsStyle}
                         className={`group relative grid items-center pl-0 pr-2 h-[33px] text-[14px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
                           isDragging ? 'opacity-40' : ''
@@ -2619,6 +2717,243 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
           </div>
         </div>
       )}
+      {/* Watchlist Symbol Row Right-Click Context Menu (Exact TradingView 1:1 Portal) */}
+      {rowContextMenu &&
+        typeof document !== 'undefined' &&
+        (() => {
+          const ctxItem = items.find((x) => !x.isSection && x.sym === rowContextMenu.sym) || {
+            sym: rowContextMenu.sym,
+            name: `${rowContextMenu.sym.replace('USDT', '')} / TetherUS`,
+            color: '#2962ff',
+            letter: rowContextMenu.sym[0] || 'C',
+            flagColor: '',
+          };
+          const openSubmenuLeft = rowContextMenu.x > 220;
+
+          return createPortal(
+            <div
+              ref={rowContextMenuRef}
+              style={{ left: `${rowContextMenu.x}px`, top: `${rowContextMenu.y}px` }}
+              onContextMenu={(e) => e.preventDefault()}
+              className="fixed z-[9999] w-[276px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[10px] shadow-[0_8px_28px_rgba(0,0,0,0.18)] py-[6px] text-[14px] leading-[20px] font-normal text-[var(--text-main)] select-none"
+            >
+              {/* 1. Flag/Unflag {SYM}  Alt + ↵ */}
+              <button
+                type="button"
+                onClick={() => {
+                  toggleSymbolFlag(ctxItem.sym);
+                  setRowContextMenu(null);
+                  setWatchlistSubmenuOpen(false);
+                }}
+                className="w-full h-[36px] pl-[44px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer transition-colors"
+              >
+                <span className="truncate">Flag/Unflag {ctxItem.sym}</span>
+                <span className="text-[12px] text-[var(--text-muted)] shrink-0 ml-2">
+                  Alt + ↵
+                </span>
+              </button>
+
+              {/* 2. 7 Official TradingView Flag Color Dots */}
+              <div className="h-[40px] pl-[44px] pr-[14px] flex items-center gap-[10px]">
+                {FLAG_PALETTE.map(({ color, label }) => {
+                  const isSelected =
+                    (ctxItem.flagColor || '').toLowerCase() === color.toLowerCase();
+                  return (
+                    <button
+                      key={color}
+                      type="button"
+                      title={`Flag ${label}`}
+                      aria-label={`Flag ${label}`}
+                      onClick={() => {
+                        setSymbolFlagColor(ctxItem.sym, isSelected ? '' : color);
+                        setRowContextMenu(null);
+                        setWatchlistSubmenuOpen(false);
+                      }}
+                      className="w-[20px] h-[20px] rounded-full flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
+                    >
+                      {isSelected ? (
+                        <span
+                          className="w-[18px] h-[18px] rounded-full flex items-center justify-center"
+                          style={{ boxShadow: `inset 0 0 0 2px ${color}` }}
+                        >
+                          <span
+                            className="w-[10px] h-[10px] rounded-full block"
+                            style={{ backgroundColor: color }}
+                          />
+                        </span>
+                      ) : (
+                        <span
+                          className="w-[18px] h-[18px] rounded-full block"
+                          style={{ backgroundColor: color }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 3. Unflag all symbols */}
+              <button
+                type="button"
+                onClick={() => {
+                  unflagAllSymbols();
+                  setRowContextMenu(null);
+                  setWatchlistSubmenuOpen(false);
+                }}
+                className="w-full h-[36px] pl-[44px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center text-left cursor-pointer transition-colors"
+              >
+                <span>Unflag all symbols</span>
+              </button>
+
+              <div className="h-px bg-[var(--border)] my-[6px]" />
+
+              {/* 4. Add {SYM} to watchlist > (with Hover Submenu) */}
+              <div
+                className="relative"
+                onMouseEnter={() => setWatchlistSubmenuOpen(true)}
+                onMouseLeave={() => setWatchlistSubmenuOpen(false)}
+              >
+                <button
+                  type="button"
+                  onClick={() => setWatchlistSubmenuOpen((v) => !v)}
+                  className={`w-full h-[36px] pl-[10px] pr-[12px] flex items-center justify-between cursor-pointer transition-colors ${
+                    watchlistSubmenuOpen ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-[8px] min-w-0">
+                    <MenuCreateListIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                    <span className="truncate">Add {ctxItem.sym} to watchlist</span>
+                  </span>
+                  <ChevronRight className="w-[16px] h-[16px] shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                </button>
+
+                {watchlistSubmenuOpen && (
+                  <div
+                    className={`absolute top-[-6px] ${
+                      openSubmenuLeft ? 'right-full pr-[2px]' : 'left-full pl-[2px]'
+                    } z-[10000]`}
+                  >
+                    <div className="w-[216px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[10px] shadow-[0_8px_28px_rgba(0,0,0,0.18)] py-[6px] text-[14px] leading-[20px] font-normal text-[var(--text-main)]">
+                      <div className="max-h-[220px] overflow-y-auto">
+                        {watchlists.map((wl) => {
+                          const hasSym = wl.items.some(
+                            (x) => !x.isSection && x.sym === ctxItem.sym
+                          );
+                          return (
+                            <button
+                              key={wl.id}
+                              type="button"
+                              onClick={() => {
+                                toggleSymbolInWatchlist(wl.id, ctxItem);
+                                onToast(
+                                  hasSym ? 'Removed from Watchlist' : 'Added to Watchlist',
+                                  `${ctxItem.sym} ${hasSym ? 'removed from' : 'added to'} ${wl.name}.`,
+                                  'info'
+                                );
+                              }}
+                              className="w-full h-[36px] px-[14px] hover:bg-[var(--bg-hover)] flex items-center gap-[10px] cursor-pointer transition-colors"
+                            >
+                              <span
+                                className={`w-[18px] h-[18px] rounded-[4px] border inline-flex items-center justify-center shrink-0 transition-colors ${
+                                  hasSym
+                                    ? 'bg-[#131722] dark:bg-[#f0f3fa] border-[#131722] dark:border-[#f0f3fa] text-white dark:text-[#131722]'
+                                    : 'border-[var(--text-muted)]/60 bg-transparent'
+                                }`}
+                              >
+                                {hasSym && <Check className="w-[12px] h-[12px]" strokeWidth={3} />}
+                              </span>
+                              <span className="truncate">{wl.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="h-px bg-[var(--border)] my-[6px]" />
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingAddSymToNewList(ctxItem);
+                          setNewListDraft('');
+                          setCreatingList(true);
+                          setRowContextMenu(null);
+                          setWatchlistSubmenuOpen(false);
+                        }}
+                        className="w-full h-[36px] px-[14px] hover:bg-[var(--bg-hover)] flex items-center text-left cursor-pointer transition-colors"
+                      >
+                        <span>Create new list...</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* 5. Add {SYM} to compare */}
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectSymbol(ctxItem.sym);
+                  onOpenSearch();
+                  setRowContextMenu(null);
+                  setWatchlistSubmenuOpen(false);
+                }}
+                className="w-full h-[36px] pl-[10px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+              >
+                <CompareCirclePlusIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                <span className="truncate">Add {ctxItem.sym} to compare</span>
+              </button>
+
+              {/* 6. Add note for {SYM} */}
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectSymbol(ctxItem.sym);
+                  setNotesOpen(true);
+                  setRowContextMenu(null);
+                  setWatchlistSubmenuOpen(false);
+                  setTimeout(() => {
+                    detailsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                  }, 60);
+                }}
+                className="w-full h-[36px] pl-[10px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+              >
+                <DetailsAddNoteIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                <span className="truncate">Add note for {ctxItem.sym}</span>
+              </button>
+
+              <div className="h-px bg-[var(--border)] my-[6px]" />
+
+              {/* 7. Add section */}
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddSection();
+                  setRowContextMenu(null);
+                  setWatchlistSubmenuOpen(false);
+                }}
+                className="w-full h-[36px] pl-[10px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+              >
+                <MenuAddSectionIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                <span>Add section</span>
+              </button>
+
+              {/* 8. Add symbol */}
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenSearch();
+                  setRowContextMenu(null);
+                  setWatchlistSubmenuOpen(false);
+                }}
+                className="w-full h-[36px] pl-[10px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+              >
+                <PlusTvIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                <span>Add symbol</span>
+              </button>
+            </div>,
+            document.body
+          );
+        })()}
     </div>
   );
 };
