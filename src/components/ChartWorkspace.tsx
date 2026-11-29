@@ -51,7 +51,17 @@ import {
   ChevronRight,
   PaintBucket,
 } from 'lucide-react';
-import { HexSettingsIcon } from './TradingViewIcons';
+import {
+  GoToDateTvIcon,
+  HexSettingsIcon,
+  MoreDotsTvIcon,
+  NavResetViewIcon,
+  NavScrollChevronIcon,
+  NavScrollRecentIcon,
+  NavZoomInIcon,
+  NavZoomOutIcon,
+  TvChevronDownIcon,
+} from './TradingViewIcons';
 import {
   AnchorPoint,
   CandleBar,
@@ -4699,7 +4709,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           onMouseMove={handleWrapperMouseMove}
           onMouseLeave={handleWrapperMouseLeave}
           style={chartBgStyle}
-          className="flex-1 relative min-h-[220px] overflow-hidden"
+          className="group/chart flex-1 relative min-h-[220px] overflow-hidden"
         >
           <canvas
             ref={cloudCanvasRef}
@@ -4751,16 +4761,16 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             </div>
           )}
 
-          {/* Chart Legend (Compact TradingView Status Line) */}
+          {/* Chart Legend (Exact TradingView Status Line: 16px Regular Title, Hover Flag/More, 13px OHLC) */}
           <div
             data-ui-overlay="true"
             className={`absolute top-2 ${
               chartSettings.scales.scalesPlacement === 'left' ? 'left-16' : 'left-3'
-            } z-10 pointer-events-none flex flex-col gap-0.5 max-w-[calc(100%-86px)]`}
+            } z-10 pointer-events-none flex flex-col gap-1 max-w-[calc(100%-96px)]`}
           >
-            <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-[13.5px]">
+            <div className="group/legend pointer-events-auto inline-flex items-center flex-wrap gap-x-1.5 gap-y-0.5">
               {(chartSettings.statusLine.logo || chartSettings.statusLine.title) && (
-                <span className="font-medium text-[var(--text-main)] inline-flex items-center gap-1.5">
+                <span className="font-normal text-[16px] leading-[22px] text-[var(--text-main)] inline-flex items-center gap-1.5 px-1 -ml-1 rounded-[4px] hover:bg-[var(--bg-hover)]/85 transition-colors">
                   {chartSettings.statusLine.logo && (
                     <CoinLogo
                       symbol={symbol}
@@ -4781,36 +4791,45 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                 </span>
               )}
 
-              {/* Clickable Watchlist Flag Ribbon right beside symbol name */}
+              {/* Hover-revealed Watchlist Flag Ribbon & More (...) Options (Exact TradingView behavior) */}
               {onToggleSymbolFlag && (
                 <button
                   type="button"
                   onClick={onToggleSymbolFlag}
                   title="Flag symbol"
-                  className="pointer-events-auto inline-flex items-center justify-center p-0.5 rounded hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer"
+                  className="opacity-0 group-hover/legend:opacity-100 focus-visible:opacity-100 inline-flex items-center justify-center w-[22px] h-[22px] rounded-[4px] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] transition-opacity cursor-pointer"
                 >
                   <FlagRibbon color={symbolMeta.flagColor || '#f23645'} size={12} />
                 </button>
               )}
 
+              <button
+                type="button"
+                onClick={() => onOpenChartSettings('symbol')}
+                title={`More options for ${symbolMeta.name}`}
+                className="opacity-0 group-hover/legend:opacity-100 focus-visible:opacity-100 inline-flex items-center justify-center w-[22px] h-[22px] rounded-[4px] hover:bg-[var(--bg-hover)] text-[var(--text-main)] transition-opacity cursor-pointer"
+              >
+                <MoreDotsTvIcon className="w-[16px] h-[16px]" />
+              </button>
+
               {chartSettings.statusLine.openMarketStatus && (
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-[1.5px] rounded-full text-[11px] font-medium ${
+                  className={`inline-flex items-center gap-1 h-[18px] px-2 rounded-full text-[12px] font-normal leading-none ${
                     isReplayMode
                       ? 'bg-[var(--amber)]/15 text-[var(--amber)]'
                       : wsStatus === 'live'
-                      ? 'bg-[#089981]/12 text-[#089981]'
+                      ? 'bg-[#089981]/15 text-[#056656] dark:text-[#26a69a]'
                       : wsStatus === 'connecting'
                       ? 'bg-[var(--amber)]/15 text-[var(--amber)]'
                       : 'bg-[var(--down)]/15 text-[var(--down)]'
                   }`}
                 >
                   <span
-                    className={`w-1.5 h-1.5 rounded-full ${
+                    className={`w-[5px] h-[5px] rounded-full ${
                       isReplayMode
                         ? 'bg-[var(--amber)]'
                         : wsStatus === 'live'
-                        ? 'bg-[#089981] animate-live-pulse'
+                        ? 'bg-[#089981]'
                         : wsStatus === 'connecting'
                         ? 'bg-[var(--amber)]'
                         : 'bg-[var(--down)]'
@@ -4832,37 +4851,49 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                 (chartSettings.statusLine.ohlcValues ||
                   chartSettings.statusLine.barChangeValues ||
                   chartSettings.statusLine.volume) && (
-                  <div className="inline-flex items-center gap-1.5 font-mono-num text-[12.5px] text-[var(--text-main)]">
+                  <div className="inline-flex items-center gap-1.5 font-mono-num text-[13px] leading-[18px] text-[var(--text-main)] ml-0.5">
                     {chartSettings.statusLine.ohlcValues && (
                       <>
                         <span>
                           <span className="font-normal">O</span>
-                          {fmtPrice(legendBar.open)}
+                          <span className={barDiff >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}>
+                            {fmtPrice(legendBar.open)}
+                          </span>
                         </span>
                         <span>
                           <span className="font-normal">H</span>
-                          {fmtPrice(legendBar.high)}
+                          <span className={barDiff >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}>
+                            {fmtPrice(legendBar.high)}
+                          </span>
                         </span>
                         <span>
                           <span className="font-normal">L</span>
-                          {fmtPrice(legendBar.low)}
+                          <span className={barDiff >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}>
+                            {fmtPrice(legendBar.low)}
+                          </span>
                         </span>
                         <span>
                           <span className="font-normal">C</span>
-                          {fmtPrice(legendBar.close)}
+                          <span className={barDiff >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'}>
+                            {fmtPrice(legendBar.close)}
+                          </span>
                         </span>
                       </>
                     )}
                     {chartSettings.statusLine.barChangeValues && (
-                      <span className="font-normal text-[var(--text-main)]">
-                        {barDiff >= 0 ? '+' : ''}
-                        {fmtPrice(barDiff)} ({barDiff >= 0 ? '+' : ''}
-                        {barPct.toFixed(2)}%)
+                      <span
+                        className={`font-normal ${
+                          barDiff >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'
+                        }`}
+                      >
+                        {barDiff >= 0 ? '+' : '\u2212'}
+                        {fmtPrice(Math.abs(barDiff))} ({barDiff >= 0 ? '+' : '\u2212'}
+                        {Math.abs(barPct).toFixed(2)}%)
                       </span>
                     )}
                     {chartSettings.statusLine.volume && legendVol !== undefined && (
                       <span className="text-[var(--text-muted)]">
-                        Vol <b className="text-[var(--text-main)]">{fmtCompact(legendVol)}</b>
+                        Vol <b className="font-normal text-[var(--text-main)]">{fmtCompact(legendVol)}</b>
                       </span>
                     )}
                   </div>
@@ -4870,12 +4901,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
               {chartSettings.statusLine.lastDayChangeValues && tickerData && (
                 <span
-                  className={`font-mono-num text-[11px] font-semibold ${
+                  className={`font-mono-num text-[12px] font-medium ${
                     tickerData.pct >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'
                   }`}
                 >
-                  24h: {tickerData.pct >= 0 ? '+' : ''}
-                  {tickerData.pct.toFixed(2)}%
+                  24h: {tickerData.pct >= 0 ? '+' : '\u2212'}
+                  {Math.abs(tickerData.pct).toFixed(2)}%
                 </span>
               )}
             </div>
@@ -4967,10 +4998,10 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                     <button
                       type="button"
                       onClick={() => setIndExpanded(true)}
-                      className="h-[22px] px-1.5 rounded border border-[var(--border)] bg-[var(--bg-surface)]/95 hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-main)] inline-flex items-center gap-1 shadow-2xs cursor-pointer"
-                      title="Show Indicator Legend"
+                      className="h-[19px] px-1.5 rounded-[3px] border border-[var(--border-control)] bg-[var(--bg-surface)]/95 hover:bg-[var(--bg-hover)] text-[13px] font-normal text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer leading-none"
+                      title="Show indicators legend"
                     >
-                      <ChevronDown className="w-3 h-3 text-[var(--text-muted)]" />
+                      <ChevronDown className="w-3 h-3 text-[var(--text-main)]" />
                       <span className="font-mono-num">{indRowsCount}</span>
                     </button>
                   ) : (
@@ -6915,7 +6946,151 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             );
           })()}
 
-          {/* Floating "Scroll to the most recent bar" button (TradingView style) */}
+          {/* Top-Right Price Axis Currency Selector Box (USDT v) */}
+          <div
+            data-ui-overlay="true"
+            style={{
+              width: `${Math.max(58, rightScaleWidth)}px`,
+              ...(chartSettings.scales.scalesPlacement === 'left' ? { left: 0 } : { right: 0 }),
+            }}
+            className="absolute top-[4px] z-10 flex items-center justify-center pointer-events-none"
+          >
+            <button
+              type="button"
+              onClick={() => onOpenChartSettings('scales')}
+              title="Price Scale & Currency Settings"
+              className="pointer-events-auto h-[24px] px-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-app)]/95 hover:bg-[var(--bg-hover)] text-[12px] font-normal text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <span>{symbol.endsWith('USDT') ? 'USDT' : symbol.endsWith('USD') ? 'USD' : 'Quote'}</span>
+              <TvChevronDownIcon className="w-[7px] h-[4px] text-[var(--text-muted)]" />
+            </button>
+          </div>
+
+          {/* Hover-Revealed Price Axis Bottom [A] (Auto) & [L] (Log) Toggle Buttons (Exact TradingView Match) */}
+          <div
+            data-ui-overlay="true"
+            style={{
+              width: `${Math.max(58, rightScaleWidth)}px`,
+              ...(chartSettings.scales.scalesPlacement === 'left' ? { left: 0 } : { right: 0 }),
+            }}
+            className="absolute bottom-[31px] z-20 flex items-center justify-center gap-1 opacity-0 group-hover/chart:opacity-100 focus-within:opacity-100 transition-opacity duration-150"
+          >
+            <button
+              type="button"
+              onClick={() => {
+                const nextAuto = !chartSettings.scales.autoScale;
+                onUpdateChartSettings({
+                  ...chartSettings,
+                  scales: { ...chartSettings.scales, autoScale: nextAuto },
+                });
+                if (nextAuto) applyScaleMode('auto');
+              }}
+              title="Toggle Auto Scale (fits data to screen)"
+              className={`w-[20px] h-[20px] rounded-[4px] text-[13px] leading-none font-normal inline-flex items-center justify-center transition-colors cursor-pointer ${
+                chartSettings.scales.autoScale
+                  ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f]'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-control)] hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              A
+            </button>
+            <button
+              type="button"
+              onClick={() => applyScaleMode(scaleMode === 'log' ? 'regular' : 'log')}
+              title="Toggle Logarithmic Scale (Alt+L)"
+              className={`w-[20px] h-[20px] rounded-[4px] text-[13px] leading-none font-normal inline-flex items-center justify-center transition-colors cursor-pointer ${
+                scaleMode === 'log'
+                  ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f]'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-control)] hover:bg-[var(--bg-hover)]'
+              }`}
+            >
+              L
+            </button>
+          </div>
+
+          {/* Floating Bottom-Center Chart Navigation Bar (Exact TradingView Hover Controls) */}
+          {!isReplayMode && effectiveCandles.length > 2 && (
+            <div
+              data-ui-overlay="true"
+              className="absolute bottom-[46px] left-1/2 -translate-x-1/2 z-20 opacity-0 group-hover/chart:opacity-100 focus-within:opacity-100 transition-opacity duration-150 flex items-center gap-[6px] pointer-events-none"
+            >
+              {/* Zoom Out / Zoom In Pair */}
+              <div className="pointer-events-auto flex items-center gap-[2px]">
+                <button
+                  type="button"
+                  onClick={() => applyZoomRange(savedZoomRef.current.visibleBars * 1.35)}
+                  title="Zoom out"
+                  aria-label="Zoom out"
+                  className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <NavZoomOutIcon className="w-[16px] h-[16px]" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => applyZoomRange(Math.max(10, savedZoomRef.current.visibleBars * 0.72))}
+                  title="Zoom in"
+                  aria-label="Zoom in"
+                  className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <NavZoomInIcon className="w-[16px] h-[16px]" />
+                </button>
+              </div>
+
+              {/* Scroll Left / Scroll Right Pair */}
+              <div className="pointer-events-auto flex items-center gap-[2px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ts = chartRef.current?.timeScale();
+                    const rng = ts?.getVisibleLogicalRange();
+                    if (!ts || !rng) return;
+                    const step = Math.max(5, Math.round((rng.to - rng.from) * 0.22));
+                    ts.setVisibleLogicalRange({ from: rng.from - step, to: rng.to - step });
+                  }}
+                  title="Scroll to the left"
+                  aria-label="Scroll to the left"
+                  className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <NavScrollChevronIcon className="w-[16px] h-[16px] rotate-180" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ts = chartRef.current?.timeScale();
+                    const rng = ts?.getVisibleLogicalRange();
+                    if (!ts || !rng) return;
+                    const step = Math.max(5, Math.round((rng.to - rng.from) * 0.22));
+                    ts.setVisibleLogicalRange({ from: rng.from + step, to: rng.to + step });
+                  }}
+                  title="Scroll to the right"
+                  aria-label="Scroll to the right"
+                  className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <NavScrollChevronIcon className="w-[16px] h-[16px]" />
+                </button>
+              </div>
+
+              {/* Reset Chart View */}
+              <button
+                type="button"
+                onClick={() => {
+                  onUpdateChartSettings({
+                    ...chartSettings,
+                    scales: { ...chartSettings.scales, autoScale: true },
+                  });
+                  applyScaleMode('auto');
+                  applyZoomRange(110, chartSettings.canvas.marginRightBars ?? 10);
+                }}
+                title="Reset chart view"
+                aria-label="Reset chart view"
+                className="pointer-events-auto w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <NavResetViewIcon className="w-[16px] h-[16px]" />
+              </button>
+            </div>
+          )}
+
+          {/* Floating "Scroll to the most recent bar" button (Official 18x18 SVG) */}
           {showScrollToRecent && effectiveCandles.length > 2 && (
             <button
               type="button"
@@ -6928,9 +7103,9 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                   chartSettings.scales.scalesPlacement === 'right' ? rightScaleWidth + 12 : 12
                 }px`,
               }}
-              className="absolute bottom-[38px] z-20 w-[34px] h-[34px] rounded-lg bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border)] shadow-[0_2px_8px_rgba(0,0,0,0.16)] hover:bg-[var(--bg-hover)] active:scale-95 transition-all inline-flex items-center justify-center cursor-pointer"
+              className="absolute bottom-[40px] z-20 w-[34px] h-[34px] rounded-[6px] bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border)] shadow-[0_2px_6px_rgba(0,0,0,0.18)] hover:bg-[var(--bg-hover)] active:scale-95 transition-all inline-flex items-center justify-center cursor-pointer"
             >
-              <ChevronsRight className="w-[18px] h-[18px]" strokeWidth={2} />
+              <NavScrollRecentIcon className="w-[18px] h-[18px]" />
             </button>
           )}
 
@@ -7211,8 +7386,8 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           </div>
         )}
 
-        {/* Bottom Date Range & UTC Clock Strip (Crisp 33px TradingView Strip) */}
-        <div className="h-[33px] border-t border-[var(--border)] bg-[var(--bg-surface)] flex items-center justify-between px-2.5 text-[12.5px] shrink-0 select-none relative">
+        {/* Bottom Date Range & UTC Clock Strip (Exact TradingView 39px Bar, 14px Typography) */}
+        <div className="h-[39px] border-t border-[var(--border)] bg-[var(--bg-surface)] flex items-center justify-between px-2.5 text-[14px] shrink-0 select-none relative">
           <div className="flex items-center gap-0.5">
             {(
               [
@@ -7256,9 +7431,9 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                   const targetBars = Math.max(12, Math.round((spanDays * 86400) / barSec));
                   applyZoomRange(targetBars);
                 }}
-                className={`px-2 py-0.5 rounded-[4px] text-[12.5px] transition-colors cursor-pointer ${
+                className={`h-[28px] px-[6px] rounded-[4px] text-[14px] transition-colors cursor-pointer ${
                   activeDateRange === rng.id
-                    ? 'bg-[var(--bg-hover)] text-[var(--accent)] font-semibold'
+                    ? 'bg-[var(--bg-active)] text-[var(--accent)] font-normal'
                     : 'text-[var(--text-main)] font-normal hover:bg-[var(--bg-hover)]'
                 }`}
               >
@@ -7266,21 +7441,21 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
               </button>
             ))}
 
-            <div className="w-px h-4 bg-[var(--border)] mx-1" />
+            <div className="w-px h-[18px] bg-[var(--border)] mx-1.5" />
 
-            {/* Go to Date Calendar Button */}
+            {/* Go to Date Calendar-Arrow Button (Official 28x28 SVG) */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setGoToDateOpen((v) => !v)}
-                title="Go to date..."
-                className={`w-7 h-7 rounded-[5px] inline-flex items-center justify-center transition-colors cursor-pointer ${
+                title="Go to..."
+                className={`w-[30px] h-[30px] rounded-[4px] inline-flex items-center justify-center transition-colors cursor-pointer ${
                   goToDateOpen
-                    ? 'bg-[var(--bg-hover)] text-[var(--accent)]'
+                    ? 'bg-[var(--bg-active)] text-[var(--accent)]'
                     : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
-                <Calendar className="w-[16px] h-[16px]" strokeWidth={1.55} />
+                <GoToDateTvIcon className="w-[26px] h-[26px]" />
               </button>
 
               {goToDateOpen && (
@@ -7306,17 +7481,17 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                     }
                     setGoToDateOpen(false);
                   }}
-                  className="absolute left-0 bottom-8 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl p-2.5 z-50 flex items-center gap-2"
+                  className="absolute left-0 bottom-9 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] p-2.5 z-50 flex items-center gap-2"
                 >
                   <input
                     type="date"
                     value={goToDateVal}
                     onChange={(e) => setGoToDateVal(e.target.value)}
-                    className="h-7 px-2 rounded border border-[var(--border)] bg-[var(--bg-app)] text-xs text-[var(--text-main)] outline-none focus:border-[var(--accent)]"
+                    className="h-7 px-2 rounded border border-[var(--border-control)] bg-[var(--bg-app)] text-[13px] text-[var(--text-main)] outline-none focus:border-[var(--accent)]"
                   />
                   <button
                     type="submit"
-                    className="h-7 px-2.5 rounded bg-[var(--accent)] text-white text-xs font-semibold cursor-pointer"
+                    className="h-7 px-2.5 rounded bg-[var(--accent)] text-white text-[13px] font-medium cursor-pointer"
                   >
                     Go
                   </button>
@@ -7325,10 +7500,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <span className="font-mono-num text-[12.5px] text-[var(--text-main)]">{clockStr}</span>
-            <div className="hidden sm:block w-px h-4 bg-[var(--border)]" />
-            <div className="hidden sm:flex items-center gap-2">
+          <div className="flex items-center gap-2">
+            <span className="font-mono-num text-[14px] text-[var(--text-main)] px-1.5 py-0.5 rounded-[4px] hover:bg-[var(--bg-hover)] transition-colors">
+              {clockStr}
+            </span>
+            <div className="hidden sm:block w-px h-[18px] bg-[var(--border)]" />
+            <div className="hidden sm:flex items-center gap-1">
               {(
                 [
                   { id: 'pct', label: '%' },
@@ -7351,10 +7528,10 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                       applyScaleMode(scaleMode === m.id ? 'regular' : m.id);
                     }
                   }}
-                  className={`text-[12.5px] font-medium cursor-pointer ${
+                  className={`h-[26px] px-1.5 rounded-[4px] text-[13.5px] font-normal cursor-pointer transition-colors hover:bg-[var(--bg-hover)] ${
                     (m.id === 'auto' ? chartSettings.scales.autoScale : scaleMode === m.id)
-                      ? 'text-[var(--accent)] font-semibold'
-                      : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+                      ? 'text-[var(--accent)]'
+                      : 'text-[var(--text-main)]'
                   }`}
                 >
                   {m.label}

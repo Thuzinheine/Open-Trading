@@ -3,14 +3,17 @@
 
 :root {
   --bg-app: #ffffff;
-  --bg-gutter: #e0e3eb;
+  --bg-gutter: #ebebeb;
   --bg-surface: #ffffff;
-  --bg-elevated: #f0f3fa;
-  --bg-hover: #f0f3fa;
-  --bg-active: #e3effd;
-  --border: #e0e3eb;
-  --text-main: #131722;
-  --text-muted: #787b86;
+  --bg-elevated: #f2f2f2;
+  --bg-hover: #f2f2f2;
+  --bg-active: #ebebeb;
+  --bg-active-blue: #e3effd;
+  --border: #ebebeb;
+  --border-subtle: #f2f2f2;
+  --border-control: #dbdbdb;
+  --text-main: #000000;
+  --text-muted: #707070;
   --accent: #2962ff;
   --up: #089981;
   --down: #f23645;
@@ -19,15 +22,18 @@
 }
 
 .dark {
-  --bg-app: #131722;
-  --bg-gutter: #2a2e39;
-  --bg-surface: #131722;
-  --bg-elevated: #1e222d;
-  --bg-hover: #2a2e39;
-  --bg-active: rgba(41, 98, 255, 0.2);
-  --border: #2a2e39;
-  --text-main: #d1d4dc;
-  --text-muted: #868993;
+  --bg-app: #0f0f0f;
+  --bg-gutter: #2a2a2a;
+  --bg-surface: #0f0f0f;
+  --bg-elevated: #1e1e1e;
+  --bg-hover: #2e2e2e;
+  --bg-active: #2e2e2e;
+  --bg-active-blue: rgba(41, 98, 255, 0.22);
+  --border: #2a2a2a;
+  --border-subtle: #1f1f1f;
+  --border-control: #434651;
+  --text-main: #dbdbdb;
+  --text-muted: #8c8c8c;
 }
 
 * {
@@ -46,11 +52,13 @@ body,
   background-color: var(--bg-app);
   color: var(--text-main);
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: 'tnum' on, 'lnum' on;
 }
 
 .font-mono-num {
   font-family: -apple-system, BlinkMacSystemFont, 'Trebuchet MS', Roboto, Ubuntu, sans-serif;
   font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' on, 'lnum' on;
 }
 
 /* Custom subtle scrollbars */
@@ -62,11 +70,11 @@ body,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(120, 123, 134, 0.28);
+  background: rgba(112, 112, 112, 0.28);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 123, 134, 0.48);
+  background: rgba(112, 112, 112, 0.48);
 }
 
 @keyframes flashUp {
@@ -102,7 +110,7 @@ body,
 .dark .tv-cursor-crosshair,
 .dark .tv-cursor-crosshair .tv-lightweight-charts tr:first-child td:nth-child(2),
 .dark .tv-cursor-crosshair .tv-lightweight-charts tr:first-child td:nth-child(2) * {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 15 15'%3E%3Cpath d='M7.5 2V13M2 7.5H13' stroke='%23131722' stroke-width='2.4' stroke-linecap='square' opacity='0.8'/%3E%3Cpath d='M7.5 2V13M2 7.5H13' stroke='%23d1d4dc' stroke-width='1.2' stroke-linecap='square'/%3E%3C/svg%3E") 7 7, crosshair !important;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 15 15'%3E%3Cpath d='M7.5 2V13M2 7.5H13' stroke='%230f0f0f' stroke-width='2.4' stroke-linecap='square' opacity='0.8'/%3E%3Cpath d='M7.5 2V13M2 7.5H13' stroke='%23dbdbdb' stroke-width='1.2' stroke-linecap='square'/%3E%3C/svg%3E") 7 7, crosshair !important;
 }
 
 .tv-cursor-dot,
@@ -114,7 +122,7 @@ body,
 .dark .tv-cursor-dot,
 .dark .tv-cursor-dot .tv-lightweight-charts tr:first-child td:nth-child(2),
 .dark .tv-cursor-dot .tv-lightweight-charts tr:first-child td:nth-child(2) * {
-  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 15 15'%3E%3Ccircle cx='7.5' cy='7.5' r='3.2' fill='%23d1d4dc' stroke='%23131722' stroke-width='1.2'/%3E%3C/svg%3E") 7 7, cell !important;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 15 15'%3E%3Ccircle cx='7.5' cy='7.5' r='3.2' fill='%23dbdbdb' stroke='%230f0f0f' stroke-width='1.2'/%3E%3C/svg%3E") 7 7, cell !important;
 }
 
 .tv-cursor-move,
@@ -150,5 +158,3 @@ body,
 .dark .tv-select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.25L6 7.75L9.5 4.25' stroke='%23a3a8b8' stroke-width='1.35' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
-
-

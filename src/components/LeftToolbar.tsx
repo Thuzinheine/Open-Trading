@@ -1,26 +1,22 @@
 import React, { useState, useRef, useEffect } from 'react';
-import {
-  ChevronRight,
-  Star,
-  EyeOff,
-  ZoomOut,
-} from 'lucide-react';
+import { Star, EyeOff, ZoomOut } from 'lucide-react';
 import { DrawingTool, MagnetMode } from '../types/trading';
 import {
   ALL_TOOLS_MAP,
   findGroupForTool,
   MEASURE_TOOL,
   TOOL_GROUPS,
-  ZOOM_TOOL,
 } from '../utils/drawingToolsCatalog';
 import {
   EyeBrushIcon,
+  FlyoutArrowIcon,
   MagnetTvIcon,
   PadlockTvIcon,
   SparkleBarsIcon,
   StayInDrawingIcon,
   StrongMagnetTvIcon,
   TrashMinimalIcon,
+  ZoomInTvIcon,
 } from './TradingViewIcons';
 
 interface LeftToolbarProps {
@@ -116,7 +112,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
     if (buttonEl) {
       const rect = buttonEl.getBoundingClientRect();
       const maxTop = window.innerHeight - 360;
-      setMenuTop(Math.max(46, Math.min(rect.top, maxTop)));
+      setMenuTop(Math.max(44, Math.min(rect.top, maxTop)));
     }
     setOpenMenuId(id);
   };
@@ -135,33 +131,33 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
   return (
     <aside
       ref={railRef}
-      className="relative w-[48px] bg-[var(--bg-surface)] rounded-tr-[4px] flex flex-col items-center py-1.5 shrink-0 select-none z-30"
+      className="relative w-[52px] bg-[var(--bg-surface)] rounded-tr-[4px] flex flex-col items-center py-1 shrink-0 select-none z-30"
     >
-      {/* Category Tool Slots (Exact Compact 16-icon TradingView Left Toolbox) */}
-      <div className="flex flex-col items-center gap-[2px] w-full overflow-y-auto overflow-x-hidden pb-1.5">
+      {/* Category Tool Slots (Exact TradingView 52px x 38px per slot) */}
+      <div className="flex flex-col items-center w-full overflow-y-auto overflow-x-hidden pb-1.5">
         {TOOL_GROUPS.map((group) => {
           const currentId = groupActiveTool[group.id] || group.defaultTool;
           const toolDef = ALL_TOOLS_MAP[currentId];
           const isGroupActive = group.tools.some((t) => t.id === activeTool);
-          const isCursorGroup = group.id === 'cursors';
           const isMenuOpen = openMenuId === group.id;
           const hasFlyout = group.tools.length > 1;
 
           return (
-            <div key={group.id} className="relative group/slot flex items-center justify-center w-full">
+            <div
+              key={group.id}
+              className="relative group/slot flex items-center justify-center w-full h-[38px] shrink-0"
+            >
               <button
                 type="button"
                 onClick={() => onSelectTool(currentId)}
                 title={`${toolDef.label}${toolDef.shortcut ? ` (${toolDef.shortcut})` : ''}`}
-                className={`w-[35px] h-[35px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-[34px] h-[34px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
                   isGroupActive
-                    ? isCursorGroup
-                      ? 'bg-[#f0f3fa] dark:bg-[var(--bg-hover)] text-[var(--text-main)]'
-                      : 'bg-[var(--bg-active)] text-[var(--accent)]'
+                    ? 'bg-[var(--bg-active)] text-[var(--accent)]'
                     : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
-                {toolDef.renderIcon('w-[24px] h-[24px]')}
+                {toolDef.renderIcon('w-[25px] h-[25px]')}
               </button>
 
               {hasFlyout && (
@@ -172,58 +168,66 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
                     openFlyout(group.id, e.currentTarget.parentElement);
                   }}
                   title={`${group.title} menu`}
-                  className={`absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-7 rounded-r flex items-center justify-center transition-opacity cursor-pointer ${
+                  className={`absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-[34px] rounded-r-[4px] flex items-center justify-center transition-opacity cursor-pointer ${
                     isMenuOpen
                       ? 'opacity-100 bg-[var(--bg-hover)] text-[var(--text-main)]'
                       : 'opacity-0 group-hover/slot:opacity-100 hover:bg-[var(--bg-hover)] text-[var(--text-muted)]'
                   }`}
                 >
-                  <ChevronRight className="w-2.5 h-2.5" />
+                  <FlyoutArrowIcon
+                    className={`w-[4px] h-[7px] transition-transform ${
+                      isMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
               )}
             </div>
           );
         })}
 
-        <div className="w-6 h-px bg-[var(--border)] my-1 shrink-0" />
+        <div className="w-[36px] h-px bg-[var(--border)] my-1.5 shrink-0" />
 
-        {/* 9. Sparkle / Pattern & Indicator Quick Trigger (|✦|) */}
-        <button
-          type="button"
-          onClick={() => onOpenIndicators?.()}
-          title="Indicators & Chart Patterns"
-          className="w-[35px] h-[35px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
-        >
-          <SparkleBarsIcon className="w-[24px] h-[24px]" />
-        </button>
+        {/* 9. AI Range / Pattern & Indicator Quick Trigger (|✦|) */}
+        <div className="flex items-center justify-center w-full h-[38px] shrink-0">
+          <button
+            type="button"
+            onClick={() => onOpenIndicators?.()}
+            title="AI Range & Indicators"
+            className="w-[34px] h-[34px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+          >
+            <SparkleBarsIcon className="w-[26px] h-[26px]" />
+          </button>
+        </div>
 
         {/* 10. Measure Tool (Diagonal Ruler) */}
-        <button
-          type="button"
-          onClick={() => onSelectTool('measure')}
-          title="Measure Price & Bars (Drag)"
-          className={`w-[35px] h-[35px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
-            activeTool === 'measure'
-              ? 'bg-[var(--bg-active)] text-[var(--accent)]'
-              : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
-          }`}
-        >
-          {MEASURE_TOOL.renderIcon('w-[24px] h-[24px]')}
-        </button>
+        <div className="flex items-center justify-center w-full h-[38px] shrink-0">
+          <button
+            type="button"
+            onClick={() => onSelectTool('measure')}
+            title="Measure Price & Bars (Drag)"
+            className={`w-[34px] h-[34px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+              activeTool === 'measure'
+                ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            {MEASURE_TOOL.renderIcon('w-[25px] h-[25px]')}
+          </button>
+        </div>
 
         {/* 11. Zoom In Box Tool + Zoom Out */}
-        <div className="relative group/slot flex items-center justify-center w-full">
+        <div className="relative group/slot flex items-center justify-center w-full h-[38px] shrink-0">
           <button
             type="button"
             onClick={() => onSelectTool('zoom_in')}
             title="Zoom In (Drag Box on Chart)"
-            className={`w-[35px] h-[35px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+            className={`w-[34px] h-[34px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
               activeTool === 'zoom_in'
                 ? 'bg-[var(--bg-active)] text-[var(--accent)]'
                 : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            {ZOOM_TOOL.renderIcon('w-[24px] h-[24px]')}
+            <ZoomInTvIcon className="w-[26px] h-[26px]" />
           </button>
           <button
             type="button"
@@ -232,16 +236,16 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
               onZoomOut();
             }}
             title="Zoom Out"
-            className="absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-7 rounded-r flex items-center justify-center opacity-0 group-hover/slot:opacity-100 hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer"
+            className="absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-[34px] rounded-r-[4px] flex items-center justify-center opacity-0 group-hover/slot:opacity-100 hover:bg-[var(--bg-hover)] text-[var(--text-muted)] cursor-pointer"
           >
             <ZoomOut className="w-2.5 h-2.5" />
           </button>
         </div>
 
-        <div className="w-6 h-px bg-[var(--border)] my-1 shrink-0" />
+        <div className="w-[36px] h-px bg-[var(--border)] my-1.5 shrink-0" />
 
-        {/* 12. Magnet Mode (Exact TradingView Weak / Strong Magnet) */}
-        <div className="relative group/slot flex items-center justify-center w-full">
+        {/* 12. Magnet Mode (Solid #222222 charcoal pressed pill just like TradingView) */}
+        <div className="relative group/slot flex items-center justify-center w-full h-[38px] shrink-0">
           <button
             type="button"
             onClick={() =>
@@ -256,16 +260,16 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
                 ? 'Weak Magnet: ON (Snaps near candle OHLC)'
                 : 'Strong Magnet: ON (Always snaps to candle OHLC)'
             }
-            className={`w-[35px] h-[35px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+            className={`w-[34px] h-[34px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
               magnetMode !== 'off'
-                ? 'bg-[#1e222d] dark:bg-[var(--accent)] text-white'
+                ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f]'
                 : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            {(magnetMode === 'strong' || (magnetMode === 'off' && lastMagnetStrength === 'strong')) ? (
-              <StrongMagnetTvIcon className="w-[24px] h-[24px]" />
+            {magnetMode === 'strong' || (magnetMode === 'off' && lastMagnetStrength === 'strong') ? (
+              <StrongMagnetTvIcon className="w-[26px] h-[26px]" />
             ) : (
-              <MagnetTvIcon className="w-[24px] h-[24px]" />
+              <MagnetTvIcon className="w-[26px] h-[26px]" />
             )}
           </button>
           <button
@@ -275,78 +279,122 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
               openFlyout('magnet', e.currentTarget.parentElement);
             }}
             title="Magnet Mode Options"
-            className={`absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-7 rounded-r flex items-center justify-center transition-opacity cursor-pointer ${
+            className={`absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-[34px] rounded-r-[4px] flex items-center justify-center transition-opacity cursor-pointer ${
               openMenuId === 'magnet'
-                ? 'opacity-100 bg-[#f0f3fa] dark:bg-[var(--bg-hover)] text-[var(--text-main)]'
+                ? 'opacity-100 bg-[var(--bg-hover)] text-[var(--text-main)]'
                 : 'opacity-0 group-hover/slot:opacity-100 hover:bg-[var(--bg-hover)] text-[var(--text-muted)]'
             }`}
           >
-            <ChevronRight
-              className={`w-2.5 h-2.5 transition-transform ${
+            <FlyoutArrowIcon
+              className={`w-[4px] h-[7px] transition-transform ${
                 openMenuId === 'magnet' ? 'rotate-180' : ''
               }`}
             />
           </button>
         </div>
 
-        {/* 13. Stay in Drawing Mode (Pencil + Tiny Padlock) */}
-        <button
-          type="button"
-          onClick={onToggleStayInDrawingMode}
-          title={
-            stayInDrawingMode
-              ? 'Stay in Drawing Mode: ON (Keep tool active after drawing)'
-              : 'Stay in Drawing Mode: OFF (Return to cursor after drawing)'
-          }
-          className={`w-[35px] h-[35px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
-            stayInDrawingMode
-              ? 'bg-[var(--bg-active)] text-[var(--accent)]'
-              : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
-          }`}
-        >
-          <StayInDrawingIcon className="w-[24px] h-[24px]" />
-        </button>
+        {/* 13. Keep Drawing Mode (Official 28x28 Pencil + Padlock SVG) */}
+        <div className="flex items-center justify-center w-full h-[38px] shrink-0">
+          <button
+            type="button"
+            onClick={onToggleStayInDrawingMode}
+            title={
+              stayInDrawingMode
+                ? 'Keep drawing: ON (Keep tool active after drawing)'
+                : 'Keep drawing: OFF (Return to cursor after drawing)'
+            }
+            className={`w-[34px] h-[34px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+              stayInDrawingMode
+                ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            <StayInDrawingIcon className="w-[26px] h-[26px]" />
+          </button>
+        </div>
 
-        {/* 14. Lock All Drawings (Open/Closed TradingView Padlock) */}
-        <button
-          type="button"
-          onClick={onToggleLockDrawings}
-          title={
-            lockDrawings
-              ? 'All Drawings Locked (Click to unlock dragging/editing)'
-              : 'Lock All Drawing Tools'
-          }
-          className={`w-[35px] h-[35px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
-            lockDrawings
-              ? 'bg-[var(--bg-active)] text-[var(--accent)]'
-              : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
-          }`}
-        >
-          <PadlockTvIcon className="w-[24px] h-[24px]" locked={lockDrawings} />
-        </button>
+        {/* 14. Lock All Drawings (with Official TradingView Flyout Arrow) */}
+        <div className="relative group/slot flex items-center justify-center w-full h-[38px] shrink-0">
+          <button
+            type="button"
+            onClick={onToggleLockDrawings}
+            title={
+              lockDrawings
+                ? 'All Drawings Locked (Click to unlock)'
+                : 'Lock all drawings'
+            }
+            className={`w-[34px] h-[34px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+              lockDrawings
+                ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            <PadlockTvIcon className="w-[26px] h-[26px]" locked={lockDrawings} />
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openFlyout('lock', e.currentTarget.parentElement);
+            }}
+            title="Lock options"
+            className={`absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-[34px] rounded-r-[4px] flex items-center justify-center transition-opacity cursor-pointer ${
+              openMenuId === 'lock'
+                ? 'opacity-100 bg-[var(--bg-hover)] text-[var(--text-main)]'
+                : 'opacity-0 group-hover/slot:opacity-100 hover:bg-[var(--bg-hover)] text-[var(--text-muted)]'
+            }`}
+          >
+            <FlyoutArrowIcon
+              className={`w-[4px] h-[7px] transition-transform ${
+                openMenuId === 'lock' ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+        </div>
 
-        {/* 15. Hide All Drawings (Eye + Mini Paintbrush) */}
-        <button
-          type="button"
-          onClick={onToggleHideDrawings}
-          title={drawingsHidden ? 'Show All Drawings' : 'Hide All Drawings'}
-          className={`w-[35px] h-[35px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
-            drawingsHidden
-              ? 'bg-[var(--bg-active)] text-[var(--accent)]'
-              : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
-          }`}
-        >
-          {drawingsHidden ? (
-            <EyeOff className="w-[20px] h-[20px]" strokeWidth={1.35} />
-          ) : (
-            <EyeBrushIcon className="w-[24px] h-[24px]" />
-          )}
-        </button>
+        {/* 15. Hide All Drawings (with Official TradingView Flyout Arrow) */}
+        <div className="relative group/slot flex items-center justify-center w-full h-[38px] shrink-0">
+          <button
+            type="button"
+            onClick={onToggleHideDrawings}
+            title={drawingsHidden ? 'Show all drawings' : 'Hide all drawings'}
+            className={`w-[34px] h-[34px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+              drawingsHidden
+                ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            {drawingsHidden ? (
+              <EyeOff className="w-[21px] h-[21px]" strokeWidth={1.35} />
+            ) : (
+              <EyeBrushIcon className="w-[26px] h-[26px]" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openFlyout('hide', e.currentTarget.parentElement);
+            }}
+            title="Hide options"
+            className={`absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-[34px] rounded-r-[4px] flex items-center justify-center transition-opacity cursor-pointer ${
+              openMenuId === 'hide'
+                ? 'opacity-100 bg-[var(--bg-hover)] text-[var(--text-main)]'
+                : 'opacity-0 group-hover/slot:opacity-100 hover:bg-[var(--bg-hover)] text-[var(--text-muted)]'
+            }`}
+          >
+            <FlyoutArrowIcon
+              className={`w-[4px] h-[7px] transition-transform ${
+                openMenuId === 'hide' ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+        </div>
 
-        <div className="w-6 h-px bg-[var(--border)] my-1 shrink-0" />
+        <div className="w-[36px] h-px bg-[var(--border)] my-1.5 shrink-0" />
 
-        {/* 16. Remove Drawings (Minimal Trash Can) */}
-        <div className="relative group/slot flex items-center justify-center w-full">
+        {/* 16. Remove Objects (Official 28x28 Minimal Trash + Flyout Arrow) */}
+        <div className="relative group/slot flex items-center justify-center w-full h-[38px] shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -357,29 +405,31 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
             title={
               selectedDrawingId
                 ? 'Delete Selected Drawing (Del)'
-                : `Remove All Drawings (${drawingsCount})`
+                : `Remove objects (${drawingsCount})`
             }
-            className="w-[35px] h-[35px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-hover)] hover:text-[var(--down)] transition-colors cursor-pointer"
+            className="w-[34px] h-[34px] rounded-[6px] flex items-center justify-center text-[var(--text-main)] hover:bg-[var(--bg-hover)] hover:text-[var(--down)] transition-colors cursor-pointer"
           >
-            <TrashMinimalIcon className="w-[24px] h-[24px]" />
+            <TrashMinimalIcon className="w-[26px] h-[26px]" />
           </button>
-          {drawingsCount > 0 && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                openFlyout('trash', e.currentTarget.parentElement);
-              }}
-              title="Remove Options"
-              className={`absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-7 rounded-r flex items-center justify-center transition-opacity cursor-pointer ${
-                openMenuId === 'trash'
-                  ? 'opacity-100 bg-[var(--bg-hover)] text-[var(--accent)]'
-                  : 'opacity-0 group-hover/slot:opacity-100 hover:bg-[var(--bg-hover)] text-[var(--text-muted)]'
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              openFlyout('trash', e.currentTarget.parentElement);
+            }}
+            title="Remove options"
+            className={`absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-[34px] rounded-r-[4px] flex items-center justify-center transition-opacity cursor-pointer ${
+              openMenuId === 'trash'
+                ? 'opacity-100 bg-[var(--bg-hover)] text-[var(--text-main)]'
+                : 'opacity-0 group-hover/slot:opacity-100 hover:bg-[var(--bg-hover)] text-[var(--text-muted)]'
+            }`}
+          >
+            <FlyoutArrowIcon
+              className={`w-[4px] h-[7px] transition-transform ${
+                openMenuId === 'trash' ? 'rotate-180' : ''
               }`}
-            >
-              <ChevronRight className="w-2.5 h-2.5" />
-            </button>
-          )}
+            />
+          </button>
         </div>
       </div>
 
@@ -387,7 +437,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
       {openGroup && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="fixed left-[50px] w-[252px] max-h-[calc(100vh-64px)] overflow-y-auto bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-2 z-50"
+          className="fixed left-[56px] w-[256px] max-h-[calc(100vh-64px)] overflow-y-auto bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] py-2 z-50"
         >
           {openGroup.tools.map((tool, idx) => {
             const prevSection = idx > 0 ? openGroup.tools[idx - 1].section : null;
@@ -399,7 +449,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
               <React.Fragment key={tool.id}>
                 {showSection && (
                   <div
-                    className={`px-3.5 pt-2 pb-1 text-[10px] font-bold tracking-wider text-[var(--text-muted)] ${
+                    className={`px-3.5 pt-2 pb-1 text-[11px] font-medium tracking-[0.04em] text-[var(--text-muted)] ${
                       idx > 0 ? 'mt-1.5 border-t border-[var(--border)] pt-2.5' : ''
                     }`}
                   >
@@ -408,9 +458,9 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
                 )}
                 <div
                   onClick={() => handlePickTool(tool.id)}
-                  className={`group/item px-3 py-1.5 mx-1 rounded flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                  className={`group/item px-3 py-1.5 mx-1.5 rounded-[5px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                     isSelected
-                      ? 'bg-[var(--bg-active)] text-[var(--accent)] font-semibold'
+                      ? 'bg-[var(--bg-active)] text-[var(--accent)] font-medium'
                       : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
@@ -418,11 +468,11 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
                     <span className="shrink-0 opacity-90">
                       {tool.renderIcon('w-[24px] h-[24px]')}
                     </span>
-                    <span className="text-[13.5px] truncate">{tool.label}</span>
+                    <span className="text-[14px] truncate">{tool.label}</span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {tool.shortcut && (
-                      <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+                      <span className="text-[12px] font-mono-num text-[var(--text-muted)]">
                         {tool.shortcut}
                       </span>
                     )}
@@ -435,8 +485,8 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
                       title={isFav ? 'Remove from Favorites bar' : 'Add to Favorites bar'}
                       className={`p-0.5 rounded transition-opacity cursor-pointer ${
                         isFav
-                          ? 'opacity-100 text-[#131722] dark:text-[#f0f3fa]'
-                          : 'opacity-0 group-hover/item:opacity-100 text-[var(--text-muted)] hover:text-[#131722] dark:hover:text-[#f0f3fa]'
+                          ? 'opacity-100 text-[#f59e0b]'
+                          : 'opacity-0 group-hover/item:opacity-100 text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
                       <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
@@ -449,11 +499,11 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
         </div>
       )}
 
-      {/* MAGNET FLYOUT (Exact TradingView Weak / Strong Magnet + Snap to Indicators Toggle) */}
+      {/* MAGNET FLYOUT */}
       {openMenuId === 'magnet' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="fixed left-[50px] w-[206px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] p-1.5 z-50 select-none"
+          className="fixed left-[56px] w-[212px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] p-1.5 z-50 select-none"
         >
           <button
             type="button"
@@ -463,11 +513,11 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
             }}
             className={`w-full h-[38px] px-2.5 rounded-[6px] flex items-center gap-2.5 text-[14px] transition-colors cursor-pointer ${
               magnetMode === 'weak'
-                ? 'bg-[#1e222d] dark:bg-[#f0f3fa] text-white dark:text-[#131722] font-normal'
+                ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f] font-normal'
                 : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            <MagnetTvIcon className="w-[22px] h-[22px] shrink-0" />
+            <MagnetTvIcon className="w-[24px] h-[24px] shrink-0" />
             <span>Weak magnet</span>
           </button>
 
@@ -479,11 +529,11 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
             }}
             className={`w-full h-[38px] px-2.5 mt-0.5 rounded-[6px] flex items-center gap-2.5 text-[14px] transition-colors cursor-pointer ${
               magnetMode === 'strong'
-                ? 'bg-[#1e222d] dark:bg-[#f0f3fa] text-white dark:text-[#131722] font-normal'
+                ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f] font-normal'
                 : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            <StrongMagnetTvIcon className="w-[22px] h-[22px] shrink-0" />
+            <StrongMagnetTvIcon className="w-[24px] h-[24px] shrink-0" />
             <span>Strong magnet</span>
           </button>
 
@@ -500,7 +550,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
             <span
               className={`relative inline-flex items-center w-[36px] h-[20px] rounded-full transition-colors shrink-0 ${
                 snapToIndicators
-                  ? 'bg-[#1e222d] dark:bg-[var(--accent)]'
+                  ? 'bg-[#222222] dark:bg-[var(--accent)]'
                   : 'bg-[#b2b5be] dark:bg-[#434651]'
               }`}
             >
@@ -514,11 +564,51 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
         </div>
       )}
 
+      {/* LOCK OPTIONS FLYOUT */}
+      {openMenuId === 'lock' && (
+        <div
+          style={{ top: `${menuTop}px` }}
+          className="fixed left-[56px] w-[216px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] p-1.5 z-50 text-[14px]"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onToggleLockDrawings();
+              setOpenMenuId(null);
+            }}
+            className="w-full h-[36px] px-2.5 rounded-[6px] flex items-center gap-2.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+          >
+            <PadlockTvIcon className="w-[22px] h-[22px] shrink-0" locked={!lockDrawings} />
+            <span>{lockDrawings ? 'Unlock all drawings' : 'Lock all drawings'}</span>
+          </button>
+        </div>
+      )}
+
+      {/* HIDE OPTIONS FLYOUT */}
+      {openMenuId === 'hide' && (
+        <div
+          style={{ top: `${menuTop}px` }}
+          className="fixed left-[56px] w-[216px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] p-1.5 z-50 text-[14px]"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              onToggleHideDrawings();
+              setOpenMenuId(null);
+            }}
+            className="w-full h-[36px] px-2.5 rounded-[6px] flex items-center gap-2.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+          >
+            <EyeBrushIcon className="w-[22px] h-[22px] shrink-0" />
+            <span>{drawingsHidden ? 'Show all drawings' : 'Hide all drawings'}</span>
+          </button>
+        </div>
+      )}
+
       {/* TRASH FLYOUT */}
       {openMenuId === 'trash' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="fixed left-[50px] w-[210px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1.5 z-50 text-xs"
+          className="fixed left-[56px] w-[224px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] p-1.5 z-50 text-[14px]"
         >
           {selectedDrawingId && (
             <button
@@ -527,20 +617,21 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
                 onDeleteSelectedDrawing();
                 setOpenMenuId(null);
               }}
-              className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+              className="w-full h-[36px] px-2.5 rounded-[6px] text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
             >
-              Remove Selected Drawing
+              Remove selected drawing
             </button>
           )}
           <button
             type="button"
+            disabled={drawingsCount === 0}
             onClick={() => {
               onClearDrawings();
               setOpenMenuId(null);
             }}
-            className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] text-[var(--down)] font-semibold cursor-pointer"
+            className="w-full h-[36px] px-2.5 rounded-[6px] text-left hover:bg-[var(--bg-hover)] text-[var(--down)] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
           >
-            Remove All {drawingsCount} Drawings
+            Remove {drawingsCount} {drawingsCount === 1 ? 'drawing' : 'drawings'}
           </button>
         </div>
       )}

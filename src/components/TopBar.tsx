@@ -1,15 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  Search,
-  PlusCircle,
   LineChart,
   AreaChart,
-  Undo2,
-  Redo2,
-  Camera,
   Moon,
   Sun,
-  ChevronDown,
   BarChart2,
   Check,
   Download,
@@ -18,18 +12,25 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { ChartType, Timeframe, WatchlistItem } from '../types/trading';
-
-export type SnapshotAction = 'download' | 'copy' | 'copy_link' | 'open_tab' | 'post_x';
 import {
   AlertClockSparkleIcon,
+  CameraTvIcon,
+  CompareCirclePlusIcon,
   CornerFullscreenIcon,
   HexSettingsIcon,
   HollowCandlesIcon,
   IndicatorsChartIcon,
   LayoutPaneIcon,
+  PublishIdeaIcon,
+  QuickSearchBoltIcon,
+  RedoTvIcon,
   ReplayChevronsIcon,
+  TvChevronDownIcon,
   TwoCandlesPillIcon,
+  UndoTvIcon,
 } from './TradingViewIcons';
+
+export type SnapshotAction = 'download' | 'copy' | 'copy_link' | 'open_tab' | 'post_x';
 
 interface TopBarProps {
   currentSymbol: string;
@@ -81,11 +82,11 @@ const ALL_TFS: { value: Timeframe; label: string; desc: string }[] = [
 ];
 
 const CHART_TYPES: { value: ChartType; label: string; icon: React.ReactNode }[] = [
-  { value: 'candles', label: 'Candles', icon: <HollowCandlesIcon className="w-[21px] h-[21px]" /> },
-  { value: 'hollow', label: 'Hollow Candles', icon: <BarChart2 className="w-[19px] h-[19px]" strokeWidth={1.55} /> },
-  { value: 'heikin', label: 'Heikin Ashi', icon: <HollowCandlesIcon className="w-[21px] h-[21px]" /> },
-  { value: 'area', label: 'Area', icon: <AreaChart className="w-[19px] h-[19px]" strokeWidth={1.55} /> },
-  { value: 'line', label: 'Line', icon: <LineChart className="w-[19px] h-[19px]" strokeWidth={1.55} /> },
+  { value: 'candles', label: 'Candles', icon: <HollowCandlesIcon className="w-[26px] h-[26px]" /> },
+  { value: 'hollow', label: 'Hollow Candles', icon: <BarChart2 className="w-[20px] h-[20px]" strokeWidth={1.4} /> },
+  { value: 'heikin', label: 'Heikin Ashi', icon: <HollowCandlesIcon className="w-[26px] h-[26px]" /> },
+  { value: 'area', label: 'Area', icon: <AreaChart className="w-[20px] h-[20px]" strokeWidth={1.4} /> },
+  { value: 'line', label: 'Line', icon: <LineChart className="w-[20px] h-[20px]" strokeWidth={1.4} /> },
 ];
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -171,48 +172,50 @@ export const TopBar: React.FC<TopBarProps> = ({
   const isCustomQuickTf = !QUICK_TFS.some((q) => q.value === interval);
 
   return (
-    <header className="h-[41px] bg-[var(--bg-surface)] flex items-center px-2 gap-0.5 shrink-0 select-none z-30">
-      {/* TradingView Circular Profile Avatar */}
-      <button
-        type="button"
-        onClick={onOpenSettings}
-        title="Workspace & Chart Settings"
-        className="relative w-[28px] h-[28px] rounded-full bg-[#687e99] hover:opacity-90 text-white text-[12.5px] font-semibold inline-flex items-center justify-center shrink-0 mr-1 cursor-pointer transition-opacity"
-      >
-        <span>T</span>
-        {openPositionsCount > 0 && (
-          <span className="absolute -top-0.5 -right-1 min-w-[15px] h-[15px] px-0.5 rounded-full bg-[#f23645] text-white text-[9.5px] font-bold inline-flex items-center justify-center leading-none">
-            {openPositionsCount}
-          </span>
-        )}
-      </button>
+    <header className="h-[38px] bg-[var(--bg-surface)] flex items-center pr-2.5 gap-0 shrink-0 select-none z-30 text-[14px]">
+      {/* Exact 52px x 38px Top-Left Cell aligned directly above the 52px LeftToolbar */}
+      <div className="w-[52px] h-[38px] flex items-center justify-center shrink-0">
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          title="Workspace & Chart Settings"
+          className="relative w-[28px] h-[28px] rounded-full bg-[#687e99] hover:opacity-90 text-white text-[13px] font-semibold inline-flex items-center justify-center cursor-pointer transition-opacity"
+        >
+          <span>T</span>
+          {openPositionsCount > 0 && (
+            <span className="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#f23645] border-2 border-[var(--bg-surface)] text-white text-[10px] font-bold inline-flex items-center justify-center leading-none">
+              {openPositionsCount}
+            </span>
+          )}
+        </button>
+      </div>
 
-      {/* Rounded Pill Symbol Search Button (Exact TradingView Compact Pill) */}
+      {/* Exact TradingView 28px Neutral Gray Symbol Search Pill */}
       <button
         type="button"
         onClick={onOpenSearch}
-        className="h-[30px] pl-3 pr-1 rounded-full bg-[#f0f3fa] dark:bg-[var(--bg-elevated)] hover:bg-[#e6e9f2] dark:hover:bg-[var(--bg-hover)] flex items-center gap-1.5 font-semibold text-[13px] text-[var(--text-main)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        className="h-[28px] min-w-[126px] pl-3 pr-[2px] rounded-full bg-[#ebebeb] dark:bg-[#2a2a2a] hover:bg-[#e0e0e0] dark:hover:bg-[#383838] flex items-center justify-between gap-2 font-semibold text-[14px] text-[var(--text-main)] transition-colors whitespace-nowrap shrink-0 cursor-pointer ml-1 mr-0.5"
         title="Symbol Search (Ctrl+K)"
       >
-        <span className="tracking-tight">{currentSymbol}</span>
-        <span className="w-[23px] h-[23px] rounded-full bg-[var(--bg-surface)] border border-[var(--border)]/60 inline-flex items-center justify-center text-[var(--text-main)]">
-          <TwoCandlesPillIcon className="w-[13px] h-[13px]" />
+        <span className="tracking-[-0.01em] truncate">{currentSymbol}</span>
+        <span className="w-[24px] h-[24px] rounded-full bg-[var(--bg-surface)] inline-flex items-center justify-center text-[var(--text-main)] shrink-0">
+          <TwoCandlesPillIcon className="w-[17px] h-[17px]" />
         </span>
       </button>
 
-      {/* Compare / Add Symbol (+) */}
+      {/* Compare / Add Symbol (+) — Official 28x28 SVG */}
       <button
         type="button"
         onClick={onOpenSearch}
-        className="h-[30px] w-[30px] rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors shrink-0 cursor-pointer"
+        className="h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors shrink-0 cursor-pointer"
         title="Compare or Add Symbol"
       >
-        <PlusCircle className="w-[18px] h-[18px]" strokeWidth={1.45} />
+        <CompareCirclePlusIcon className="w-[26px] h-[26px]" />
       </button>
 
-      <div className="w-px h-[20px] bg-[var(--border)] mx-0.5 shrink-0" />
+      <div className="w-px h-[22px] bg-[var(--border)] mx-1.5 shrink-0" />
 
-      {/* Timeframes (15m 1h 4h D W) */}
+      {/* Timeframes (15m 1h 4h D W) — Active text in official TradingView Blue (#2962ff) */}
       <div className="hidden md:flex items-center gap-0.5 shrink-0">
         {QUICK_TFS.map((tf) => {
           const active = interval === tf.value;
@@ -222,9 +225,9 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onMouseEnter={() => onPrefetchInterval?.(tf.value)}
               onClick={() => onIntervalChange(tf.value)}
-              className={`h-[28px] px-2 rounded-[5px] text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`h-[32px] px-[7px] rounded-[4px] text-[14px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 active
-                  ? 'bg-[#f0f3fa] dark:bg-[var(--bg-hover)] text-[var(--text-main)] font-semibold'
+                  ? 'bg-[var(--bg-active)] text-[var(--accent)] font-normal'
                   : 'text-[var(--text-main)] font-normal hover:bg-[var(--bg-hover)]'
               }`}
             >
@@ -233,25 +236,25 @@ export const TopBar: React.FC<TopBarProps> = ({
           );
         })}
         {isCustomQuickTf && (
-          <span className="h-[28px] px-2 rounded-[5px] text-[13px] bg-[#f0f3fa] dark:bg-[var(--bg-hover)] text-[var(--text-main)] font-semibold inline-flex items-center">
+          <span className="h-[32px] px-[7px] rounded-[4px] text-[14px] bg-[var(--bg-active)] text-[var(--accent)] font-normal inline-flex items-center">
             {interval}
           </span>
         )}
       </div>
 
-      {/* All Timeframes Dropdown */}
+      {/* All Timeframes Dropdown Arrow */}
       <div className="relative shrink-0" ref={tfRef}>
         <button
           type="button"
           onClick={() => setTfMenuOpen((v) => !v)}
-          className="h-[28px] px-1 rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center gap-0.5 text-[13px] font-medium text-[var(--text-main)] transition-colors cursor-pointer"
-          title="Select Timeframe"
+          className="h-[32px] px-1.5 rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1 text-[14px] font-normal text-[var(--text-main)] transition-colors cursor-pointer"
+          title="Chart interval"
         >
           <span className="md:hidden font-semibold">{interval.toUpperCase()}</span>
-          <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+          <TvChevronDownIcon className="w-[8px] h-[4px] text-[var(--text-main)]" />
         </button>
         {tfMenuOpen && (
-          <div className="absolute left-0 top-[35px] w-40 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-xl py-1 z-50">
+          <div className="absolute left-0 top-[36px] w-44 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] py-1.5 z-50">
             {ALL_TFS.map((tf) => (
               <button
                 key={tf.value}
@@ -261,34 +264,34 @@ export const TopBar: React.FC<TopBarProps> = ({
                   onIntervalChange(tf.value);
                   setTfMenuOpen(false);
                 }}
-                className={`w-full px-3 py-1.5 text-left text-xs flex items-center justify-between hover:bg-[var(--bg-hover)] cursor-pointer ${
+                className={`w-full px-3.5 py-1.5 text-left text-[13px] flex items-center justify-between hover:bg-[var(--bg-hover)] cursor-pointer ${
                   interval === tf.value
-                    ? 'text-[var(--accent)] font-bold bg-[var(--bg-active)]'
+                    ? 'text-[var(--accent)] font-semibold bg-[var(--bg-active)]'
                     : 'text-[var(--text-main)]'
                 }`}
               >
                 <span>{tf.desc}</span>
-                <span className="font-mono-num opacity-70">{tf.label}</span>
+                <span className="font-mono-num text-[12px] text-[var(--text-muted)]">{tf.label}</span>
               </button>
             ))}
           </div>
         )}
       </div>
 
-      <div className="w-px h-[20px] bg-[var(--border)] mx-0.5 shrink-0" />
+      <div className="w-px h-[22px] bg-[var(--border)] mx-1.5 shrink-0" />
 
-      {/* Chart Type Dropdown (Hollow Candles Icon) */}
+      {/* Chart Type Dropdown (Official 28x28 Hollow Candles SVG) */}
       <div className="relative shrink-0" ref={ctRef}>
         <button
           type="button"
           onClick={() => setCtMenuOpen((v) => !v)}
-          className="h-[30px] px-2 rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors whitespace-nowrap cursor-pointer"
+          className="h-[34px] w-[36px] rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors whitespace-nowrap cursor-pointer"
           title={`Chart Style: ${currentCt.label}`}
         >
           {currentCt.icon}
         </button>
         {ctMenuOpen && (
-          <div className="absolute left-0 top-[35px] w-44 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-xl py-1 z-50">
+          <div className="absolute left-0 top-[36px] w-48 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] py-1.5 z-50">
             {CHART_TYPES.map((ct) => (
               <button
                 key={ct.value}
@@ -297,13 +300,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                   onChartTypeChange(ct.value);
                   setCtMenuOpen(false);
                 }}
-                className={`w-full px-3 py-2 text-left text-xs flex items-center gap-2.5 hover:bg-[var(--bg-hover)] cursor-pointer ${
+                className={`w-full px-3 py-1.5 text-left text-[13.5px] flex items-center gap-2.5 hover:bg-[var(--bg-hover)] cursor-pointer ${
                   chartType === ct.value
-                    ? 'text-[var(--accent)] font-bold bg-[var(--bg-active)]'
+                    ? 'text-[var(--accent)] font-semibold bg-[var(--bg-active)]'
                     : 'text-[var(--text-main)]'
                 }`}
               >
-                {ct.icon}
+                <span className="w-6 flex items-center justify-center shrink-0">{ct.icon}</span>
                 <span>{ct.label}</span>
               </button>
             ))}
@@ -311,81 +314,91 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
       </div>
 
-      <div className="w-px h-[20px] bg-[var(--border)] mx-0.5 shrink-0" />
+      <div className="w-px h-[22px] bg-[var(--border)] mx-1.5 shrink-0" />
 
-      {/* Indicators */}
-      <button
-        type="button"
-        onClick={onOpenIndicators}
-        className="h-[30px] px-2 rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 text-[13px] font-normal text-[var(--text-main)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        title={`Indicators (${activeIndicatorCount} active)`}
-      >
-        <IndicatorsChartIcon className="w-[19px] h-[19px]" />
-        <span className="hidden sm:inline">Indicators</span>
-        <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-      </button>
+      {/* Split Indicators Button (Main button + separate chevron dropdown just like real TradingView) */}
+      <div className="inline-flex items-center shrink-0">
+        <button
+          type="button"
+          onClick={onOpenIndicators}
+          className="h-[34px] pl-1.5 pr-2 rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1 text-[14px] font-normal text-[var(--text-main)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          title={`Indicators, metrics, and strategies (${activeIndicatorCount} active)`}
+        >
+          <IndicatorsChartIcon className="w-[26px] h-[26px] shrink-0" />
+          <span className="hidden sm:inline">Indicators</span>
+        </button>
+        <button
+          type="button"
+          onClick={onOpenIndicators}
+          className="h-[34px] px-1 rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors shrink-0 cursor-pointer"
+          title="Favorite indicators and indicator templates"
+          aria-label="Favorite indicators and indicator templates"
+        >
+          <TvChevronDownIcon className="w-[8px] h-[4px]" />
+        </button>
+      </div>
 
-      <div className="w-px h-[20px] bg-[var(--border)] mx-0.5 shrink-0" />
+      <div className="w-px h-[22px] bg-[var(--border)] mx-1.5 shrink-0" />
 
       {/* Alert & Replay */}
       <button
         type="button"
         onClick={onOpenAlertModal}
-        className="h-[30px] px-2 rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 text-[13px] font-normal text-[var(--text-main)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-        title="Create Alert (Alt+A)"
+        className="h-[34px] px-2 rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1 text-[14px] font-normal text-[var(--text-main)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        title="Create alert (Alt+A)"
       >
-        <AlertClockSparkleIcon className="w-[19px] h-[19px]" />
+        <AlertClockSparkleIcon className="w-[26px] h-[26px] shrink-0" />
         <span className="hidden lg:inline">Alert</span>
       </button>
 
       <button
         type="button"
         onClick={onToggleReplay}
-        className={`h-[30px] px-2 rounded-[5px] inline-flex items-center gap-1.5 text-[13px] font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+        className={`h-[34px] px-2 rounded-[4px] inline-flex items-center gap-1 text-[14px] font-normal transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           isReplayMode
             ? 'bg-[var(--accent)] text-white'
             : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
         }`}
-        title="Bar Replay"
+        title="Bar replay"
       >
-        <ReplayChevronsIcon className="w-[18px] h-[18px]" />
+        <ReplayChevronsIcon className="w-[26px] h-[26px] shrink-0" />
         <span className="hidden lg:inline">{isReplayMode ? 'Exit Replay' : 'Replay'}</span>
       </button>
 
-      <div className="hidden sm:block w-px h-[20px] bg-[var(--border)] mx-0.5 shrink-0" />
+      <div className="hidden sm:block w-px h-[22px] bg-[var(--border)] mx-1.5 shrink-0" />
 
-      {/* Undo / Redo */}
-      <div className="hidden sm:flex items-center gap-0.5 shrink-0">
+      {/* Undo / Redo — Official 28x28 curved arrows */}
+      <div className="hidden sm:flex items-center gap-0 shrink-0">
         <button
           type="button"
           onClick={onUndo}
           disabled={!canUndo}
-          className="h-[30px] w-[30px] rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+          className="h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
           title="Undo (Ctrl+Z)"
         >
-          <Undo2 className="w-[17px] h-[17px]" strokeWidth={1.55} />
+          <UndoTvIcon className="w-[26px] h-[26px]" />
         </button>
         <button
           type="button"
           onClick={onRedo}
           disabled={!canRedo}
-          className="h-[30px] w-[30px] rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
+          className="h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] disabled:opacity-35 disabled:pointer-events-none transition-colors cursor-pointer"
           title="Redo (Ctrl+Y)"
         >
-          <Redo2 className="w-[17px] h-[17px]" strokeWidth={1.55} />
+          <RedoTvIcon className="w-[26px] h-[26px]" />
         </button>
       </div>
 
-      {/* Right Action Cluster (Exact Match to Compact TradingView Top-Right) */}
+      {/* Right Action Cluster (Exact TradingView Top-Right Layout) */}
       <div className="ml-auto flex items-center gap-0.5 shrink-0">
         {/* Single-Pane Layout Toggle */}
         <button
           type="button"
           onClick={onToggleRightPanel}
-          className="hidden xl:inline-flex h-[30px] w-[30px] rounded-[5px] hover:bg-[var(--bg-hover)] items-center justify-center text-[var(--text-main)] transition-colors cursor-pointer"
-          title="Toggle Watchlist Pane"
+          className="hidden xl:inline-flex h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] items-center justify-center text-[var(--text-main)] transition-colors cursor-pointer"
+          title="Layout setup / Toggle Watchlist"
         >
-          <LayoutPaneIcon className="w-[18px] h-[18px]" />
+          <LayoutPaneIcon className="w-[19px] h-[17px]" />
         </button>
 
         {/* Saved Layout Label (Main / Save v) */}
@@ -394,41 +407,36 @@ export const TopBar: React.FC<TopBarProps> = ({
             <button
               type="button"
               onClick={triggerSave}
-              className="h-[30px] px-2 rounded-l-[5px] hover:bg-[var(--bg-hover)] flex flex-col items-start justify-center leading-none cursor-pointer"
+              className="h-[34px] px-2 rounded-l-[4px] hover:bg-[var(--bg-hover)] flex items-center gap-1.5 cursor-pointer"
               title="Save workspace layout"
             >
-              <span className="text-[12.5px] font-medium text-[var(--text-main)] leading-tight">
+              <span className="text-[14px] font-normal text-[var(--text-main)] leading-none">
                 Main
               </span>
-              <span className="text-[10px] text-[var(--text-muted)] inline-flex items-center gap-0.5 leading-none">
-                {justSaved ? (
-                  <>
-                    <Check className="w-2.5 h-2.5 text-[#089981]" />
-                    <span className="text-[#089981]">Saved</span>
-                  </>
-                ) : (
-                  'Save'
-                )}
-              </span>
+              {justSaved && (
+                <span className="text-[11px] text-[#089981] inline-flex items-center gap-0.5">
+                  <Check className="w-3 h-3" />
+                </span>
+              )}
             </button>
             <button
               type="button"
               onClick={() => setSaveMenuOpen((v) => !v)}
-              className="h-[30px] px-0.5 rounded-r-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-muted)] cursor-pointer"
-              title="Layout Options"
+              className="h-[34px] px-1 rounded-r-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+              title="Manage layouts"
             >
-              <ChevronDown className="w-3.5 h-3.5" />
+              <TvChevronDownIcon className="w-[8px] h-[4px]" />
             </button>
           </div>
           {saveMenuOpen && (
-            <div className="absolute right-0 top-[35px] w-44 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-xl py-1 z-50 text-xs text-[var(--text-main)]">
+            <div className="absolute right-0 top-[36px] w-48 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] py-1.5 z-50 text-[13.5px] text-[var(--text-main)]">
               <button
                 type="button"
                 onClick={() => {
                   triggerSave();
                   setSaveMenuOpen(false);
                 }}
-                className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="w-full px-3.5 py-1.5 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 Save now
               </button>
@@ -438,7 +446,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   setSaveMenuOpen(false);
                   onOpenSettings();
                 }}
-                className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="w-full px-3.5 py-1.5 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 Chart settings...
               </button>
@@ -448,7 +456,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   setSaveMenuOpen(false);
                   onSnapshot('download');
                 }}
-                className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="w-full px-3.5 py-1.5 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 Download chart PNG
               </button>
@@ -456,58 +464,59 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
 
-        <div className="hidden lg:block w-px h-[20px] bg-[var(--border)] mx-0.5 shrink-0" />
+        <div className="hidden lg:block w-px h-[22px] bg-[var(--border)] mx-1 shrink-0" />
 
+        {/* Quick Search — Official Magnifying Glass + Lightning Bolt SVG */}
         <button
           type="button"
           onClick={onOpenSearch}
-          className="h-[30px] w-[30px] rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors cursor-pointer"
-          title="Quick Search (Ctrl+K)"
+          className="h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors cursor-pointer"
+          title="Quick search (Ctrl+K)"
         >
-          <Search className="w-[18px] h-[18px]" strokeWidth={1.55} />
+          <QuickSearchBoltIcon className="w-[26px] h-[26px]" />
         </button>
 
-        {/* Hexagon Nut Settings Icon (Exact TradingView Match) */}
+        {/* Hexagon Nut Settings Icon — Official 28x28 SVG */}
         <button
           type="button"
           onClick={onOpenSettings}
-          className="h-[30px] w-[30px] rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors cursor-pointer"
-          title="Chart Settings"
+          className="h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors cursor-pointer"
+          title="Settings"
         >
-          <HexSettingsIcon className="w-[19px] h-[19px]" />
+          <HexSettingsIcon className="w-[26px] h-[26px]" />
         </button>
 
-        {/* 4-Corner Brackets Fullscreen Icon */}
+        {/* 4-Corner Brackets Fullscreen Icon — Official 28x28 SVG */}
         <button
           type="button"
           onClick={toggleFullscreen}
-          className={`hidden sm:inline-flex h-[30px] w-[30px] rounded-[5px] hover:bg-[var(--bg-hover)] items-center justify-center transition-colors cursor-pointer ${
-            isFullscreen ? 'bg-[var(--bg-hover)] text-[var(--accent)]' : 'text-[var(--text-main)]'
+          className={`hidden sm:inline-flex h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] items-center justify-center transition-colors cursor-pointer ${
+            isFullscreen ? 'bg-[var(--bg-active)] text-[var(--accent)]' : 'text-[var(--text-main)]'
           }`}
-          title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen Mode'}
+          title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen mode'}
         >
-          <CornerFullscreenIcon className="w-[18px] h-[18px]" />
+          <CornerFullscreenIcon className="w-[26px] h-[26px]" />
         </button>
 
-        {/* Camera / Chart Snapshot Dropdown (Exact TradingView Menu) */}
+        {/* Camera / Chart Snapshot Dropdown — Official 28x28 Camera SVG */}
         <div className="relative hidden sm:block" ref={snapRef}>
           <button
             type="button"
             onClick={() => setSnapMenuOpen((v) => !v)}
-            className={`h-[30px] w-[30px] rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors cursor-pointer ${
+            className={`h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors cursor-pointer ${
               snapMenuOpen ? 'bg-[var(--bg-hover)]' : ''
             }`}
             title="Take a snapshot"
             aria-haspopup="menu"
             aria-expanded={snapMenuOpen}
           >
-            <Camera className="w-[18px] h-[18px]" strokeWidth={1.55} />
+            <CameraTvIcon className="w-[26px] h-[26px]" />
           </button>
 
           {snapMenuOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-[35px] w-[262px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[10px] shadow-[0_8px_28px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] py-2 z-50 select-none"
+              className="absolute right-0 top-[36px] w-[262px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[10px] shadow-[0_8px_28px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] py-2 z-50 select-none"
             >
               <div className="px-4 pt-1 pb-2 text-[11px] font-medium tracking-[0.06em] uppercase text-[var(--text-muted)]">
                 Chart Snapshot
@@ -520,10 +529,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                   setSnapMenuOpen(false);
                   onSnapshot('download');
                 }}
-                className="w-full px-4 py-[9px] flex items-center justify-between gap-3 text-[13.5px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                className="w-full px-4 py-[9px] flex items-center justify-between gap-3 text-[14px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               >
                 <span className="inline-flex items-center gap-3">
-                  <Download className="w-[18px] h-[18px] text-[var(--text-main)] shrink-0" strokeWidth={1.55} />
+                  <Download className="w-[18px] h-[18px] text-[var(--text-main)] shrink-0" strokeWidth={1.5} />
                   <span>Download image</span>
                 </span>
                 <span className="text-[12px] text-[var(--text-muted)] whitespace-nowrap">
@@ -538,10 +547,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                   setSnapMenuOpen(false);
                   onSnapshot('copy');
                 }}
-                className="w-full px-4 py-[9px] flex items-center justify-between gap-3 text-[13.5px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                className="w-full px-4 py-[9px] flex items-center justify-between gap-3 text-[14px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               >
                 <span className="inline-flex items-center gap-3">
-                  <Copy className="w-[18px] h-[18px] text-[var(--text-main)] shrink-0" strokeWidth={1.55} />
+                  <Copy className="w-[18px] h-[18px] text-[var(--text-main)] shrink-0" strokeWidth={1.5} />
                   <span>Copy image</span>
                 </span>
                 <span className="text-[12px] text-[var(--text-muted)] whitespace-nowrap">
@@ -556,10 +565,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                   setSnapMenuOpen(false);
                   onSnapshot('copy_link');
                 }}
-                className="w-full px-4 py-[9px] flex items-center justify-between gap-3 text-[13.5px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                className="w-full px-4 py-[9px] flex items-center justify-between gap-3 text-[14px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               >
                 <span className="inline-flex items-center gap-3">
-                  <Link2 className="w-[18px] h-[18px] text-[var(--text-main)] shrink-0" strokeWidth={1.55} />
+                  <Link2 className="w-[18px] h-[18px] text-[var(--text-main)] shrink-0" strokeWidth={1.5} />
                   <span>Copy link</span>
                 </span>
                 <span className="text-[12px] text-[var(--text-muted)] whitespace-nowrap">
@@ -574,10 +583,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                   setSnapMenuOpen(false);
                   onSnapshot('open_tab');
                 }}
-                className="w-full px-4 py-[9px] flex items-center justify-between gap-3 text-[13.5px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                className="w-full px-4 py-[9px] flex items-center justify-between gap-3 text-[14px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               >
                 <span className="inline-flex items-center gap-3">
-                  <ExternalLink className="w-[18px] h-[18px] text-[var(--text-main)] shrink-0" strokeWidth={1.55} />
+                  <ExternalLink className="w-[18px] h-[18px] text-[var(--text-main)] shrink-0" strokeWidth={1.5} />
                   <span>Open in new tab</span>
                 </span>
               </button>
@@ -589,7 +598,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   setSnapMenuOpen(false);
                   onSnapshot('post_x');
                 }}
-                className="w-full px-4 py-[9px] flex items-center justify-between gap-3 text-[13.5px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                className="w-full px-4 py-[9px] flex items-center justify-between gap-3 text-[14px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
               >
                 <span className="inline-flex items-center gap-3">
                   <svg
@@ -607,34 +616,45 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
 
+        {/* Publish Idea Lightbulb+ (Official 28x28 SVG — opens Share/Snapshot) */}
+        <button
+          type="button"
+          onClick={() => onSnapshot('copy')}
+          className="hidden md:inline-flex h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] items-center justify-center text-[var(--text-main)] transition-colors shrink-0 cursor-pointer"
+          title="Copy & Share Chart Snapshot"
+        >
+          <PublishIdeaIcon className="w-[26px] h-[26px]" />
+        </button>
+
+        {/* Theme Switch */}
         <button
           type="button"
           onClick={onToggleTheme}
-          className="h-[30px] w-[30px] rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors shrink-0 cursor-pointer"
+          className="h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors shrink-0 cursor-pointer"
           title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           aria-label={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
         >
           {isDarkMode ? (
-            <Sun className="w-[18px] h-[18px]" strokeWidth={1.55} />
+            <Sun className="w-[19px] h-[19px]" strokeWidth={1.45} />
           ) : (
-            <Moon className="w-[18px] h-[18px]" strokeWidth={1.55} />
+            <Moon className="w-[19px] h-[19px]" strokeWidth={1.45} />
           )}
         </button>
 
-        {/* Clean Rounded Pill Trade Button (Exact Compact Match) */}
+        {/* Clean Rounded Pill Trade Button (Exact TradingView 28px x 14px radius) */}
         <button
           type="button"
           onClick={onToggleTrade}
-          className={`h-[28px] px-3.5 ml-0.5 rounded-full border text-[13px] font-medium inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`h-[28px] px-3.5 ml-1 rounded-[14px] border text-[14px] font-normal inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
             isTradeOpen
-              ? 'border-[var(--accent)] bg-[var(--bg-active)] text-[var(--accent)]'
+              ? 'border-[var(--accent)] bg-[var(--bg-active-blue)] text-[var(--accent)]'
               : 'border-[var(--border)] text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
           }`}
           title="Paper Trading Panel"
         >
           <span>Trade</span>
           {openPositionsCount > 0 && (
-            <span className="font-mono-num text-[11.5px] font-bold">({openPositionsCount})</span>
+            <span className="font-mono-num text-[12px] font-semibold">({openPositionsCount})</span>
           )}
         </button>
       </div>
