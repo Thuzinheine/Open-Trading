@@ -30,6 +30,7 @@ interface DrawingSettingsModalProps {
   initialTab?: SettingsTab;
   onClose: () => void;
   onLiveUpdate: (updated: DrawingObject) => void;
+  onCommit?: (originalSnapshot: DrawingObject) => void;
   onSaveTemplate: (tpl: DrawingTemplate) => void;
   onDeleteTemplate: (id: string) => void;
 }
@@ -167,6 +168,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
   initialTab = 'style',
   onClose,
   onLiveUpdate,
+  onCommit,
   onSaveTemplate,
   onDeleteTemplate,
 }) => {
@@ -1748,7 +1750,12 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                if (originalSnapshot && onCommit) {
+                  onCommit(originalSnapshot);
+                }
+                onClose();
+              }}
               className="h-[34px] px-5 rounded-[8px] bg-[#131722] dark:bg-white text-white dark:text-[#131722] text-[13px] font-semibold hover:opacity-90 cursor-pointer"
             >
               Ok

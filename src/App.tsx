@@ -113,7 +113,27 @@ export default function App() {
   const [drawingsMap, setDrawingsMap] = useState<Record<string, DrawingObject[]>>(() =>
     loadAllDrawings()
   );
-  const [redoMap, setRedoMap] = useState<Record<string, DrawingObject[]>>({});
+  const [historyMap, setHistoryMap] = useState<
+    Record<
+      string,
+      {
+        past: {
+          drawings: DrawingObject[];
+          indicators: IndicatorConfig;
+          chartType: ChartType;
+          drawingsHidden: boolean;
+          lockDrawings: boolean;
+        }[];
+        future: {
+          drawings: DrawingObject[];
+          indicators: IndicatorConfig;
+          chartType: ChartType;
+          drawingsHidden: boolean;
+          lockDrawings: boolean;
+        }[];
+      }
+    >
+  >({});
   const [alerts, setAlerts] = useState<PriceAlert[]>(() => loadAlerts());
   const [paperAccount, setPaperAccount] = useState<PaperAccountState>(() => loadPaperAccount());
   const [favoriteTools, setFavoriteTools] = useState<DrawingTool[]>(() => loadFavoriteTools());
@@ -1153,49 +1173,175 @@ export default function App() {
     return () => clearInterval(id);
   }, [isReplayMode, isReplayPlaying, replaySpeed]);
 
-  // Drawings CRUD + Undo/Redo
+  // Live refs for deterministic, StrictMode-safe step-by-step Undo / Redo history
+  type ChartHistorySnapshot = {
+    drawings: DrawingObject[];
+    indicators: IndicatorConfig;
+    chartType: ChartType;
+    drawingsHidden: boolean;
+    lockDrawings: boolean;
+  };
+  const MAX_HISTORY_STEPS = 100;
+
+  const currentSymbolRef = useRef(currentSymbol);
+  currentSymbolRef.current = currentSymbol;
+  const drawingsMapRef = useRef(drawingsMap);
+  drawingsMapRef.current = drawingsMap;
+  const indicatorsRef = useRef(indicators);
+  indicatorsRef.current = indicators;
+  const chartTypeRef = useRef(chartType);
+  chartTypeRef.current = chartType;
+  const drawingsHiddenRef = useRef(drawingsHidden);
+  drawingsHiddenRef.current = drawingsHidden;
+  const lockDrawingsRef = useRef(lockDrawings);
+  lockDrawingsRef.current = lockDrawings;
+  const historyMapRef = useRef(historyMap);
+  historyMapRef.current = historyMap;
+
+  const captureSnapshot = useCallback(
+    (overrides?: Partial<ChartHistorySnapshot>, sym?: string): ChartHistorySnapshot => {
+      const targetSym = sym ?? currentSymbolRef.current;
+      return JSON.parse(
+        JSON.stringify({
+          drawings: overrides?.drawings ?? drawingsMapRef.current[targetSym] ?? [],
+          indicators: overrides?.indicators ?? indicatorsRef.current,
+          chartType: overrides?.chartType ?? chartTypeRef.current,
+          drawingsHidden: overrides?.drawingsHidden ?? drawingsHiddenRef.current,
+          lockDrawings: overrides?.lockDrawings ?? lockDrawingsRef.current,
+        })
+      );
+    },
+    []
+  );
+
+  const pushUndoSnapshot = useCallback(
+    (beforeSnap: ChartHistorySnapshot, afterSnap?: ChartHistorySnapshot, sym?: string) => {
+      const targetSym = sym ?? currentSymbolRef.current;
+      if (afterSnap && JSON.stringify(beforeSnap) === JSON.stringify(afterSnap)) {
+        return;
+      }
+      const existing = historyMapRef.current[targetSym] || { past: [], future: [] };
+      const nextPast = [...existing.past, JSON.parse(JSON.stringify(beforeSnap))].slice(
+        -MAX_HISTORY_STEPS
+      );
+      const nextMap = {
+        ...historyMapRef.current,
+        [targetSym]: { past: nextPast, future: [] },
+      };
+      historyMapRef.current = nextMap;
+      setHistoryMap(nextMap);
+    },
+    []
+  );
+
+  const applyHistorySnapshot = useCallback((snap: ChartHistorySnapshot, sym: string) => {
+    const cloned: ChartHistorySnapshot = JSON.parse(JSON.stringify(snap));
+    const nextDrawingsMap = { ...drawingsMapRef.current, [sym]: cloned.drawings };
+    drawingsMapRef.current = nextDrawingsMap;
+    setDrawingsMap(nextDrawingsMap);
+
+    indicatorsRef.current = cloned.indicators;
+    setIndicators(cloned.indicators);
+
+    chartTypeRef.current = cloned.chartType;
+    setChartType(cloned.chartType);
+
+    drawingsHiddenRef.current = cloned.drawingsHidden;
+    setDrawingsHidden(cloned.drawingsHidden);
+
+    lockDrawingsRef.current = cloned.lockDrawings;
+    setLockDrawings(cloned.lockDrawings);
+
+    setSelectedDrawingId((cur) =>
+      cur && cloned.drawings.some((d) => d.id === cur) ? cur : null
+    );
+  }, []);
+
+  // Drawings CRUD + Step-by-Step Undo/Redo
   const currentDrawings = drawingsMap[currentSymbol] || [];
-  const currentRedo = redoMap[currentSymbol] || [];
+  const currentHistory = historyMap[currentSymbol] || { past: [], future: [] };
 
   const handleAddDrawing = useCallback(
-    (drawing: DrawingObject) => {
-      setDrawingsMap((prev) => ({
-        ...prev,
-        [currentSymbol]: [...(prev[currentSymbol] || []), drawing],
-      }));
-      setRedoMap((prev) => ({ ...prev, [currentSymbol]: [] }));
+    (drawing: DrawingObject, options?: { skipHistory?: boolean }) => {
+      const sym = currentSymbolRef.current;
+      const beforeSnap = !options?.skipHistory ? captureSnapshot(undefined, sym) : null;
+      const nextList = [...(drawingsMapRef.current[sym] || []), drawing];
+      const nextMap = { ...drawingsMapRef.current, [sym]: nextList };
+      drawingsMapRef.current = nextMap;
+      setDrawingsMap(nextMap);
+      if (beforeSnap) {
+        pushUndoSnapshot(beforeSnap, captureSnapshot({ drawings: nextList }, sym), sym);
+      }
     },
-    [currentSymbol]
+    [captureSnapshot, pushUndoSnapshot]
   );
 
   const handleUpdateDrawing = useCallback(
-    (id: string, updater: (d: DrawingObject) => DrawingObject) => {
-      setDrawingsMap((prev) => ({
-        ...prev,
-        [currentSymbol]: (prev[currentSymbol] || []).map((d) => (d.id === id ? updater(d) : d)),
-      }));
+    (
+      id: string,
+      updater: (d: DrawingObject) => DrawingObject,
+      options?: { skipHistory?: boolean }
+    ) => {
+      const sym = currentSymbolRef.current;
+      const prevList = drawingsMapRef.current[sym] || [];
+      const beforeSnap = !options?.skipHistory ? captureSnapshot(undefined, sym) : null;
+      const nextList = prevList.map((d) => (d.id === id ? updater(d) : d));
+      const nextMap = { ...drawingsMapRef.current, [sym]: nextList };
+      drawingsMapRef.current = nextMap;
+      setDrawingsMap(nextMap);
+      if (beforeSnap) {
+        pushUndoSnapshot(beforeSnap, captureSnapshot({ drawings: nextList }, sym), sym);
+      }
     },
-    [currentSymbol]
+    [captureSnapshot, pushUndoSnapshot]
+  );
+
+  const handleCommitDrawingSnapshot = useCallback(
+    (beforeDrawings: DrawingObject[]) => {
+      const sym = currentSymbolRef.current;
+      const currentList = drawingsMapRef.current[sym] || [];
+      if (JSON.stringify(beforeDrawings) === JSON.stringify(currentList)) return;
+      pushUndoSnapshot(
+        captureSnapshot({ drawings: beforeDrawings }, sym),
+        captureSnapshot({ drawings: currentList }, sym),
+        sym
+      );
+    },
+    [captureSnapshot, pushUndoSnapshot]
+  );
+
+  const handleCommitSingleDrawingEdit = useCallback(
+    (originalDrawing: DrawingObject) => {
+      const sym = currentSymbolRef.current;
+      const currentList = drawingsMapRef.current[sym] || [];
+      const beforeDrawings = currentList.map((d) =>
+        d.id === originalDrawing.id ? originalDrawing : d
+      );
+      handleCommitDrawingSnapshot(beforeDrawings);
+    },
+    [handleCommitDrawingSnapshot]
   );
 
   const handleDeleteDrawing = useCallback(
     (id: string) => {
-      setDrawingsMap((prev) => {
-        const list = prev[currentSymbol] || [];
-        const removed = list.find((d) => d.id === id);
-        if (removed) {
-          setRedoMap((r) => ({ ...r, [currentSymbol]: [...(r[currentSymbol] || []), removed] }));
-        }
-        return { ...prev, [currentSymbol]: list.filter((d) => d.id !== id) };
-      });
+      const sym = currentSymbolRef.current;
+      const prevList = drawingsMapRef.current[sym] || [];
+      if (!prevList.some((d) => d.id === id)) return;
+      const beforeSnap = captureSnapshot(undefined, sym);
+      const nextList = prevList.filter((d) => d.id !== id);
+      const nextMap = { ...drawingsMapRef.current, [sym]: nextList };
+      drawingsMapRef.current = nextMap;
+      setDrawingsMap(nextMap);
+      pushUndoSnapshot(beforeSnap, captureSnapshot({ drawings: nextList }, sym), sym);
       setSelectedDrawingId((cur) => (cur === id ? null : cur));
     },
-    [currentSymbol]
+    [captureSnapshot, pushUndoSnapshot]
   );
 
   const handleCloneDrawing = useCallback(
     (id: string) => {
-      const list = drawingsMap[currentSymbol] || [];
+      const sym = currentSymbolRef.current;
+      const list = drawingsMapRef.current[sym] || [];
       const orig = list.find((d) => d.id === id);
       if (!orig) return;
       const copy: DrawingObject = JSON.parse(JSON.stringify(orig));
@@ -1211,35 +1357,131 @@ export default function App() {
       handleAddDrawing(copy);
       setSelectedDrawingId(copy.id);
     },
-    [currentSymbol, drawingsMap, handleAddDrawing]
+    [handleAddDrawing]
   );
 
   const handleClearDrawings = useCallback(() => {
-    setDrawingsMap((prev) => ({ ...prev, [currentSymbol]: [] }));
-    setRedoMap((prev) => ({ ...prev, [currentSymbol]: [] }));
+    const sym = currentSymbolRef.current;
+    const prevList = drawingsMapRef.current[sym] || [];
+    if (!prevList.length) return;
+    const beforeSnap = captureSnapshot(undefined, sym);
+    const nextMap = { ...drawingsMapRef.current, [sym]: [] };
+    drawingsMapRef.current = nextMap;
+    setDrawingsMap(nextMap);
+    pushUndoSnapshot(beforeSnap, captureSnapshot({ drawings: [] }, sym), sym);
     setSelectedDrawingId(null);
-  }, [currentSymbol]);
+  }, [captureSnapshot, pushUndoSnapshot]);
+
+  const handleChangeChartType = useCallback(
+    (nextType: ChartType) => {
+      if (nextType === chartTypeRef.current) return;
+      const sym = currentSymbolRef.current;
+      const beforeSnap = captureSnapshot(undefined, sym);
+      chartTypeRef.current = nextType;
+      setChartType(nextType);
+      pushUndoSnapshot(beforeSnap, captureSnapshot({ chartType: nextType }, sym), sym);
+    },
+    [captureSnapshot, pushUndoSnapshot]
+  );
+
+  const handleChangeIndicators = useCallback(
+    (
+      nextOrUpdater: IndicatorConfig | ((prev: IndicatorConfig) => IndicatorConfig),
+      options?: { skipHistory?: boolean }
+    ) => {
+      const sym = currentSymbolRef.current;
+      const beforeSnap = !options?.skipHistory ? captureSnapshot(undefined, sym) : null;
+      const next =
+        typeof nextOrUpdater === 'function'
+          ? nextOrUpdater(indicatorsRef.current)
+          : nextOrUpdater;
+      indicatorsRef.current = next;
+      setIndicators(next);
+      if (beforeSnap) {
+        pushUndoSnapshot(beforeSnap, captureSnapshot({ indicators: next }, sym), sym);
+      }
+    },
+    [captureSnapshot, pushUndoSnapshot]
+  );
+
+  const handleCommitIndicatorsSnapshot = useCallback(
+    (originalIndicators: IndicatorConfig) => {
+      const sym = currentSymbolRef.current;
+      if (JSON.stringify(originalIndicators) === JSON.stringify(indicatorsRef.current)) return;
+      pushUndoSnapshot(
+        captureSnapshot({ indicators: originalIndicators }, sym),
+        captureSnapshot(undefined, sym),
+        sym
+      );
+    },
+    [captureSnapshot, pushUndoSnapshot]
+  );
+
+  const handleToggleLockDrawings = useCallback(() => {
+    const sym = currentSymbolRef.current;
+    const beforeSnap = captureSnapshot(undefined, sym);
+    const nextLocked = !lockDrawingsRef.current;
+    lockDrawingsRef.current = nextLocked;
+    setLockDrawings(nextLocked);
+    setSelectedDrawingId(null);
+    pushUndoSnapshot(beforeSnap, captureSnapshot({ lockDrawings: nextLocked }, sym), sym);
+  }, [captureSnapshot, pushUndoSnapshot]);
+
+  const handleToggleHideDrawings = useCallback(() => {
+    const sym = currentSymbolRef.current;
+    const beforeSnap = captureSnapshot(undefined, sym);
+    const nextHidden = !drawingsHiddenRef.current;
+    drawingsHiddenRef.current = nextHidden;
+    setDrawingsHidden(nextHidden);
+    let nextDrawings = drawingsMapRef.current[sym] || [];
+    if (!nextHidden && nextDrawings.some((d) => d.hidden)) {
+      nextDrawings = nextDrawings.map((d) => (d.hidden ? { ...d, hidden: false } : d));
+      const nextMap = { ...drawingsMapRef.current, [sym]: nextDrawings };
+      drawingsMapRef.current = nextMap;
+      setDrawingsMap(nextMap);
+    }
+    pushUndoSnapshot(
+      beforeSnap,
+      captureSnapshot({ drawingsHidden: nextHidden, drawings: nextDrawings }, sym),
+      sym
+    );
+  }, [captureSnapshot, pushUndoSnapshot]);
 
   const handleUndo = useCallback(() => {
-    setDrawingsMap((prev) => {
-      const list = prev[currentSymbol] || [];
-      if (!list.length) return prev;
-      const popped = list[list.length - 1];
-      setRedoMap((r) => ({ ...r, [currentSymbol]: [...(r[currentSymbol] || []), popped] }));
-      return { ...prev, [currentSymbol]: list.slice(0, -1) };
-    });
-    setSelectedDrawingId(null);
-  }, [currentSymbol]);
+    const sym = currentSymbolRef.current;
+    const stack = historyMapRef.current[sym];
+    if (!stack || stack.past.length === 0) return;
+    const prevSnap = stack.past[stack.past.length - 1];
+    const curSnap = captureSnapshot(undefined, sym);
+    const nextHistory = {
+      ...historyMapRef.current,
+      [sym]: {
+        past: stack.past.slice(0, -1),
+        future: [...stack.future, curSnap].slice(-MAX_HISTORY_STEPS),
+      },
+    };
+    historyMapRef.current = nextHistory;
+    setHistoryMap(nextHistory);
+    applyHistorySnapshot(prevSnap, sym);
+  }, [applyHistorySnapshot, captureSnapshot]);
 
   const handleRedo = useCallback(() => {
-    setRedoMap((prev) => {
-      const list = prev[currentSymbol] || [];
-      if (!list.length) return prev;
-      const popped = list[list.length - 1];
-      setDrawingsMap((d) => ({ ...d, [currentSymbol]: [...(d[currentSymbol] || []), popped] }));
-      return { ...prev, [currentSymbol]: list.slice(0, -1) };
-    });
-  }, [currentSymbol]);
+    const sym = currentSymbolRef.current;
+    const stack = historyMapRef.current[sym];
+    if (!stack || stack.future.length === 0) return;
+    const nextSnap = stack.future[stack.future.length - 1];
+    const curSnap = captureSnapshot(undefined, sym);
+    const nextHistory = {
+      ...historyMapRef.current,
+      [sym]: {
+        past: [...stack.past, curSnap].slice(-MAX_HISTORY_STEPS),
+        future: stack.future.slice(0, -1),
+      },
+    };
+    historyMapRef.current = nextHistory;
+    setHistoryMap(nextHistory);
+    applyHistorySnapshot(nextSnap, sym);
+  }, [applyHistorySnapshot, captureSnapshot]);
 
   const handleToggleFavoriteTool = useCallback((tool: DrawingTool) => {
     setFavoriteTools((prev) =>
@@ -1261,29 +1503,33 @@ export default function App() {
 
   const handleReorderDrawing = useCallback(
     (id: string, dir: 'front' | 'back' | 'forward' | 'backward') => {
-      setDrawingsMap((prev) => {
-        const list = prev[currentSymbol] || [];
-        const idx = list.findIndex((d) => d.id === id);
-        if (idx === -1) return prev;
-        const target = list[idx];
-        if (dir === 'front') {
-          const rest = list.filter((d) => d.id !== id);
-          return { ...prev, [currentSymbol]: [...rest, { ...target, zOrder: 'front' as const }] };
-        }
-        if (dir === 'back') {
-          const rest = list.filter((d) => d.id !== id);
-          return { ...prev, [currentSymbol]: [{ ...target, zOrder: 'back' as const }, ...rest] };
-        }
-        const next = [...list];
-        if (dir === 'forward' && idx < next.length - 1) {
-          [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+      const sym = currentSymbolRef.current;
+      const list = drawingsMapRef.current[sym] || [];
+      const idx = list.findIndex((d) => d.id === id);
+      if (idx === -1) return;
+      const beforeSnap = captureSnapshot(undefined, sym);
+      const target = list[idx];
+      let nextList: DrawingObject[];
+      if (dir === 'front') {
+        const rest = list.filter((d) => d.id !== id);
+        nextList = [...rest, { ...target, zOrder: 'front' as const }];
+      } else if (dir === 'back') {
+        const rest = list.filter((d) => d.id !== id);
+        nextList = [{ ...target, zOrder: 'back' as const }, ...rest];
+      } else {
+        nextList = [...list];
+        if (dir === 'forward' && idx < nextList.length - 1) {
+          [nextList[idx], nextList[idx + 1]] = [nextList[idx + 1], nextList[idx]];
         } else if (dir === 'backward' && idx > 0) {
-          [next[idx], next[idx - 1]] = [next[idx - 1], next[idx]];
+          [nextList[idx], nextList[idx - 1]] = [nextList[idx - 1], nextList[idx]];
         }
-        return { ...prev, [currentSymbol]: next };
-      });
+      }
+      const nextMap = { ...drawingsMapRef.current, [sym]: nextList };
+      drawingsMapRef.current = nextMap;
+      setDrawingsMap(nextMap);
+      pushUndoSnapshot(beforeSnap, captureSnapshot({ drawings: nextList }, sym), sym);
     },
-    [currentSymbol]
+    [captureSnapshot, pushUndoSnapshot]
   );
 
   const handleOpenDrawingSettings = useCallback((id: string, tab: SettingsTab = 'style') => {
@@ -1542,14 +1788,16 @@ export default function App() {
         return;
       }
 
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.code === 'KeyZ' || e.key.toLowerCase() === 'z')) {
         e.preventDefault();
         if (e.shiftKey) handleRedo();
         else handleUndo();
+        return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.code === 'KeyY' || e.key.toLowerCase() === 'y')) {
         e.preventDefault();
         handleRedo();
+        return;
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -1900,7 +2148,7 @@ export default function App() {
         onIntervalChange={(tf) => loadSymbolChart(currentSymbol, tf)}
         onPrefetchInterval={(tf) => prefetchChart(currentSymbol, tf)}
         chartType={chartType}
-        onChartTypeChange={setChartType}
+        onChartTypeChange={handleChangeChartType}
         activeIndicatorCount={activeIndicatorCount}
         onOpenIndicators={() => setIndicatorsOpen(true)}
         onOpenSearch={() => setSearchOpen(true)}
@@ -1910,8 +2158,8 @@ export default function App() {
         }}
         isReplayMode={isReplayMode}
         onToggleReplay={handleToggleReplay}
-        canUndo={currentDrawings.length > 0}
-        canRedo={currentRedo.length > 0}
+        canUndo={currentHistory.past.length > 0}
+        canRedo={currentHistory.future.length > 0}
         onUndo={handleUndo}
         onRedo={handleRedo}
         barCount={candles.length}
@@ -1947,25 +2195,9 @@ export default function App() {
           stayInDrawingMode={stayInDrawingMode}
           onToggleStayInDrawingMode={() => setStayInDrawingMode((v) => !v)}
           lockDrawings={lockDrawings}
-          onToggleLockDrawings={() => {
-            setLockDrawings((v) => !v);
-            setSelectedDrawingId(null);
-          }}
+          onToggleLockDrawings={handleToggleLockDrawings}
           drawingsHidden={drawingsHidden}
-          onToggleHideDrawings={() => {
-            setDrawingsHidden((h) => {
-              const nextHidden = !h;
-              if (!nextHidden) {
-                setDrawingsMap((prev) => ({
-                  ...prev,
-                  [currentSymbol]: (prev[currentSymbol] || []).map((d) =>
-                    d.hidden ? { ...d, hidden: false } : d
-                  ),
-                }));
-              }
-              return nextHidden;
-            });
-          }}
+          onToggleHideDrawings={handleToggleHideDrawings}
           drawingsCount={currentDrawings.length}
           selectedDrawingId={selectedDrawingId}
           onDeleteSelectedDrawing={() => {
@@ -2003,7 +2235,7 @@ export default function App() {
             onQuickLimitOrder={handleQuickLimitOrder}
             onOpenAlertAtPrice={handleOpenAlertAtPrice}
             onToggleSymbolFlag={handleToggleCurrentSymbolFlag}
-            onUpdateIndicators={setIndicators}
+            onUpdateIndicators={handleChangeIndicators}
             onOpenIndicators={() => setIndicatorsOpen(true)}
             onOpenIndicatorSettings={(target) => setIndSettingsTarget(target)}
             candles={candles}
@@ -2028,6 +2260,7 @@ export default function App() {
             onSelectDrawingId={setSelectedDrawingId}
             onAddDrawing={handleAddDrawing}
             onUpdateDrawing={handleUpdateDrawing}
+            onCommitDrawingSnapshot={handleCommitDrawingSnapshot}
             onDeleteDrawing={handleDeleteDrawing}
             onCloneDrawing={handleCloneDrawing}
             onOpenDrawingSettings={handleOpenDrawingSettings}
@@ -2145,7 +2378,7 @@ export default function App() {
         open={indicatorsOpen}
         onClose={() => setIndicatorsOpen(false)}
         config={indicators}
-        onChange={setIndicators}
+        onChange={handleChangeIndicators}
         onOpenIndicatorSettings={(target) => {
           setIndicatorsOpen(false);
           setIndSettingsTarget(target);
@@ -2156,7 +2389,8 @@ export default function App() {
         open={Boolean(indSettingsTarget)}
         target={indSettingsTarget}
         config={indicators}
-        onLiveChange={setIndicators}
+        onLiveChange={(next) => handleChangeIndicators(next, { skipHistory: true })}
+        onCommit={handleCommitIndicatorsSnapshot}
         onClose={() => setIndSettingsTarget(null)}
       />
 
@@ -2181,7 +2415,10 @@ export default function App() {
         templates={drawingTemplates}
         initialTab={settingsInitialTab}
         onClose={() => setSettingsDrawingId(null)}
-        onLiveUpdate={(updated) => handleUpdateDrawing(updated.id, () => updated)}
+        onLiveUpdate={(updated) =>
+          handleUpdateDrawing(updated.id, () => updated, { skipHistory: true })
+        }
+        onCommit={handleCommitSingleDrawingEdit}
         onSaveTemplate={handleSaveTemplate}
         onDeleteTemplate={handleDeleteTemplate}
       />

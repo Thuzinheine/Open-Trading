@@ -162,8 +162,13 @@ interface ChartWorkspaceProps {
   templates: DrawingTemplate[];
   selectedDrawingId: string | null;
   onSelectDrawingId: (id: string | null) => void;
-  onAddDrawing: (d: DrawingObject) => void;
-  onUpdateDrawing: (id: string, updater: (d: DrawingObject) => DrawingObject) => void;
+  onAddDrawing: (d: DrawingObject, options?: { skipHistory?: boolean }) => void;
+  onUpdateDrawing: (
+    id: string,
+    updater: (d: DrawingObject) => DrawingObject,
+    options?: { skipHistory?: boolean }
+  ) => void;
+  onCommitDrawingSnapshot?: (beforeDrawings: DrawingObject[]) => void;
   onDeleteDrawing: (id: string) => void;
   onCloneDrawing: (id: string) => void;
   onOpenDrawingSettings: (id: string, tab?: SettingsTab) => void;
@@ -250,6 +255,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       onSelectDrawingId,
       onAddDrawing,
       onUpdateDrawing,
+      onCommitDrawingSnapshot,
       onDeleteDrawing,
       onCloneDrawing,
       onOpenDrawingSettings,
@@ -348,12 +354,15 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     magnetModeRef.current = magnetMode;
     const isDarkModeRef = useRef(isDarkMode);
     isDarkModeRef.current = isDarkMode;
+    const onCommitDrawingSnapshotRef = useRef(onCommitDrawingSnapshot);
+    onCommitDrawingSnapshotRef.current = onCommitDrawingSnapshot;
     const dragEditRef = useRef<{
       drawingId: string;
       handleKey?: HandleHit['handleKey'];
       startAnchor: AnchorPoint;
       startScreen: { x: number; y: number };
       origDrawing: DrawingObject;
+      preDragDrawings: DrawingObject[];
     } | null>(null);
 
     const drawingsRef = useRef<DrawingObject[]>(drawings);
@@ -3653,60 +3662,67 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         const dt = pt.time - startAnchor.time;
         const dp = pt.price - startAnchor.price;
 
-        onUpdateDrawing(drawingId, () => {
-          const clone: DrawingObject = JSON.parse(JSON.stringify(origDrawing));
-          if (handleKey === 'p1' && clone.p1) {
-            if ((clone.type === 'long_pos' || clone.type === 'short_pos') && clone.p2) {
-              clone.p1 = pt;
-              clone.p2 = { ...clone.p2, price: pt.price };
+        onUpdateDrawing(
+          drawingId,
+          () => {
+            const clone: DrawingObject = JSON.parse(JSON.stringify(origDrawing));
+            if (handleKey === 'p1' && clone.p1) {
+              if ((clone.type === 'long_pos' || clone.type === 'short_pos') && clone.p2) {
+                clone.p1 = pt;
+                clone.p2 = { ...clone.p2, price: pt.price };
+              } else {
+                clone.p1 = pt;
+              }
+            } else if (handleKey === 'p2' && clone.p2) {
+              if ((clone.type === 'long_pos' || clone.type === 'short_pos') && clone.p1) {
+                clone.p2 = { time: pt.time, price: clone.p1.price };
+              } else {
+                clone.p2 = pt;
+              }
+            } else if (handleKey === 'p3' && clone.p3) {
+              clone.p3 = pt;
+            } else if (handleKey === 'price') {
+              clone.price = pt.price;
+            } else if (handleKey === 'time') {
+              clone.time = pt.time;
+            } else if (handleKey === 'target') {
+              if (clone.p1) {
+                clone.targetPrice =
+                  clone.type === 'long_pos'
+                    ? Math.max(clone.p1.price, pt.price)
+                    : Math.min(clone.p1.price, pt.price);
+              } else {
+                clone.targetPrice = pt.price;
+              }
+            } else if (handleKey === 'stop') {
+              if (clone.p1) {
+                clone.stopPrice =
+                  clone.type === 'long_pos'
+                    ? Math.min(clone.p1.price, pt.price)
+                    : Math.max(clone.p1.price, pt.price);
+              } else {
+                clone.stopPrice = pt.price;
+              }
             } else {
-              clone.p1 = pt;
+              // Translate whole drawing!
+              if (clone.price !== undefined) clone.price += dp;
+              if (clone.time !== undefined) clone.time += dt;
+              if (clone.p1) clone.p1 = { time: clone.p1.time + dt, price: clone.p1.price + dp };
+              if (clone.p2) clone.p2 = { time: clone.p2.time + dt, price: clone.p2.price + dp };
+              if (clone.p3) clone.p3 = { time: clone.p3.time + dt, price: clone.p3.price + dp };
+              if (clone.targetPrice !== undefined) clone.targetPrice += dp;
+              if (clone.stopPrice !== undefined) clone.stopPrice += dp;
+              if (clone.points) {
+                clone.points = clone.points.map((p) => ({
+                  time: p.time + dt,
+                  price: p.price + dp,
+                }));
+              }
             }
-          } else if (handleKey === 'p2' && clone.p2) {
-            if ((clone.type === 'long_pos' || clone.type === 'short_pos') && clone.p1) {
-              clone.p2 = { time: pt.time, price: clone.p1.price };
-            } else {
-              clone.p2 = pt;
-            }
-          } else if (handleKey === 'p3' && clone.p3) {
-            clone.p3 = pt;
-          } else if (handleKey === 'price') {
-            clone.price = pt.price;
-          } else if (handleKey === 'time') {
-            clone.time = pt.time;
-          } else if (handleKey === 'target') {
-            if (clone.p1) {
-              clone.targetPrice =
-                clone.type === 'long_pos'
-                  ? Math.max(clone.p1.price, pt.price)
-                  : Math.min(clone.p1.price, pt.price);
-            } else {
-              clone.targetPrice = pt.price;
-            }
-          } else if (handleKey === 'stop') {
-            if (clone.p1) {
-              clone.stopPrice =
-                clone.type === 'long_pos'
-                  ? Math.min(clone.p1.price, pt.price)
-                  : Math.max(clone.p1.price, pt.price);
-            } else {
-              clone.stopPrice = pt.price;
-            }
-          } else {
-            // Translate whole drawing!
-            if (clone.price !== undefined) clone.price += dp;
-            if (clone.time !== undefined) clone.time += dt;
-            if (clone.p1) clone.p1 = { time: clone.p1.time + dt, price: clone.p1.price + dp };
-            if (clone.p2) clone.p2 = { time: clone.p2.time + dt, price: clone.p2.price + dp };
-            if (clone.p3) clone.p3 = { time: clone.p3.time + dt, price: clone.p3.price + dp };
-            if (clone.targetPrice !== undefined) clone.targetPrice += dp;
-            if (clone.stopPrice !== undefined) clone.stopPrice += dp;
-            if (clone.points) {
-              clone.points = clone.points.map((p) => ({ time: p.time + dt, price: p.price + dp }));
-            }
-          }
-          return clone;
-        });
+            return clone;
+          },
+          { skipHistory: true }
+        );
       },
       [
         ANGLE_SNAP_TOOLS,
@@ -4108,10 +4124,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           return;
         }
 
-        // Complete existing drawing handle/body drag
+        // Complete existing drawing handle/body drag (commit 1 atomic Undo history entry!)
         if (dragEditRef.current) {
+          const completedDrag = dragEditRef.current;
           dragEditRef.current = null;
           drawCursorRef.current = null;
+          onCommitDrawingSnapshotRef.current?.(completedDrag.preDragDrawings);
           redrawOverlay();
           return;
         }
@@ -4348,6 +4366,10 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           if (startAnchor) {
             e.stopPropagation();
             e.preventDefault();
+            // Capture full drawings snapshot BEFORE drag or Ctrl+Drag clone starts!
+            const preDragDrawings: DrawingObject[] = JSON.parse(
+              JSON.stringify(drawingsRef.current)
+            );
             // Ctrl + Drag clones the drawing immediately and drags the clone!
             if ((e.ctrlKey || e.metaKey) && !hit.handleKey) {
               const cloned: DrawingObject = {
@@ -4355,7 +4377,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                 id: `d-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
                 locked: false,
               };
-              onAddDrawing(cloned);
+              onAddDrawing(cloned, { skipHistory: true });
               onSelectDrawingId(cloned.id);
               dragEditRef.current = {
                 drawingId: cloned.id,
@@ -4363,6 +4385,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                 startAnchor,
                 startScreen: { x: sx, y: sy },
                 origDrawing: JSON.parse(JSON.stringify(cloned)),
+                preDragDrawings,
               };
             } else {
               onSelectDrawingId(hit.drawingId);
@@ -4372,6 +4395,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                 startAnchor,
                 startScreen: { x: sx, y: sy },
                 origDrawing: JSON.parse(JSON.stringify(orig)),
+                preDragDrawings,
               };
             }
             lastPointerClientRef.current = { clientX: e.clientX, clientY: e.clientY };

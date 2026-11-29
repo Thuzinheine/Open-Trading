@@ -26,6 +26,7 @@ interface IndicatorSettingsModalProps {
   target: IndicatorSettingsTarget | null;
   config: IndicatorConfig;
   onLiveChange: (next: IndicatorConfig) => void;
+  onCommit?: (originalSnapshot: IndicatorConfig) => void;
   onClose: () => void;
 }
 
@@ -306,6 +307,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
   target,
   config,
   onLiveChange,
+  onCommit,
   onClose,
 }) => {
   const [tab, setTab] = useState<ModalTab>('inputs');
@@ -989,7 +991,12 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                if (snapshot && onCommit) {
+                  onCommit(snapshot);
+                }
+                onClose();
+              }}
               className="h-[34px] px-4 rounded-[7px] bg-[#131722] dark:bg-white text-white dark:text-[#131722] hover:opacity-90 text-[13px] font-semibold cursor-pointer"
             >
               Ok
