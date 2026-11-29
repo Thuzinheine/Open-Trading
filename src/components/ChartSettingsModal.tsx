@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   CandlestickChart,
@@ -68,11 +69,32 @@ const SwatchPicker: React.FC<SwatchPickerProps> = ({
   title,
 }) => {
   const btnRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 100, left: 100 });
   const isOpen = openPickerId === id;
   const displayColor = color || fallbackColor;
 
-  const toggle = () => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      const target = e.target as Node | null;
+      if (btnRef.current?.contains(target)) return;
+      if (popRef.current?.contains(target)) return;
+      setOpenPickerId(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenPickerId(null);
+    };
+    window.addEventListener('mousedown', onOutside, true);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onOutside, true);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen, setOpenPickerId]);
+
+  const toggle = (e: React.MouseEvent) => {
+    e.stopPropagation();
     if (disabled) return;
     if (isOpen) {
       setOpenPickerId(null);
@@ -80,8 +102,8 @@ const SwatchPicker: React.FC<SwatchPickerProps> = ({
     }
     if (btnRef.current) {
       const rect = btnRef.current.getBoundingClientRect();
-      const popW = 266;
-      const popH = 340;
+      const popW = 264;
+      const popH = 342;
       const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left));
       const top =
         rect.bottom + popH + 12 > window.innerHeight
@@ -98,27 +120,39 @@ const SwatchPicker: React.FC<SwatchPickerProps> = ({
         ref={btnRef}
         type="button"
         disabled={disabled}
+        onMouseDown={(e) => e.stopPropagation()}
         onClick={toggle}
         title={title || displayColor}
-        className="w-8 h-8 rounded-md border border-[var(--border)] bg-[var(--bg-app)] p-1 flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+        className={`w-[34px] h-[34px] rounded-[6px] border bg-[var(--bg-app)] p-[4px] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 transition-colors ${
+          isOpen
+            ? 'border-[#2962ff] ring-1 ring-[#2962ff]'
+            : 'border-[var(--border-control,var(--border))] hover:border-[var(--text-muted)]'
+        }`}
       >
         <span
           className="w-full h-full rounded-[4px] border border-black/15"
           style={{ backgroundColor: displayColor }}
         />
       </button>
-      {isOpen && (
-        <div
-          className="fixed z-[80]"
-          style={{ top: `${pos.top - 36}px`, left: `${pos.left}px` }}
-        >
-          <ColorPalettePopover
-            value={displayColor}
-            onChange={onChange}
-            onClose={() => setOpenPickerId(null)}
-          />
-        </div>
-      )}
+      {isOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={popRef}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            className="fixed z-[9999] w-[262px] p-3 rounded-[10px] bg-[var(--bg-surface)] border border-[var(--border)] shadow-[0_8px_32px_rgba(0,0,0,0.22)] select-none"
+            style={{ top: `${pos.top}px`, left: `${pos.left}px` }}
+          >
+            <ColorPalettePopover
+              inline
+              value={displayColor}
+              onChange={onChange}
+              onClose={() => setOpenPickerId(null)}
+            />
+          </div>,
+          document.body
+        )}
     </>
   );
 };
@@ -230,7 +264,6 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
         className="pointer-events-auto w-full max-w-[656px] h-[548px] max-h-[88vh] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[12px] shadow-[0_12px_40px_rgba(0,0,0,0.22)] flex flex-col overflow-hidden"
         onClick={(e) => {
           e.stopPropagation();
-          if (openPickerId) setOpenPickerId(null);
         }}
       >
         {/* Freely Draggable Header */}

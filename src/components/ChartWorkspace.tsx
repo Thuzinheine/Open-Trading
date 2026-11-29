@@ -1496,7 +1496,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           timeVisible: true,
           secondsVisible: false,
           rightOffset: savedZoomRef.current.rightOffset,
-          barSpacing: 6.5,
+          barSpacing: 8,
           minBarSpacing: 1.2,
         },
       });
@@ -1504,11 +1504,11 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       const candleSeries = chart.addCandlestickSeries({
         upColor: '#2962ff',
         downColor: '#f23645',
-        borderUpColor: isDarkMode ? '#2962ff' : '#131722',
-        borderDownColor: isDarkMode ? '#f23645' : '#131722',
-        wickUpColor: isDarkMode ? '#d1d4dc' : '#131722',
-        wickDownColor: isDarkMode ? '#d1d4dc' : '#131722',
-        borderVisible: true,
+        borderUpColor: '#2962ff',
+        borderDownColor: '#f23645',
+        wickUpColor: '#2962ff',
+        wickDownColor: '#f23645',
+        borderVisible: false,
         lastValueVisible: false,
       });
 
@@ -1753,32 +1753,62 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         }
       });
 
+      let lastCssW = 0;
+      let lastCssH = 0;
+      const syncCanvasDimensions = (rawW: number, rawH: number) => {
+        const cssW = Math.floor(rawW);
+        const cssH = Math.floor(rawH);
+        if (cssW <= 0 || cssH <= 0) return;
+        lastCssW = cssW;
+        lastCssH = cssH;
+        const dpr = Math.max(1, window.devicePixelRatio || 1);
+        const physW = Math.round(cssW * dpr);
+        const physH = Math.round(cssH * dpr);
+        chart.applyOptions({ width: cssW, height: cssH });
+        const syncOverlayCanvas = (c: HTMLCanvasElement | null) => {
+          if (!c) return;
+          c.width = physW;
+          c.height = physH;
+          c.style.width = `${cssW}px`;
+          c.style.height = `${cssH}px`;
+        };
+        syncOverlayCanvas(cloudCanvasRef.current);
+        syncOverlayCanvas(underDrawCanvasRef.current);
+        syncOverlayCanvas(drawCanvasRef.current);
+        drawEmaCloud();
+        redrawOverlay();
+        updateCountdownPos();
+      };
+
       const observer = new ResizeObserver((entries) => {
         for (const entry of entries) {
-          const { width, height } = entry.contentRect;
-          if (width <= 0 || height <= 0) continue;
-          const dpr = Math.max(1, window.devicePixelRatio || 1);
-          const physW = Math.round(width * dpr);
-          const physH = Math.round(height * dpr);
-          chart.applyOptions({ width, height });
-          if (cloudCanvasRef.current) {
-            cloudCanvasRef.current.width = physW;
-            cloudCanvasRef.current.height = physH;
-          }
-          if (underDrawCanvasRef.current) {
-            underDrawCanvasRef.current.width = physW;
-            underDrawCanvasRef.current.height = physH;
-          }
-          if (drawCanvasRef.current) {
-            drawCanvasRef.current.width = physW;
-            drawCanvasRef.current.height = physH;
-          }
-          drawEmaCloud();
-          redrawOverlay();
-          updateCountdownPos();
+          syncCanvasDimensions(entry.contentRect.width, entry.contentRect.height);
         }
       });
       if (wrapperRef.current) observer.observe(wrapperRef.current);
+
+      // Re-snap physical canvas pixels immediately when browser zoom or monitor DPI changes
+      let dprMql: MediaQueryList | null = null;
+      const handleDprChange = () => {
+        const rect = wrapperRef.current?.getBoundingClientRect();
+        if (rect && rect.width > 0 && rect.height > 0) {
+          syncCanvasDimensions(rect.width, rect.height);
+        } else if (lastCssW > 0 && lastCssH > 0) {
+          syncCanvasDimensions(lastCssW, lastCssH);
+        }
+        bindDprListener();
+      };
+      const bindDprListener = () => {
+        if (dprMql) {
+          dprMql.removeEventListener('change', handleDprChange);
+          dprMql = null;
+        }
+        if (typeof window.matchMedia === 'function') {
+          dprMql = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+          dprMql.addEventListener('change', handleDprChange);
+        }
+      };
+      bindDprListener();
 
       // Keep custom price scale badges & overlays synced during Y-axis drag / wheel / double-click
       let scaleSyncRaf = 0;
@@ -1800,6 +1830,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       wrapEl?.addEventListener('dblclick', scheduleScaleSync, { passive: true });
 
       return () => {
+        if (dprMql) dprMql.removeEventListener('change', handleDprChange);
         if (scaleSyncRaf) cancelAnimationFrame(scaleSyncRaf);
         wrapEl?.removeEventListener('pointermove', onPointerDrag);
         wrapEl?.removeEventListener('wheel', scheduleScaleSync);
@@ -1905,8 +1936,9 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
       const ro = new ResizeObserver((entries) => {
         for (const e of entries) {
-          const { width, height } = e.contentRect;
-          if (width > 0 && height > 0) rsiChart.applyOptions({ width, height });
+          const cssW = Math.floor(e.contentRect.width);
+          const cssH = Math.floor(e.contentRect.height);
+          if (cssW > 0 && cssH > 0) rsiChart.applyOptions({ width: cssW, height: cssH });
         }
       });
       ro.observe(rsiContainerRef.current);
@@ -2030,25 +2062,18 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       const showCandle = chartType === 'candles' || chartType === 'hollow' || chartType === 'heikin';
       const showSymLine = sc.symbolLabel === 'value_line';
 
-      const defaultBorder = isDarkMode ? symCfg.upColor : symCfg.borderUpColor;
-      const defaultBorderDown = isDarkMode ? symCfg.downColor : symCfg.borderDownColor;
-      const defaultWickUp =
-        isDarkMode && symCfg.wickUpColor === '#131722' ? '#d1d4dc' : symCfg.wickUpColor;
-      const defaultWickDown =
-        isDarkMode && symCfg.wickDownColor === '#131722' ? '#d1d4dc' : symCfg.wickDownColor;
-
       cs.applyOptions({
         priceScaleId: targetScaleId,
         visible: showCandle,
         upColor:
           !symCfg.bodyEnabled || chartType === 'hollow' ? 'transparent' : symCfg.upColor,
         downColor: !symCfg.bodyEnabled ? 'transparent' : symCfg.downColor,
-        borderVisible: symCfg.bordersEnabled || chartType === 'hollow',
-        borderUpColor: chartType === 'hollow' ? '#089981' : defaultBorder,
-        borderDownColor: chartType === 'hollow' ? '#f23645' : defaultBorderDown,
+        borderVisible: chartType === 'hollow' || symCfg.bordersEnabled,
+        borderUpColor: symCfg.borderUpColor,
+        borderDownColor: symCfg.borderDownColor,
         wickVisible: symCfg.wickEnabled,
-        wickUpColor: chartType === 'hollow' ? '#089981' : defaultWickUp,
-        wickDownColor: chartType === 'hollow' ? '#f23645' : defaultWickDown,
+        wickUpColor: symCfg.wickUpColor,
+        wickDownColor: symCfg.wickDownColor,
         lastValueVisible: false,
         priceLineVisible: showSymLine,
       });
