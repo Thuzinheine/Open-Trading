@@ -420,7 +420,78 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     const [activeDateRange, setActiveDateRange] = useState<string>('');
     const [indExpanded, setIndExpanded] = useState(false);
     const [hoverBar, setHoverBar] = useState<CandleBar | null>(null);
-    const [hoverCursor, setHoverCursor] = useState<string>('');
+    const hoverCursorRef = useRef<'' | 'move' | 'pointer' | 'ns-resize'>('');
+    const dragOverrideRef = useRef<DrawingObject | null>(null);
+    const prevLiveBarRef = useRef<CandleBar | null>(null);
+    const candleAnimRef = useRef<{
+      time: number;
+      open: number;
+      displayedHigh: number;
+      displayedLow: number;
+      displayedClose: number;
+      targetHigh: number;
+      targetLow: number;
+      targetClose: number;
+      prevBarClose: number;
+      lastFrameTs: number;
+      active: boolean;
+    } | null>(null);
+    const dirtyRef = useRef({
+      overlay: false,
+      cloud: false,
+      badges: false,
+      hoverHit: false,
+      draftPreview: false,
+      dragEdit: false,
+      alertDrag: false,
+    });
+    const rafIdRef = useRef<number | null>(null);
+    const pendingHoverRef = useRef<{
+      clientX: number;
+      clientY: number;
+      inUiOverlay: boolean;
+    } | null>(null);
+    const pendingDraftRef = useRef<{
+      sx: number;
+      sy: number;
+      shiftHeld: boolean;
+    } | null>(null);
+    const pendingDragRef = useRef<{
+      sx: number;
+      sy: number;
+      shiftHeld: boolean;
+    } | null>(null);
+    const pendingAlertDragRef = useRef<{
+      clientY: number;
+    } | null>(null);
+    const frameHandlersRef = useRef({
+      paintEmaCloud: () => {},
+      paintOverlay: () => {},
+      syncScaleBadges: () => {},
+      runHoverHitTest: (_x: number, _y: number, _inUiOverlay: boolean) => {},
+      runDraftPreview: (_sx: number, _sy: number, _shiftHeld: boolean) => {},
+      runDragEdit: (_sx: number, _sy: number, _shiftHeld: boolean) => {},
+      runAlertDrag: (_clientY: number) => {},
+    });
+    const syncContainerCursorClass = useCallback(() => {
+      const el = chartContainerRef.current;
+      if (!el) return;
+      const hc = hoverCursorRef.current;
+      const tool = activeToolRef.current;
+      el.classList.toggle('tv-cursor-move', hc === 'move');
+      el.classList.toggle('tv-cursor-pointer', hc === 'pointer');
+      el.classList.toggle('tv-cursor-ns-resize', hc === 'ns-resize');
+      el.classList.toggle('tv-cursor-crosshair', !hc && tool === 'cursor');
+      el.classList.toggle('tv-cursor-dot', !hc && tool === 'dot');
+    }, []);
+    const applyHoverCursor = useCallback(
+      (cursor: '' | 'move' | 'pointer' | 'ns-resize') => {
+        if (hoverCursorRef.current === cursor) return;
+        hoverCursorRef.current = cursor;
+        syncContainerCursorClass();
+      },
+      [syncContainerCursorClass]
+    );
     const [drawingHint, setDrawingHint] = useState<string | null>(null);
     const [toolbarMenu, setToolbarMenu] = useState<
       | 'none'
@@ -533,7 +604,9 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     scaleBadgesRef.current = scaleBadges;
     const scaleBadgesSigRef = useRef('');
     const [showScrollToRecent, setShowScrollToRecent] = useState(false);
+    const showScrollToRecentRef = useRef(false);
     const [rightScaleWidth, setRightScaleWidth] = useState(70);
+    const rightScaleWidthRef = useRef(70);
     const hoverBarTimeRef = useRef<number | null>(null);
     const crosshairLiveRef = useRef<{ y: number; price: number } | null>(null);
     const crosshairTagElRef = useRef<HTMLDivElement>(null);
@@ -687,8 +760,182 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       });
     }, []);
 
-    // Draw EMA Cloud + Optional Session/Events Break Lines
-    const drawEmaCloud = useCallback(() => {
+    // Keep chart container cursor class synced with activeTool without React re-renders on hover
+    useEffect(() => {
+      syncContainerCursorClass();
+    }, [activeTool, syncContainerCursorClass]);
+
+    // Unified self-suspending requestAnimationFrame engine:
+    // - Smoothly interpolates live candle ticks at native refresh rate (60/120fps)
+    // - Coalesces pointer hover, draft preview, drawing/alert drag, and viewport redraws to 1 paint per vsync
+    const runAnimationFrame = useCallback((now: number) => {
+      rafIdRef.current = null;
+      const dirty = dirtyRef.current;
+
+      // 1. Live candle body & wick interpolation
+      let keepAnimating = false;
+      const anim = candleAnimRef.current;
+      if (anim && anim.active) {
+        const cs = candleSeriesRef.current;
+        const ls = lineSeriesRef.current;
+        const as = areaSeriesRef.current;
+        if (cs && ls && as) {
+          const dt = Math.min(64, Math.max(1, now - anim.lastFrameTs));
+          anim.lastFrameTs = now;
+          const alpha = 1 - Math.exp(-dt / 42);
+          const eps = Math.max(Math.abs(anim.targetClose) * 1e-7, 1e-10);
+
+          const dClose = anim.targetClose - anim.displayedClose;
+          const dHigh = anim.targetHigh - anim.displayedHigh;
+          const dLow = anim.targetLow - anim.displayedLow;
+
+          if (
+            Math.abs(dClose) <= eps &&
+            Math.abs(dHigh) <= eps &&
+            Math.abs(dLow) <= eps
+          ) {
+            anim.displayedClose = anim.targetClose;
+            anim.displayedHigh = anim.targetHigh;
+            anim.displayedLow = anim.targetLow;
+            anim.active = false;
+          } else {
+            anim.displayedClose += dClose * alpha;
+            anim.displayedHigh += dHigh * alpha;
+            anim.displayedLow += dLow * alpha;
+            keepAnimating = true;
+          }
+
+          const barClose = anim.displayedClose;
+          const barHigh = Math.max(anim.open, barClose, anim.displayedHigh);
+          const barLow = Math.min(anim.open, barClose, anim.displayedLow);
+          const symCfg = chartSettingsRef.current.symbol;
+          const baseBar: CandleBar = {
+            time: anim.time,
+            open: anim.open,
+            high: barHigh,
+            low: barLow,
+            close: barClose,
+          };
+          const plottedBar = symCfg.colorBasedOnPrevClose
+            ? (() => {
+                const up = barClose >= anim.prevBarClose;
+                return {
+                  ...baseBar,
+                  color: symCfg.bodyEnabled
+                    ? up
+                      ? symCfg.upColor
+                      : symCfg.downColor
+                    : 'transparent',
+                  borderColor: up ? symCfg.borderUpColor : symCfg.borderDownColor,
+                  wickColor: up ? symCfg.wickUpColor : symCfg.wickDownColor,
+                };
+              })()
+            : baseBar;
+
+          try {
+            cs.update(plottedBar as never);
+            const closePt = { time: anim.time as UTCTimestamp, value: barClose };
+            ls.update(closePt);
+            as.update(closePt);
+          } catch {
+            anim.active = false;
+            keepAnimating = false;
+          }
+          dirty.cloud = true;
+          dirty.overlay = true;
+          dirty.badges = true;
+        } else {
+          anim.active = false;
+        }
+      }
+
+      // 2. Coalesced pointer interactions (max once per frame)
+      if (dirty.alertDrag && pendingAlertDragRef.current) {
+        dirty.alertDrag = false;
+        const payload = pendingAlertDragRef.current;
+        pendingAlertDragRef.current = null;
+        frameHandlersRef.current.runAlertDrag(payload.clientY);
+      }
+      if (dirty.dragEdit && pendingDragRef.current) {
+        dirty.dragEdit = false;
+        const payload = pendingDragRef.current;
+        pendingDragRef.current = null;
+        frameHandlersRef.current.runDragEdit(payload.sx, payload.sy, payload.shiftHeld);
+      }
+      if (dirty.draftPreview && pendingDraftRef.current) {
+        dirty.draftPreview = false;
+        const payload = pendingDraftRef.current;
+        pendingDraftRef.current = null;
+        frameHandlersRef.current.runDraftPreview(payload.sx, payload.sy, payload.shiftHeld);
+      }
+      if (dirty.hoverHit && pendingHoverRef.current) {
+        dirty.hoverHit = false;
+        const payload = pendingHoverRef.current;
+        pendingHoverRef.current = null;
+        frameHandlersRef.current.runHoverHitTest(
+          payload.clientX,
+          payload.clientY,
+          payload.inUiOverlay
+        );
+      }
+
+      // 3. Single coalesced canvas & scale-badge paint pass
+      if (dirty.cloud) {
+        dirty.cloud = false;
+        frameHandlersRef.current.paintEmaCloud();
+      }
+      if (dirty.overlay) {
+        dirty.overlay = false;
+        frameHandlersRef.current.paintOverlay();
+      }
+      if (dirty.badges) {
+        dirty.badges = false;
+        frameHandlersRef.current.syncScaleBadges();
+      }
+
+      // 4. Continue RAF loop only when animation or freshly queued dirty flags remain
+      if (
+        keepAnimating ||
+        dirty.cloud ||
+        dirty.overlay ||
+        dirty.badges ||
+        dirty.hoverHit ||
+        dirty.draftPreview ||
+        dirty.dragEdit ||
+        dirty.alertDrag
+      ) {
+        rafIdRef.current = requestAnimationFrame(runAnimationFrame);
+      }
+    }, []);
+
+    const scheduleFrame = useCallback(
+      (flags: Partial<typeof dirtyRef.current>) => {
+        const dirty = dirtyRef.current;
+        if (flags.overlay) dirty.overlay = true;
+        if (flags.cloud) dirty.cloud = true;
+        if (flags.badges) dirty.badges = true;
+        if (flags.hoverHit) dirty.hoverHit = true;
+        if (flags.draftPreview) dirty.draftPreview = true;
+        if (flags.dragEdit) dirty.dragEdit = true;
+        if (flags.alertDrag) dirty.alertDrag = true;
+        if (rafIdRef.current === null) {
+          rafIdRef.current = requestAnimationFrame(runAnimationFrame);
+        }
+      },
+      [runAnimationFrame]
+    );
+
+    useEffect(() => {
+      return () => {
+        if (rafIdRef.current !== null) {
+          cancelAnimationFrame(rafIdRef.current);
+          rafIdRef.current = null;
+        }
+      };
+    }, []);
+
+    // Draw EMA Cloud + Optional Session/Events Break Lines (invoked by unified RAF loop)
+    const paintEmaCloud = useCallback(() => {
       const canvas = cloudCanvasRef.current;
       const chart = chartRef.current;
       const series = candleSeriesRef.current;
@@ -793,10 +1040,10 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       }
     }, []);
 
-    // Redraw Drawing Canvases:
+    // Redraw Drawing Canvases (invoked by unified RAF loop):
     // - underDrawCanvasRef (z-[1], behind candles): all finalized idle drawings
     // - drawCanvasRef (z-[3], above candles): active in-progress drawing, hovered/dragged drawings, or drawings explicitly brought to front
-    const redrawOverlay = useCallback(() => {
+    const paintOverlay = useCallback(() => {
       const canvas = drawCanvasRef.current;
       const underCanvas = underDrawCanvasRef.current;
       const bridge = buildCoordBridge();
@@ -836,7 +1083,21 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           underCtx.clip();
         }
 
-        const visibleDrawings = drawingsRef.current.filter((d) =>
+        const dragOverride = dragOverrideRef.current;
+        const effectiveDrawings = dragOverride
+          ? (() => {
+              let replaced = false;
+              const mapped = drawingsRef.current.map((d) => {
+                if (d.id === dragOverride.id) {
+                  replaced = true;
+                  return dragOverride;
+                }
+                return d;
+              });
+              return replaced ? mapped : [...mapped, dragOverride];
+            })()
+          : drawingsRef.current;
+        const visibleDrawings = effectiveDrawings.filter((d) =>
           isDrawingVisibleOnTimeframe(d, intervalRef.current)
         );
         visibleDrawings.forEach((d) => {
@@ -914,13 +1175,19 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         const axisTarget =
           tempShapeRef.current && tempShapeRef.current.p1 && tempShapeRef.current.p2
             ? tempShapeRef.current
-            : drawingsRef.current.find(
-                (d) =>
-                  d.id === selectedIdRef.current &&
-                  d.p1 &&
-                  d.p2 &&
-                  isDrawingVisibleOnTimeframe(d, intervalRef.current)
-              ) || null;
+            : (dragOverrideRef.current &&
+              dragOverrideRef.current.id === selectedIdRef.current &&
+              dragOverrideRef.current.p1 &&
+              dragOverrideRef.current.p2 &&
+              isDrawingVisibleOnTimeframe(dragOverrideRef.current, intervalRef.current)
+                ? dragOverrideRef.current
+                : drawingsRef.current.find(
+                    (d) =>
+                      d.id === selectedIdRef.current &&
+                      d.p1 &&
+                      d.p2 &&
+                      isDrawingVisibleOnTimeframe(d, intervalRef.current)
+                  )) || null;
 
         if (
           axisTarget &&
@@ -1161,7 +1428,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       }
     }, [buildCoordBridge]);
 
-    const updateCountdownPos = useCallback(() => {
+    const syncScaleBadges = useCallback(() => {
       const chart = chartRef.current;
       const series = candleSeriesRef.current;
       const canvas = drawCanvasRef.current;
@@ -1182,10 +1449,16 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       const vals = indValuesRef.current;
 
       const scaleW = chart.priceScale(sc.scalesPlacement).width();
-      if (scaleW > 0) setRightScaleWidth(scaleW);
+      if (scaleW > 0 && Math.abs(rightScaleWidthRef.current - scaleW) >= 0.5) {
+        rightScaleWidthRef.current = scaleW;
+        setRightScaleWidth(scaleW);
+      }
 
       const lastBar = arr[arr.length - 1];
       const prevBar = arr.length > 1 ? arr[arr.length - 2] : lastBar;
+      const anim = candleAnimRef.current;
+      const liveDisplayClose =
+        anim && anim.time === lastBar.time ? anim.displayedClose : lastBar.close;
       const prec =
         symCfg.precision === 'default'
           ? getPrecision(lastBar.close)
@@ -1210,12 +1483,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
       // 1. Unified Current Price (+ Candle Time) badge
       let priceBadge: RawBadge | null = null;
-      const rawPriceY = series.priceToCoordinate(lastBar.close);
+      const rawPriceY = series.priceToCoordinate(liveDisplayClose);
       if (sc.symbolLabel !== 'hidden' && rawPriceY !== null && Number.isFinite(Number(rawPriceY))) {
         const py = Number(rawPriceY);
         const isBull = symCfg.colorBasedOnPrevClose
-          ? lastBar.close >= prevBar.close
-          : lastBar.close >= lastBar.open;
+          ? liveDisplayClose >= prevBar.close
+          : liveDisplayClose >= lastBar.open;
         const priceBg = isBull ? symCfg.upColor : symCfg.downColor;
         const cdText =
           !isReplayMode && sc.countdownToBarClose ? countdownStrRef.current : '';
@@ -1334,7 +1607,11 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
       // 2b. Horizontal Line, Horizontal Ray & Long/Short Position price badges on the Price Scale (matches TradingView!)
       if (!drawingsHiddenRef.current) {
-        const activeDrawings = drawingsRef.current.filter((d) =>
+        const dragOverride = dragOverrideRef.current;
+        const effectiveDrawings = dragOverride
+          ? drawingsRef.current.map((d) => (d.id === dragOverride.id ? dragOverride : d))
+          : drawingsRef.current;
+        const activeDrawings = effectiveDrawings.filter((d) =>
           isDrawingVisibleOnTimeframe(d, intervalRef.current)
         );
         const pushDrawingPrice = (id: string, price: number | undefined, bgColor: string) => {
@@ -1471,6 +1748,24 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         setScaleBadges(nextBadges);
       }
     }, [isReplayMode]);
+
+    // Bind latest frame painters for the unified RAF loop
+    frameHandlersRef.current.paintEmaCloud = paintEmaCloud;
+    frameHandlersRef.current.paintOverlay = paintOverlay;
+    frameHandlersRef.current.syncScaleBadges = syncScaleBadges;
+
+    // Stable RAF-coalesced public schedulers
+    const drawEmaCloud = useCallback(() => {
+      scheduleFrame({ cloud: true });
+    }, [scheduleFrame]);
+
+    const redrawOverlay = useCallback(() => {
+      scheduleFrame({ overlay: true });
+    }, [scheduleFrame]);
+
+    const updateCountdownPos = useCallback(() => {
+      scheduleFrame({ badges: true });
+    }, [scheduleFrame]);
 
     // Initialize Main Chart once
     useEffect(() => {
@@ -1706,9 +2001,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       });
 
       chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
-        drawEmaCloud();
-        redrawOverlay();
-        updateCountdownPos();
+        scheduleFrame({ cloud: true, overlay: true, badges: true });
 
         if (range && rsiChartRef.current && !isSyncingRangeRef.current) {
           isSyncingRangeRef.current = true;
@@ -1721,9 +2014,15 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         if (range && arr.length > 2) {
           const lastIdx = arr.length - 1;
           const isAway = range.to < lastIdx - 1 || range.from > lastIdx - 1;
-          setShowScrollToRecent(isAway);
+          if (showScrollToRecentRef.current !== isAway) {
+            showScrollToRecentRef.current = isAway;
+            setShowScrollToRecent(isAway);
+          }
           const rw = chart.priceScale('right').width();
-          if (rw > 0) setRightScaleWidth(rw);
+          if (rw > 0 && Math.abs(rightScaleWidthRef.current - rw) >= 0.5) {
+            rightScaleWidthRef.current = rw;
+            setRightScaleWidth(rw);
+          }
         }
         if (range && !isApplyingZoomRef.current && arr.length > 5) {
           const span = range.to - range.from;
@@ -1783,9 +2082,10 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         syncOverlayCanvas(cloudCanvasRef.current);
         syncOverlayCanvas(underDrawCanvasRef.current);
         syncOverlayCanvas(drawCanvasRef.current);
-        drawEmaCloud();
-        redrawOverlay();
-        updateCountdownPos();
+        // Repaint canvases immediately after backing-store resize to prevent 1-frame flash
+        frameHandlersRef.current.paintEmaCloud();
+        frameHandlersRef.current.paintOverlay();
+        scheduleFrame({ badges: true });
       };
 
       const observer = new ResizeObserver((entries) => {
@@ -1818,16 +2118,9 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       };
       bindDprListener();
 
-      // Keep custom price scale badges & overlays synced during Y-axis drag / wheel / double-click
-      let scaleSyncRaf = 0;
+      // Keep custom price scale badges & overlays synced via unified RAF during Y-axis drag / wheel / double-click
       const scheduleScaleSync = () => {
-        if (scaleSyncRaf) return;
-        scaleSyncRaf = requestAnimationFrame(() => {
-          scaleSyncRaf = 0;
-          drawEmaCloud();
-          redrawOverlay();
-          updateCountdownPos();
-        });
+        scheduleFrame({ cloud: true, overlay: true, badges: true });
       };
       const onPointerDrag = (e: PointerEvent) => {
         if (e.buttons !== 0) scheduleScaleSync();
@@ -1839,7 +2132,6 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
       return () => {
         if (dprMql) dprMql.removeEventListener('change', handleDprChange);
-        if (scaleSyncRaf) cancelAnimationFrame(scaleSyncRaf);
         wrapEl?.removeEventListener('pointermove', onPointerDrag);
         wrapEl?.removeEventListener('wheel', scheduleScaleSync);
         wrapEl?.removeEventListener('dblclick', scheduleScaleSync);
@@ -2119,9 +2411,8 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         });
       });
 
-      drawEmaCloud();
-      requestAnimationFrame(() => updateCountdownPos());
-    }, [chartSettings, isDarkMode, chartType, scaleMode, scalePriceChartOnly, activeTool, symbol, interval, isReplayMode, drawEmaCloud, updateCountdownPos]);
+      scheduleFrame({ cloud: true, overlay: true, badges: true });
+    }, [chartSettings, isDarkMode, chartType, scaleMode, scalePriceChartOnly, activeTool, symbol, interval, isReplayMode, scheduleFrame]);
 
     // Update all series data & STRICTLY PRESERVE PER-COIN ZOOM/POSITION across coin & timeframe switches
     useEffect(() => {
@@ -2221,35 +2512,95 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         lastRawCandle.time >= prevSnap.lastTime;
 
       if (isLiveTickOnly) {
-        const plottedLast = chartSettings.symbol.colorBasedOnPrevClose
-          ? (() => {
-              const prevBarClose =
-                effectiveCandles.length > 1
-                  ? effectiveCandles[effectiveCandles.length - 2].close
-                  : lastRawCandle.open;
-              const up = lastRawCandle.close >= prevBarClose;
-              return {
-                ...lastRawCandle,
-                color: chartSettings.symbol.bodyEnabled
-                  ? up
-                    ? chartSettings.symbol.upColor
-                    : chartSettings.symbol.downColor
-                  : 'transparent',
-                borderColor: up
-                  ? chartSettings.symbol.borderUpColor
-                  : chartSettings.symbol.borderDownColor,
-                wickColor: up
-                  ? chartSettings.symbol.wickUpColor
-                  : chartSettings.symbol.wickDownColor,
-              };
-            })()
-          : lastRawCandle;
+        const formatPlottedBar = (bar: CandleBar, prevBarClose: number) =>
+          chartSettings.symbol.colorBasedOnPrevClose
+            ? (() => {
+                const up = bar.close >= prevBarClose;
+                return {
+                  ...bar,
+                  color: chartSettings.symbol.bodyEnabled
+                    ? up
+                      ? chartSettings.symbol.upColor
+                      : chartSettings.symbol.downColor
+                    : 'transparent',
+                  borderColor: up
+                    ? chartSettings.symbol.borderUpColor
+                    : chartSettings.symbol.borderDownColor,
+                  wickColor: up
+                    ? chartSettings.symbol.wickUpColor
+                    : chartSettings.symbol.wickDownColor,
+                };
+              })()
+            : bar;
 
         try {
-          cs.update(plottedLast as never);
-          const closePt = { time: lastRawCandle.time as UTCTimestamp, value: lastRawCandle.close };
-          ls.update(closePt);
-          as.update(closePt);
+          const prevBar =
+            effectiveCandles.length > 1
+              ? effectiveCandles[effectiveCandles.length - 2]
+              : null;
+          const prevBarClose = prevBar ? prevBar.close : lastRawCandle.open;
+          const nowTs = performance.now();
+          const curAnim = candleAnimRef.current;
+
+          // If a new bar just opened, finalize the closed previous bar immediately before animating the new bar
+          if (prevBar && curAnim && curAnim.time < lastRawCandle.time) {
+            const prevPrevClose =
+              effectiveCandles.length > 2
+                ? effectiveCandles[effectiveCandles.length - 3].close
+                : prevBar.open;
+            cs.update(formatPlottedBar(prevBar, prevPrevClose) as never);
+            const prevClosePt = { time: prevBar.time as UTCTimestamp, value: prevBar.close };
+            ls.update(prevClosePt);
+            as.update(prevClosePt);
+          }
+
+          const seedBar =
+            curAnim && curAnim.time === lastRawCandle.time
+              ? {
+                  close: curAnim.displayedClose,
+                  high: curAnim.displayedHigh,
+                  low: curAnim.displayedLow,
+                }
+              : prevLiveBarRef.current && prevLiveBarRef.current.time === lastRawCandle.time
+              ? {
+                  close: prevLiveBarRef.current.close,
+                  high: prevLiveBarRef.current.high,
+                  low: prevLiveBarRef.current.low,
+                }
+              : {
+                  close: lastRawCandle.open,
+                  high: lastRawCandle.open,
+                  low: lastRawCandle.open,
+                };
+
+          const eps = Math.max(Math.abs(lastRawCandle.close) * 1e-7, 1e-10);
+          const needsAnim =
+            Math.abs(lastRawCandle.close - seedBar.close) > eps ||
+            Math.abs(lastRawCandle.high - seedBar.high) > eps ||
+            Math.abs(lastRawCandle.low - seedBar.low) > eps;
+
+          candleAnimRef.current = {
+            time: lastRawCandle.time,
+            open: lastRawCandle.open,
+            displayedHigh: needsAnim ? seedBar.high : lastRawCandle.high,
+            displayedLow: needsAnim ? seedBar.low : lastRawCandle.low,
+            displayedClose: needsAnim ? seedBar.close : lastRawCandle.close,
+            targetHigh: lastRawCandle.high,
+            targetLow: lastRawCandle.low,
+            targetClose: lastRawCandle.close,
+            prevBarClose,
+            lastFrameTs: nowTs,
+            active: needsAnim,
+          };
+          prevLiveBarRef.current = lastRawCandle;
+
+          // When no price delta needs interpolation (e.g. brand-new flat bar or volume-only tick), push immediately
+          if (!needsAnim) {
+            cs.update(formatPlottedBar(lastRawCandle, prevBarClose) as never);
+            const closePt = { time: lastRawCandle.time as UTCTimestamp, value: lastRawCandle.close };
+            ls.update(closePt);
+            as.update(closePt);
+          }
           if (lastStyledVol) vs.update(lastStyledVol as never);
 
           const sma1 = seCfg.sma1.enabled ? computeSMA(effectiveCandles, seCfg.sma1.period, seCfg.sma1.source) : [];
@@ -2322,8 +2673,23 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             volMa: volMa[volMa.length - 1]?.value,
             rsi: rsiData[rsiData.length - 1]?.value,
           };
+          const prevInd = indValuesRef.current;
+          const indChanged =
+            prevInd.sma1 !== nextIndVals.sma1 ||
+            prevInd.sma2 !== nextIndVals.sma2 ||
+            prevInd.sma3 !== nextIndVals.sma3 ||
+            prevInd.ema1 !== nextIndVals.ema1 ||
+            prevInd.ema2 !== nextIndVals.ema2 ||
+            prevInd.ema3 !== nextIndVals.ema3 ||
+            prevInd.bbUpper !== nextIndVals.bbUpper ||
+            prevInd.bbMid !== nextIndVals.bbMid ||
+            prevInd.bbLower !== nextIndVals.bbLower ||
+            prevInd.volMa !== nextIndVals.volMa ||
+            prevInd.rsi !== nextIndVals.rsi;
           indValuesRef.current = nextIndVals;
-          setIndValues(nextIndVals);
+          if (indChanged) {
+            setIndValues(nextIndVals);
+          }
 
           prevSeriesStateRef.current = {
             ...prevSnap,
@@ -2331,11 +2697,8 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             length: effectiveCandles.length,
           };
 
-          requestAnimationFrame(() => {
-            drawEmaCloud();
-            redrawOverlay();
-            updateCountdownPos();
-          });
+          // Drive live candle animation + coalesced canvas/badge repaint in unified RAF loop
+          scheduleFrame({ cloud: true, overlay: true, badges: true });
           return;
         } catch {
           // Fall through cleanly to full setData() if lightweight-charts rejects an out-of-order point
@@ -2437,6 +2800,9 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             };
           })
         : baseCandles;
+      // Cancel any in-flight live candle interpolation before full setData()
+      candleAnimRef.current = null;
+      prevLiveBarRef.current = lastRawCandle;
       cs.setData(plottedCandles as never);
       const closeLine = effectiveCandles.map((c) => ({ time: c.time as UTCTimestamp, value: c.close }));
       ls.setData(closeLine);
@@ -2559,11 +2925,9 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           if (rsiChartRef.current) {
             rsiChartRef.current.timeScale().setVisibleLogicalRange({ from, to });
           }
-          drawEmaCloud();
-          redrawOverlay();
-          updateCountdownPos();
+          scheduleFrame({ cloud: true, overlay: true, badges: true });
           requestAnimationFrame(() => {
-            updateCountdownPos();
+            scheduleFrame({ badges: true });
             isApplyingZoomRef.current = false;
           });
         });
@@ -2575,19 +2939,15 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         chart.timeScale().setVisibleLogicalRange(shifted);
         if (rsiChartRef.current) rsiChartRef.current.timeScale().setVisibleLogicalRange(shifted);
         requestAnimationFrame(() => {
-          drawEmaCloud();
-          redrawOverlay();
-          updateCountdownPos();
+          scheduleFrame({ cloud: true, overlay: true, badges: true });
           requestAnimationFrame(() => {
-            updateCountdownPos();
+            scheduleFrame({ badges: true });
             isApplyingZoomRef.current = false;
           });
         });
       } else {
+        scheduleFrame({ cloud: true, overlay: true, badges: true });
         requestAnimationFrame(() => {
-          drawEmaCloud();
-          redrawOverlay();
-          updateCountdownPos();
           isApplyingZoomRef.current = false;
         });
       }
@@ -2948,6 +3308,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           ? savedZoomRef.current.rightOffset
           : chartSettings.canvas.marginRightBars ?? 10;
       applyZoomRange(savedZoomRef.current.visibleBars, preferredRight);
+      showScrollToRecentRef.current = false;
       setShowScrollToRecent(false);
     }, [applyZoomRange, chartSettings.canvas.marginRightBars]);
 
@@ -3674,12 +4035,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       ]
     );
 
-    // Shared drag-edit updater for existing drawings (supports Shift 45°/90°/180° angle lock on handles & body!)
+    // Shared drag-edit updater for existing drawings (runs inside unified RAF with zero React renders during drag!)
     const applyDragEditAt = useCallback(
       (sx: number, sy: number, shiftHeld: boolean) => {
         const drag = dragEditRef.current;
         if (!drag) return;
-        const { drawingId, handleKey, startAnchor, startScreen, origDrawing } = drag;
+        const { handleKey, startAnchor, startScreen, origDrawing } = drag;
 
         let resolvedPt: AnchorPoint | null = null;
         if (
@@ -3739,77 +4100,77 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         const dt = pt.time - startAnchor.time;
         const dp = pt.price - startAnchor.price;
 
-        onUpdateDrawing(
-          drawingId,
-          () => {
-            const clone: DrawingObject = JSON.parse(JSON.stringify(origDrawing));
-            if (handleKey === 'p1' && clone.p1) {
-              if ((clone.type === 'long_pos' || clone.type === 'short_pos') && clone.p2) {
-                clone.p1 = pt;
-                clone.p2 = { ...clone.p2, price: pt.price };
-              } else {
-                clone.p1 = pt;
-              }
-            } else if (handleKey === 'p2' && clone.p2) {
-              if ((clone.type === 'long_pos' || clone.type === 'short_pos') && clone.p1) {
-                clone.p2 = { time: pt.time, price: clone.p1.price };
-              } else {
-                clone.p2 = pt;
-              }
-            } else if (handleKey === 'p3' && clone.p3) {
-              clone.p3 = pt;
-            } else if (handleKey === 'price') {
-              clone.price = pt.price;
-            } else if (handleKey === 'time') {
-              clone.time = pt.time;
-            } else if (handleKey === 'target') {
-              if (clone.p1) {
-                clone.targetPrice =
-                  clone.type === 'long_pos'
-                    ? Math.max(clone.p1.price, pt.price)
-                    : Math.min(clone.p1.price, pt.price);
-              } else {
-                clone.targetPrice = pt.price;
-              }
-            } else if (handleKey === 'stop') {
-              if (clone.p1) {
-                clone.stopPrice =
-                  clone.type === 'long_pos'
-                    ? Math.min(clone.p1.price, pt.price)
-                    : Math.max(clone.p1.price, pt.price);
-              } else {
-                clone.stopPrice = pt.price;
-              }
-            } else {
-              // Translate whole drawing!
-              if (clone.price !== undefined) clone.price += dp;
-              if (clone.time !== undefined) clone.time += dt;
-              if (clone.p1) clone.p1 = { time: clone.p1.time + dt, price: clone.p1.price + dp };
-              if (clone.p2) clone.p2 = { time: clone.p2.time + dt, price: clone.p2.price + dp };
-              if (clone.p3) clone.p3 = { time: clone.p3.time + dt, price: clone.p3.price + dp };
-              if (clone.targetPrice !== undefined) clone.targetPrice += dp;
-              if (clone.stopPrice !== undefined) clone.stopPrice += dp;
-              if (clone.points) {
-                clone.points = clone.points.map((p) => ({
-                  time: p.time + dt,
-                  price: p.price + dp,
-                }));
-              }
-            }
-            return clone;
-          },
-          { skipHistory: true }
-        );
+        const clone: DrawingObject = JSON.parse(JSON.stringify(origDrawing));
+        if (handleKey === 'p1' && clone.p1) {
+          if ((clone.type === 'long_pos' || clone.type === 'short_pos') && clone.p2) {
+            clone.p1 = pt;
+            clone.p2 = { ...clone.p2, price: pt.price };
+          } else {
+            clone.p1 = pt;
+          }
+        } else if (handleKey === 'p2' && clone.p2) {
+          if ((clone.type === 'long_pos' || clone.type === 'short_pos') && clone.p1) {
+            clone.p2 = { time: pt.time, price: clone.p1.price };
+          } else {
+            clone.p2 = pt;
+          }
+        } else if (handleKey === 'p3' && clone.p3) {
+          clone.p3 = pt;
+        } else if (handleKey === 'price') {
+          clone.price = pt.price;
+        } else if (handleKey === 'time') {
+          clone.time = pt.time;
+        } else if (handleKey === 'target') {
+          if (clone.p1) {
+            clone.targetPrice =
+              clone.type === 'long_pos'
+                ? Math.max(clone.p1.price, pt.price)
+                : Math.min(clone.p1.price, pt.price);
+          } else {
+            clone.targetPrice = pt.price;
+          }
+        } else if (handleKey === 'stop') {
+          if (clone.p1) {
+            clone.stopPrice =
+              clone.type === 'long_pos'
+                ? Math.min(clone.p1.price, pt.price)
+                : Math.max(clone.p1.price, pt.price);
+          } else {
+            clone.stopPrice = pt.price;
+          }
+        } else {
+          // Translate whole drawing!
+          if (clone.price !== undefined) clone.price += dp;
+          if (clone.time !== undefined) clone.time += dt;
+          if (clone.p1) clone.p1 = { time: clone.p1.time + dt, price: clone.p1.price + dp };
+          if (clone.p2) clone.p2 = { time: clone.p2.time + dt, price: clone.p2.price + dp };
+          if (clone.p3) clone.p3 = { time: clone.p3.time + dt, price: clone.p3.price + dp };
+          if (clone.targetPrice !== undefined) clone.targetPrice += dp;
+          if (clone.stopPrice !== undefined) clone.stopPrice += dp;
+          if (clone.points) {
+            clone.points = clone.points.map((p) => ({
+              time: p.time + dt,
+              price: p.price + dp,
+            }));
+          }
+        }
+
+        // Store transient drag geometry in ref and schedule RAF canvas + badge paint (zero React re-renders!)
+        dragOverrideRef.current = clone;
+        scheduleFrame({ overlay: true, badges: true });
       },
       [
         ANGLE_SNAP_TOOLS,
-        onUpdateDrawing,
         resolveSnappedPoint,
+        scheduleFrame,
         screenToAnchor,
         snapPointTo45Degrees,
         updateDrawCrosshairTag,
       ]
     );
+
+    frameHandlersRef.current.runDraftPreview = updateDraftPreviewAt;
+    frameHandlersRef.current.runDragEdit = applyDragEditAt;
 
     // Keyboard listeners: Enter (commit Path), Esc (cancel in-progress draft), Shift press/release (instant 45/90/180 snap!)
     useEffect(() => {
@@ -3947,6 +4308,8 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       const shiftHeld = e.shiftKey || shiftPressedRef.current;
       shiftPressedRef.current = shiftHeld;
       lastPointerClientRef.current = { clientX: e.clientX, clientY: e.clientY };
+      pendingDraftRef.current = null;
+      dirtyRef.current.draftPreview = false;
 
       // Zoom Box Tool (press-drag-release)
       if (activeTool === 'zoom_in') {
@@ -4156,20 +4519,79 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       const shiftHeld = e.shiftKey || shiftPressedRef.current;
       shiftPressedRef.current = shiftHeld;
       lastPointerClientRef.current = { clientX: e.clientX, clientY: e.clientY };
-      updateDraftPreviewAt(sx, sy, shiftHeld);
+
+      // Keep full pointer sampling resolution for active freehand brush/highlighter strokes, while painting via RAF
+      const activeShape = tempShapeRef.current;
+      if (
+        isDrawingRef.current &&
+        activeShape &&
+        (activeShape.type === 'brush' || activeShape.type === 'highlighter')
+      ) {
+        updateDraftPreviewAt(sx, sy, shiftHeld);
+        return;
+      }
+
+      // Coalesce all other drawing tool previews & magnet hover snapping to once per animation frame
+      pendingDraftRef.current = { sx, sy, shiftHeld };
+      scheduleFrame({ draftPreview: true });
     };
 
     const handleDrawMouseLeave = () => {
+      pendingDraftRef.current = null;
+      dirtyRef.current.draftPreview = false;
       if (!isCursorTool(activeToolRef.current)) {
         drawCursorRef.current = null;
         if (crosshairTagElRef.current) crosshairTagElRef.current.style.visibility = 'hidden';
-        redrawOverlay();
+        scheduleFrame({ overlay: true });
       }
     };
+
+    // Coalesced alert-line vertical drag handler (executed once per RAF frame)
+    const runAlertDragAt = useCallback(
+      (clientY: number) => {
+        if (!draggingAlertRef.current || !drawCanvasRef.current || !candleSeriesRef.current) return;
+        const rect = drawCanvasRef.current.getBoundingClientRect();
+        const sy = Math.max(10, Math.min(rect.height - 30, clientY - rect.top));
+        const nextPrice = candleSeriesRef.current.coordinateToPrice(sy);
+        if (nextPrice !== null && Number.isFinite(Number(nextPrice))) {
+          const pNum = Number(nextPrice);
+          const cur = draggingAlertRef.current;
+          draggingAlertRef.current = { id: cur.id, price: pNum, y: sy };
+          const al = alertsRef.current.find((a) => a.id === cur.id);
+          const arr = displayCandlesRef.current;
+          const refClose = arr.length ? arr[arr.length - 1].close : pNum;
+          const prec =
+            chartSettingsRef.current.symbol.precision === 'default'
+              ? getPrecision(refClose)
+              : parseInt(chartSettingsRef.current.symbol.precision, 10);
+          const condLabel =
+            al?.condition === 'above'
+              ? 'Crossing Up'
+              : al?.condition === 'below'
+              ? 'Crossing Down'
+              : 'Crossing';
+          const label = al?.note?.trim()
+            ? al.note.trim()
+            : `${symbolRef.current} ${condLabel} ${fmtPrice(pNum, prec)}`;
+          setAlertHoverInfo({ id: cur.id, y: sy, price: pNum, label });
+          scheduleFrame({ overlay: true, badges: true });
+        }
+      },
+      [scheduleFrame]
+    );
+    frameHandlersRef.current.runAlertDrag = runAlertDragAt;
 
     // Complete brush / zoom-box drags & existing drawing handle/body drags on mouseup
     useEffect(() => {
       const handleMouseUp = () => {
+        // Flush any queued draft point before finalizing mouseup gestures
+        if (pendingDraftRef.current) {
+          const pd = pendingDraftRef.current;
+          pendingDraftRef.current = null;
+          dirtyRef.current.draftPreview = false;
+          frameHandlersRef.current.runDraftPreview(pd.sx, pd.sy, pd.shiftHeld);
+        }
+
         // Complete Zoom Box
         if (zoomBoxRef.current && isDrawingRef.current && activeToolRef.current === 'zoom_in') {
           const box = zoomBoxRef.current;
@@ -4196,18 +4618,29 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           } else if (chart) {
             applyZoomRange(savedZoomRef.current.visibleBars * 0.75);
           }
-          redrawOverlay();
+          scheduleFrame({ overlay: true });
           if (!stayInDrawingRef.current) onSelectTool('cursor');
           return;
         }
 
-        // Complete existing drawing handle/body drag (commit 1 atomic Undo history entry!)
+        // Complete existing drawing handle/body drag (commit final geometry ONCE + 1 atomic Undo history entry!)
         if (dragEditRef.current) {
           const completedDrag = dragEditRef.current;
+          if (pendingDragRef.current) {
+            const pd = pendingDragRef.current;
+            pendingDragRef.current = null;
+            dirtyRef.current.dragEdit = false;
+            frameHandlersRef.current.runDragEdit(pd.sx, pd.sy, pd.shiftHeld);
+          }
+          const finalDrawing = dragOverrideRef.current;
           dragEditRef.current = null;
+          dragOverrideRef.current = null;
           drawCursorRef.current = null;
+          if (finalDrawing) {
+            onUpdateDrawing(completedDrag.drawingId, () => finalDrawing, { skipHistory: true });
+          }
           onCommitDrawingSnapshotRef.current?.(completedDrag.preDragDrawings);
-          redrawOverlay();
+          scheduleFrame({ overlay: true, badges: true });
           return;
         }
 
@@ -4258,7 +4691,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                 p2: shape.p2,
                 value: '',
               });
-              redrawOverlay();
+              scheduleFrame({ overlay: true });
               return;
             }
             finalizeDrawing(shape);
@@ -4270,34 +4703,9 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         lastPointerClientRef.current = { clientX: e.clientX, clientY: e.clientY };
         shiftPressedRef.current = e.shiftKey;
 
-        if (draggingAlertRef.current && drawCanvasRef.current && candleSeriesRef.current) {
-          const rect = drawCanvasRef.current.getBoundingClientRect();
-          const sy = Math.max(10, Math.min(rect.height - 30, e.clientY - rect.top));
-          const nextPrice = candleSeriesRef.current.coordinateToPrice(sy);
-          if (nextPrice !== null && Number.isFinite(Number(nextPrice))) {
-            const pNum = Number(nextPrice);
-            const cur = draggingAlertRef.current;
-            draggingAlertRef.current = { id: cur.id, price: pNum, y: sy };
-            const al = alertsRef.current.find((a) => a.id === cur.id);
-            const arr = displayCandlesRef.current;
-            const refClose = arr.length ? arr[arr.length - 1].close : pNum;
-            const prec =
-              chartSettingsRef.current.symbol.precision === 'default'
-                ? getPrecision(refClose)
-                : parseInt(chartSettingsRef.current.symbol.precision, 10);
-            const condLabel =
-              al?.condition === 'above'
-                ? 'Crossing Up'
-                : al?.condition === 'below'
-                ? 'Crossing Down'
-                : 'Crossing';
-            const label = al?.note?.trim()
-              ? al.note.trim()
-              : `${symbolRef.current} ${condLabel} ${fmtPrice(pNum, prec)}`;
-            setAlertHoverInfo({ id: cur.id, y: sy, price: pNum, label });
-            redrawOverlay();
-            updateCountdownPos();
-          }
+        if (draggingAlertRef.current) {
+          pendingAlertDragRef.current = { clientY: e.clientY };
+          scheduleFrame({ alertDrag: true });
           return;
         }
 
@@ -4305,16 +4713,22 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         const rect = drawCanvasRef.current.getBoundingClientRect();
         const sx = e.clientX - rect.left;
         const sy = e.clientY - rect.top;
-        applyDragEditAt(sx, sy, e.shiftKey);
+        pendingDragRef.current = { sx, sy, shiftHeld: e.shiftKey };
+        scheduleFrame({ dragEdit: true });
       };
 
       const handleAlertDragEnd = () => {
         if (!draggingAlertRef.current) return;
+        if (pendingAlertDragRef.current) {
+          const pa = pendingAlertDragRef.current;
+          pendingAlertDragRef.current = null;
+          dirtyRef.current.alertDrag = false;
+          frameHandlersRef.current.runAlertDrag(pa.clientY);
+        }
         const finished = draggingAlertRef.current;
         draggingAlertRef.current = null;
         onUpdateAlertPriceRef.current?.(finished.id, finished.price);
-        redrawOverlay();
-        updateCountdownPos();
+        scheduleFrame({ overlay: true, badges: true });
       };
 
       window.addEventListener('mouseup', handleAlertDragEnd);
@@ -4325,7 +4739,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         window.removeEventListener('mouseup', handleMouseUp);
         window.removeEventListener('mousemove', handleWindowMouseMove);
       };
-    }, [applyDragEditAt, applyZoomRange, finalizeDrawing, onSelectTool, redrawOverlay, updateCountdownPos]);
+    }, [applyZoomRange, finalizeDrawing, onSelectTool, onUpdateDrawing, scheduleFrame]);
 
     // Apply TradingView "Visibility on intervals" presets based on current timeframe
     const applyIntervalVisibilityPreset = useCallback(
@@ -4560,6 +4974,140 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       }
     };
 
+    // Coalesced hover hit-test (alert proximity + drawing hit-testing + imperative cursor class updates)
+    const runHoverHitTest = useCallback(
+      (clientX: number, clientY: number, inUiOverlay: boolean) => {
+        if (draggingAlertRef.current) return;
+
+        const clearAlertHoverIfNeeded = () => {
+          if (isHoveringAlertPillRef.current) return;
+          if (hoveredAlertIdRef.current !== null) {
+            hoveredAlertIdRef.current = null;
+            setAlertHoverInfo(null);
+            scheduleFrame({ overlay: true });
+          }
+        };
+
+        if (!isCursorTool(activeToolRef.current) || dragEditRef.current) {
+          clearAlertHoverIfNeeded();
+          applyHoverCursor('');
+          return;
+        }
+
+        if (inUiOverlay) {
+          if (hoveredDrawingIdRef.current !== null) {
+            hoveredDrawingIdRef.current = null;
+            scheduleFrame({ overlay: true });
+          }
+          clearAlertHoverIfNeeded();
+          applyHoverCursor('');
+          return;
+        }
+
+        const canvas = drawCanvasRef.current;
+        const series = candleSeriesRef.current;
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const sx = clientX - rect.left;
+        const sy = clientY - rect.top;
+
+        // 1. Check hover proximity to Alert Lines (shows floating label pill + blue dot ONLY while hovering!)
+        let hitAlert: PriceAlert | null = null;
+        let hitAlertY = 0;
+        if (chartSettingsRef.current.alerts.alertLines && series) {
+          const placement = chartSettingsRef.current.scales.scalesPlacement;
+          const scaleW = chartRef.current?.priceScale(placement).width() || 70;
+          const inPlotX =
+            placement === 'left' ? sx >= scaleW : sx <= rect.width - scaleW;
+          if (inPlotX && sy > 6 && sy < rect.height - 28) {
+            const curSym = symbolRef.current;
+            const visibleAlerts = alertsRef.current.filter(
+              (a) =>
+                a.symbol === curSym &&
+                (!chartSettingsRef.current.alerts.onlyActiveAlerts || a.active)
+            );
+            let bestDist = 9;
+            for (const a of visibleAlerts) {
+              const ay = series.priceToCoordinate(a.price);
+              if (ay === null || !Number.isFinite(Number(ay))) continue;
+              const dist = Math.abs(Number(ay) - sy);
+              if (dist < bestDist) {
+                bestDist = dist;
+                hitAlert = a;
+                hitAlertY = Number(ay);
+              }
+            }
+          }
+        }
+
+        if (hitAlert) {
+          const arr = displayCandlesRef.current;
+          const refClose = arr.length ? arr[arr.length - 1].close : hitAlert.price;
+          const prec =
+            chartSettingsRef.current.symbol.precision === 'default'
+              ? getPrecision(refClose)
+              : parseInt(chartSettingsRef.current.symbol.precision, 10);
+          const condLabel =
+            hitAlert.condition === 'above'
+              ? 'Crossing Up'
+              : hitAlert.condition === 'below'
+              ? 'Crossing Down'
+              : 'Crossing';
+          const label = hitAlert.note?.trim()
+            ? hitAlert.note.trim()
+            : `${hitAlert.symbol} ${condLabel} ${fmtPrice(hitAlert.price, prec)}`;
+
+          if (hoveredAlertIdRef.current !== hitAlert.id) {
+            hoveredAlertIdRef.current = hitAlert.id;
+            scheduleFrame({ overlay: true });
+          }
+          setAlertHoverInfo((prev) =>
+            prev &&
+            prev.id === hitAlert!.id &&
+            Math.abs(prev.y - hitAlertY) < 0.5 &&
+            prev.label === label
+              ? prev
+              : { id: hitAlert!.id, y: hitAlertY, price: hitAlert!.price, label }
+          );
+          applyHoverCursor('ns-resize');
+          return;
+        } else {
+          clearAlertHoverIfNeeded();
+        }
+
+        if (drawingsHiddenRef.current) {
+          applyHoverCursor('');
+          return;
+        }
+
+        const bridge = buildCoordBridge();
+        if (!bridge) return;
+        const visible = drawingsRef.current.filter((d) =>
+          isDrawingVisibleOnTimeframe(d, intervalRef.current)
+        );
+        const hit = hitTestDrawings(visible, sx, sy, bridge, selectedIdRef.current);
+
+        const nextHoverId = hit ? hit.drawingId : null;
+        if (hoveredDrawingIdRef.current !== nextHoverId) {
+          hoveredDrawingIdRef.current = nextHoverId;
+          scheduleFrame({ overlay: true });
+        }
+
+        if (hit) {
+          const hitObj = visible.find((d) => d.id === hit.drawingId);
+          if (lockDrawingsRef.current || hitObj?.locked) {
+            applyHoverCursor('pointer');
+          } else {
+            applyHoverCursor(hit.handleKey ? 'pointer' : 'move');
+          }
+        } else {
+          applyHoverCursor('');
+        }
+      },
+      [applyHoverCursor, buildCoordBridge, scheduleFrame]
+    );
+    frameHandlersRef.current.runHoverHitTest = runHoverHitTest;
+
     const handleWrapperMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
       // Track exact TradingView localized hover zones (Price Axis for USDT/A/L, Bottom-Center for Zoom/Scroll/Reset)
       const wrapRect = wrapperRef.current?.getBoundingClientRect();
@@ -4567,7 +5115,10 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         const relX = e.clientX - wrapRect.left;
         const relY = e.clientY - wrapRect.top;
         const placement = chartSettingsRef.current.scales.scalesPlacement;
-        const scaleW = Math.max(58, chartRef.current?.priceScale(placement).width() || rightScaleWidth || 66);
+        const scaleW = Math.max(
+          58,
+          chartRef.current?.priceScale(placement).width() || rightScaleWidthRef.current || 66
+        );
 
         const inPriceScale =
           relY >= 0 &&
@@ -4596,135 +5147,18 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       }
 
       if (draggingAlertRef.current) return;
-
-      const clearAlertHoverIfNeeded = () => {
-        if (isHoveringAlertPillRef.current) return;
-        if (hoveredAlertIdRef.current !== null) {
-          hoveredAlertIdRef.current = null;
-          setAlertHoverInfo(null);
-          redrawOverlay();
-        }
-      };
-
-      if (!isCursorTool(activeToolRef.current) || dragEditRef.current) {
-        clearAlertHoverIfNeeded();
-        if (hoverCursor) setHoverCursor('');
-        return;
-      }
-
       const target = e.target as HTMLElement;
-      if (target.closest('[data-ui-overlay="true"]')) {
-        if (hoveredDrawingIdRef.current !== null) {
-          hoveredDrawingIdRef.current = null;
-          redrawOverlay();
-        }
-        clearAlertHoverIfNeeded();
-        if (hoverCursor) setHoverCursor('');
-        return;
-      }
-
-      const canvas = drawCanvasRef.current;
-      const series = candleSeriesRef.current;
-      if (!canvas) return;
-      const rect = canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
-
-      // 1. Check hover proximity to Alert Lines (shows floating label pill + blue dot ONLY while hovering!)
-      let hitAlert: PriceAlert | null = null;
-      let hitAlertY = 0;
-      if (chartSettingsRef.current.alerts.alertLines && series) {
-        const placement = chartSettingsRef.current.scales.scalesPlacement;
-        const scaleW = chartRef.current?.priceScale(placement).width() || 70;
-        const inPlotX =
-          placement === 'left' ? sx >= scaleW : sx <= rect.width - scaleW;
-        if (inPlotX && sy > 6 && sy < rect.height - 28) {
-          const curSym = symbolRef.current;
-          const visibleAlerts = alertsRef.current.filter(
-            (a) =>
-              a.symbol === curSym &&
-              (!chartSettingsRef.current.alerts.onlyActiveAlerts || a.active)
-          );
-          let bestDist = 9;
-          for (const a of visibleAlerts) {
-            const ay = series.priceToCoordinate(a.price);
-            if (ay === null || !Number.isFinite(Number(ay))) continue;
-            const dist = Math.abs(Number(ay) - sy);
-            if (dist < bestDist) {
-              bestDist = dist;
-              hitAlert = a;
-              hitAlertY = Number(ay);
-            }
-          }
-        }
-      }
-
-      if (hitAlert) {
-        const arr = displayCandlesRef.current;
-        const refClose = arr.length ? arr[arr.length - 1].close : hitAlert.price;
-        const prec =
-          chartSettingsRef.current.symbol.precision === 'default'
-            ? getPrecision(refClose)
-            : parseInt(chartSettingsRef.current.symbol.precision, 10);
-        const condLabel =
-          hitAlert.condition === 'above'
-            ? 'Crossing Up'
-            : hitAlert.condition === 'below'
-            ? 'Crossing Down'
-            : 'Crossing';
-        const label = hitAlert.note?.trim()
-          ? hitAlert.note.trim()
-          : `${hitAlert.symbol} ${condLabel} ${fmtPrice(hitAlert.price, prec)}`;
-
-        if (hoveredAlertIdRef.current !== hitAlert.id) {
-          hoveredAlertIdRef.current = hitAlert.id;
-          redrawOverlay();
-        }
-        setAlertHoverInfo((prev) =>
-          prev &&
-          prev.id === hitAlert!.id &&
-          Math.abs(prev.y - hitAlertY) < 0.5 &&
-          prev.label === label
-            ? prev
-            : { id: hitAlert!.id, y: hitAlertY, price: hitAlert!.price, label }
-        );
-        if (hoverCursor !== 'ns-resize') setHoverCursor('ns-resize');
-        return;
-      } else {
-        clearAlertHoverIfNeeded();
-      }
-
-      if (drawingsHiddenRef.current) {
-        if (hoverCursor) setHoverCursor('');
-        return;
-      }
-
-      const bridge = buildCoordBridge();
-      if (!bridge) return;
-      const visible = drawingsRef.current.filter((d) =>
-        isDrawingVisibleOnTimeframe(d, intervalRef.current)
-      );
-      const hit = hitTestDrawings(visible, sx, sy, bridge, selectedIdRef.current);
-
-      const nextHoverId = hit ? hit.drawingId : null;
-      if (hoveredDrawingIdRef.current !== nextHoverId) {
-        hoveredDrawingIdRef.current = nextHoverId;
-        redrawOverlay();
-      }
-
-      if (hit) {
-        const hitObj = visible.find((d) => d.id === hit.drawingId);
-        if (lockDrawingsRef.current || hitObj?.locked) {
-          setHoverCursor('pointer');
-        } else {
-          setHoverCursor(hit.handleKey ? 'pointer' : 'move');
-        }
-      } else if (hoverCursor) {
-        setHoverCursor('');
-      }
+      pendingHoverRef.current = {
+        clientX: e.clientX,
+        clientY: e.clientY,
+        inUiOverlay: Boolean(target.closest('[data-ui-overlay="true"]')),
+      };
+      scheduleFrame({ hoverHit: true });
     };
 
     const handleWrapperMouseLeave = () => {
+      pendingHoverRef.current = null;
+      dirtyRef.current.hoverHit = false;
       if (isHoveringPriceScaleRef.current) {
         isHoveringPriceScaleRef.current = false;
         setIsHoveringPriceScale(false);
@@ -4735,17 +5169,17 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       }
       if (hoveredDrawingIdRef.current !== null) {
         hoveredDrawingIdRef.current = null;
-        redrawOverlay();
+        scheduleFrame({ overlay: true });
       }
       if (!draggingAlertRef.current) {
         isHoveringAlertPillRef.current = false;
         if (hoveredAlertIdRef.current !== null) {
           hoveredAlertIdRef.current = null;
           setAlertHoverInfo(null);
-          redrawOverlay();
+          scheduleFrame({ overlay: true });
         }
       }
-      if (hoverCursor) setHoverCursor('');
+      applyHoverCursor('');
       if (!plusMenuOpenRef.current) {
         crosshairLiveRef.current = null;
         if (crosshairTagElRef.current) crosshairTagElRef.current.style.visibility = 'hidden';
@@ -4830,19 +5264,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           />
           <div
             ref={chartContainerRef}
-            className={`absolute inset-0 w-full h-full z-[2] ${
-              hoverCursor === 'move'
-                ? 'tv-cursor-move'
-                : hoverCursor === 'pointer'
-                ? 'tv-cursor-pointer'
-                : hoverCursor === 'ns-resize'
-                ? 'tv-cursor-ns-resize'
-                : activeTool === 'cursor'
-                ? 'tv-cursor-crosshair'
-                : activeTool === 'dot'
-                ? 'tv-cursor-dot'
-                : ''
-            }`}
+            className="absolute inset-0 w-full h-full z-[2]"
           />
           <canvas
             ref={drawCanvasRef}
