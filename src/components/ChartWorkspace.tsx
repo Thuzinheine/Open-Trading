@@ -99,6 +99,7 @@ import {
 } from '../utils/storage';
 import {
   CoordBridge,
+  createDefaultFibProps,
   HandleHit,
   hitTestDrawings,
   renderDrawingObject,
@@ -882,6 +883,145 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         }
         if (underCtx) underCtx.restore();
         ctx.restore();
+
+        // TradingView blue price-axis & time-axis range highlights for selected / active 2-point drawings (e.g. Fib Retracement)
+        const axisTarget =
+          tempShapeRef.current && tempShapeRef.current.p1 && tempShapeRef.current.p2
+            ? tempShapeRef.current
+            : drawingsRef.current.find(
+                (d) =>
+                  d.id === selectedIdRef.current &&
+                  d.p1 &&
+                  d.p2 &&
+                  isDrawingVisibleOnTimeframe(d, intervalRef.current)
+              ) || null;
+
+        if (
+          axisTarget &&
+          axisTarget.p1 &&
+          axisTarget.p2 &&
+          axisTarget.type !== 'long_pos' &&
+          axisTarget.type !== 'short_pos'
+        ) {
+          const pa = bridge.ptToScreen(axisTarget.p1);
+          const pb = bridge.ptToScreen(axisTarget.p2);
+          if (pa && pb) {
+            const scaleX = placement === 'left' ? 0 : plotLeft + plotWidth;
+            const rangeTint = isDarkModeRef.current
+              ? 'rgba(41, 98, 255, 0.24)'
+              : 'rgba(41, 98, 255, 0.20)';
+
+            // 1) Price Scale blue highlight band + anchor price pills
+            if (scaleW > 12 && plotHeight > 0) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(scaleX, 0, scaleW, plotHeight);
+              ctx.clip();
+
+              const yTop = Math.max(0, Math.min(pa.y, pb.y));
+              const yBot = Math.min(plotHeight, Math.max(pa.y, pb.y));
+              if (yBot > yTop) {
+                ctx.fillStyle = rangeTint;
+                ctx.fillRect(scaleX, yTop, scaleW, yBot - yTop);
+              }
+
+              const pricePoints = [
+                { y: pa.y, price: axisTarget.p1.price },
+                { y: pb.y, price: axisTarget.p2.price },
+              ];
+              ctx.font =
+                '500 11px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+
+              pricePoints.forEach((pt) => {
+                if (pt.y < -10 || pt.y > plotHeight + 10) return;
+                const pillH = 19;
+                const pillY = Math.max(0, Math.min(plotHeight - pillH, Math.round(pt.y - pillH / 2)));
+                const pillW = Math.max(42, scaleW - 6);
+                const pillX = placement === 'left' ? scaleX + 6 : scaleX;
+
+                ctx.fillStyle = '#2962ff';
+                ctx.beginPath();
+                ctx.roundRect(pillX, pillY, pillW, pillH, 2);
+                ctx.fill();
+
+                // Signature thin vertical blue edge indicator on far side of price scale
+                const tickX = placement === 'left' ? scaleX : scaleX + scaleW - 2;
+                ctx.fillRect(tickX, pillY, 2, pillH);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(fmtPrice(pt.price), pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+              });
+              ctx.restore();
+            }
+
+            // 2) Time Scale blue highlight band + anchor date pills
+            const timeBarH = Math.max(0, cssH - plotHeight);
+            if (timeBarH > 10 && plotWidth > 0) {
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(plotLeft, plotHeight, plotWidth, timeBarH);
+              ctx.clip();
+
+              const xLeft = Math.max(plotLeft, Math.min(pa.x, pb.x));
+              const xRight = Math.min(plotLeft + plotWidth, Math.max(pa.x, pb.x));
+              if (xRight > xLeft) {
+                ctx.fillStyle = rangeTint;
+                ctx.fillRect(xLeft, plotHeight, xRight - xLeft, timeBarH);
+              }
+
+              const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+              const months = [
+                'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+              ];
+              const isDaily = intervalRef.current === '1d' || intervalRef.current === '1w';
+              const formatAxisTime = (ts: number) => {
+                const dt = new Date(ts * 1000);
+                const wk = days[dt.getUTCDay()];
+                const dd = String(dt.getUTCDate()).padStart(2, '0');
+                const mon = months[dt.getUTCMonth()];
+                const yr = String(dt.getUTCFullYear()).slice(-2);
+                if (isDaily) return `${wk} ${dd} ${mon} '${yr}`;
+                const hh = String(dt.getUTCHours()).padStart(2, '0');
+                const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+                return `${wk} ${dd} ${mon} '${yr} ${hh}:${mm}`;
+              };
+
+              ctx.font =
+                '500 11px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+
+              const timePoints = [
+                { x: pa.x, time: axisTarget.p1.time },
+                { x: pb.x, time: axisTarget.p2.time },
+              ];
+              timePoints.forEach((pt) => {
+                if (pt.x < plotLeft - 45 || pt.x > plotLeft + plotWidth + 45) return;
+                const label = formatAxisTime(pt.time);
+                const tw = ctx.measureText(label).width;
+                const pillW = Math.ceil(tw + 14);
+                const pillH = 20;
+                const pillX = Math.max(
+                  plotLeft,
+                  Math.min(plotLeft + plotWidth - pillW, Math.round(pt.x - pillW / 2))
+                );
+                const pillY = plotHeight + 3;
+
+                ctx.fillStyle = '#2962ff';
+                ctx.beginPath();
+                ctx.roundRect(pillX, pillY, pillW, pillH, 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillText(label, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+              });
+              ctx.restore();
+            }
+          }
+        }
 
         // Crisp dark TradingView time-axis crosshair badge while any drawing tool is active
         if (
@@ -3876,7 +4016,8 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           id: `d-${Date.now()}`,
           type: activeTool as DrawingObject['type'],
           color: drawColor,
-          lineWidth: 2,
+          lineWidth: activeTool === 'fib' ? 1 : 2,
+          ...(activeTool === 'fib' ? createDefaultFibProps() : {}),
           p1: pt,
           p2: pt,
         };
@@ -5306,20 +5447,28 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                       <button
                         type="button"
                         onClick={() => {
-                          onUpdateDrawing(selectedDrawing.id, (d) => ({
-                            ...d,
-                            color: '#2962ff',
-                            lineWidth: 2,
-                            lineStyle: 'solid',
-                            extend: 'none',
-                            leftEnd: 'normal',
-                            rightEnd: 'normal',
-                            showMiddlePoint: false,
-                            showPriceLabels: false,
-                            statsMode: 'hidden',
-                            alwaysShowStats: false,
-                            visibility: DEFAULT_VISIBILITY,
-                          }));
+                          onUpdateDrawing(selectedDrawing.id, (d) =>
+                            d.type === 'fib'
+                              ? {
+                                  ...d,
+                                  ...createDefaultFibProps(),
+                                  visibility: DEFAULT_VISIBILITY,
+                                }
+                              : {
+                                  ...d,
+                                  color: '#2962ff',
+                                  lineWidth: 2,
+                                  lineStyle: 'solid',
+                                  extend: 'none',
+                                  leftEnd: 'normal',
+                                  rightEnd: 'normal',
+                                  showMiddlePoint: false,
+                                  showPriceLabels: false,
+                                  statsMode: 'hidden',
+                                  alwaysShowStats: false,
+                                  visibility: DEFAULT_VISIBILITY,
+                                }
+                          );
                           setToolbarMenu('none');
                         }}
                         className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
@@ -5469,6 +5618,119 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                           }}
                           onClose={() => setToolbarMenu('none')}
                         />
+                      )}
+                    </div>
+                  </>
+                ) : selectedDrawing.type === 'fib' ? (
+                  <>
+                    {/* Fib Color Picker (Rainbow gradient bar when multi-color, matching TradingView!) */}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setToolbarMenu((m) => (m === 'lineColor' ? 'none' : 'lineColor'))
+                        }
+                        title={
+                          selectedDrawing.fibUseOneColor
+                            ? 'Fib One Color'
+                            : 'Fib Multi-Color (click to pick one color)'
+                        }
+                        className={`w-7 h-7 rounded flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
+                          toolbarMenu === 'lineColor'
+                            ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                            : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+                        }`}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                        <span
+                          className="w-4 h-[3px] rounded-xs"
+                          style={
+                            selectedDrawing.fibUseOneColor && selectedDrawing.fibOneColor
+                              ? { backgroundColor: selectedDrawing.fibOneColor }
+                              : {
+                                  background:
+                                    'linear-gradient(90deg, #f23645 0%, #ff9800 22%, #4caf50 44%, #00bcd4 66%, #2962ff 84%, #9c27b0 100%)',
+                                }
+                          }
+                        />
+                      </button>
+                      {toolbarMenu === 'lineColor' && (
+                        <ColorPalettePopover
+                          value={selectedDrawing.fibOneColor || '#2962ff'}
+                          onChange={(col) => {
+                            onUpdateDrawing(selectedDrawing.id, (d) => ({
+                              ...d,
+                              fibUseOneColor: true,
+                              fibOneColor: col,
+                            }));
+                          }}
+                          onClose={() => setToolbarMenu('none')}
+                          extraAction={
+                            selectedDrawing.fibUseOneColor
+                              ? {
+                                  label: 'Use per-level colors (Multi-color)',
+                                  onClick: () => {
+                                    onUpdateDrawing(selectedDrawing.id, (d) => ({
+                                      ...d,
+                                      fibUseOneColor: false,
+                                    }));
+                                    setToolbarMenu('none');
+                                  },
+                                }
+                              : undefined
+                          }
+                        />
+                      )}
+                    </div>
+
+                    {/* Fib Levels Line Width Dropdown */}
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setToolbarMenu((m) => (m === 'lineWidth' ? 'none' : 'lineWidth'))
+                        }
+                        title="Levels Line Width"
+                        className={`h-7 px-2 rounded inline-flex items-center gap-1.5 cursor-pointer ${
+                          toolbarMenu === 'lineWidth'
+                            ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                            : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+                        }`}
+                      >
+                        <span
+                          className="w-3.5 rounded-full bg-current"
+                          style={{
+                            height: `${Math.max(1, Math.min(4, Math.round(selectedDrawing.lineWidth || 1)))}px`,
+                          }}
+                        />
+                        <span className="font-mono-num text-[11px] font-semibold">
+                          {Math.round(selectedDrawing.lineWidth || 1)}px
+                        </span>
+                      </button>
+                      {toolbarMenu === 'lineWidth' && (
+                        <div className="absolute left-0 top-9 w-28 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1 z-40">
+                          {[1, 2, 3, 4].map((w) => (
+                            <button
+                              key={w}
+                              type="button"
+                              onClick={() => {
+                                onUpdateDrawing(selectedDrawing.id, (d) => ({ ...d, lineWidth: w }));
+                                setToolbarMenu('none');
+                              }}
+                              className={`w-full px-3 py-1.5 flex items-center justify-between hover:bg-[var(--bg-hover)] cursor-pointer ${
+                                Math.round(selectedDrawing.lineWidth || 1) === w
+                                  ? 'text-[var(--accent)] font-bold'
+                                  : 'text-[var(--text-main)]'
+                              }`}
+                            >
+                              <span
+                                className="w-10 rounded-full bg-current"
+                                style={{ height: `${w}px` }}
+                              />
+                              <span className="font-mono-num text-[11px]">{w}px</span>
+                            </button>
+                          ))}
+                        </div>
                       )}
                     </div>
                   </>
@@ -5690,7 +5952,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                   title="Settings (Double-click drawing)"
                   className="w-7 h-7 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                 >
-                  <Settings className="w-4 h-4" />
+                  <HexSettingsIcon className="w-4 h-4" />
                 </button>
 
                 {/* 8. Add Alert on Drawing */}
@@ -5703,7 +5965,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                   title="Add Alert on Drawing"
                   className="w-7 h-7 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                 >
-                  <BellPlus className="w-4 h-4" />
+                  <AlarmClockPlus className="w-4 h-4" />
                 </button>
 
                 {/* 9. Lock / Unlock Individual Drawing */}

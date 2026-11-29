@@ -132,8 +132,9 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
   const levelsWidth = drawing.lineWidth || 1;
   const levelsStyle: DrawingLineStyle = drawing.lineStyle || 'solid';
 
-  const extLeft = drawing.extend === 'left' || drawing.extend === 'both';
-  const extRight = drawing.extend === 'right' || drawing.extend === 'both';
+  const extendMode = drawing.extend ?? 'right';
+  const extLeft = extendMode === 'left' || extendMode === 'both';
+  const extRight = extendMode === 'right' || extendMode === 'both';
   const extendLabel =
     extLeft && extRight
       ? 'Extend both'
@@ -155,7 +156,7 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
   };
 
   const bgEnabled = drawing.fibBackgroundEnabled !== false;
-  const bgOpacity = drawing.fibBackgroundOpacity ?? 12;
+  const bgOpacity = drawing.fibBackgroundOpacity ?? 5;
 
   const openPopover = (
     kind: NonNullable<PopoverState>['kind'],
@@ -401,7 +402,7 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
       {/* 8. Prices */}
       <div className="pt-0.5">
         <FibCheckbox
-          checked={drawing.fibShowPrices !== false}
+          checked={drawing.fibShowPrices === true}
           onChange={(v) => onPatch({ fibShowPrices: v })}
           label="Prices"
         />
@@ -416,7 +417,7 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
         />
         <TvSelect
           disabled={drawing.fibShowLevels === false}
-          value={drawing.fibLevelsFormat || 'values'}
+          value={drawing.fibLevelsFormat || 'percents'}
           options={[
             { value: 'values', label: 'Values' },
             { value: 'percents', label: 'Percents' },
@@ -431,7 +432,7 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
         <span className="text-[var(--text-main)]">Labels</span>
         <div className="flex items-center gap-2">
           <TvSelect
-            value={drawing.fibLabelH || 'left'}
+            value={drawing.fibLabelH || 'right'}
             options={[
               { value: 'left', label: 'Left' },
               { value: 'center', label: 'Center' },

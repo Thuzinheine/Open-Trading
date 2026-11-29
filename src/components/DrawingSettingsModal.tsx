@@ -14,7 +14,7 @@ import {
   Timeframe,
 } from '../types/trading';
 import { ALL_TOOLS_MAP } from '../utils/drawingToolsCatalog';
-import { getTickSizeForPrice } from '../utils/drawingRenderer';
+import { createDefaultFibProps, getTickSizeForPrice } from '../utils/drawingRenderer';
 import { DEFAULT_VISIBILITY } from '../utils/storage';
 import { INTERVAL_SECONDS } from '../utils/binance';
 import { ColorPalettePopover } from './ColorPalettePopover';
@@ -1676,6 +1676,11 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
                         statsMode: 'all',
                         compactStatsMode: false,
                         alwaysShowStats: false,
+                        visibility: DEFAULT_VISIBILITY,
+                      });
+                    } else if (drawing.type === 'fib') {
+                      patch({
+                        ...createDefaultFibProps(),
                         visibility: DEFAULT_VISIBILITY,
                       });
                     } else {

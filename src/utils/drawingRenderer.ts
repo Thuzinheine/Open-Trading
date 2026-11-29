@@ -74,6 +74,34 @@ export function getEffectiveFibLevels(s: DrawingObject): FibLevelConfig[] {
   return DEFAULT_FIB_LEVELS;
 }
 
+export function createDefaultFibProps(): Partial<DrawingObject> {
+  return {
+    lineWidth: 1,
+    lineStyle: 'solid',
+    extend: 'right',
+    fibTrendLineEnabled: true,
+    fibTrendLineColor: '#787b86',
+    fibTrendLineWidth: 1,
+    fibTrendLineStyle: 'dashed',
+    fibLevels: DEFAULT_FIB_LEVELS.map((l) => ({ ...l })),
+    fibUseOneColor: false,
+    fibOneColor: undefined,
+    fibBackgroundEnabled: true,
+    fibBackgroundOpacity: 5,
+    fibReverse: false,
+    fibShowPrices: false,
+    fibShowLevels: true,
+    fibLevelsFormat: 'percents',
+    fibLabelH: 'right',
+    fibLabelV: 'middle',
+    fibTextEnabled: true,
+    textAlignH: 'center',
+    textAlignV: 'middle',
+    fibFontSize: 12,
+    fibLogScale: false,
+  };
+}
+
 export function computeFibLevelPrice(
   p1Price: number,
   p2Price: number,
@@ -654,12 +682,15 @@ export function hitTestDrawings(
         if (s.fibTrendLineEnabled !== false && distToSegment(x, y, a.x, a.y, b.x, b.y) <= 8) {
           return { drawingId: s.id };
         }
+        const pLeft = bridge.plotLeft ?? 0;
+        const pRight = pLeft + (bridge.plotWidth ?? bridge.width);
         const leftX = Math.min(a.x, b.x);
-        const rightX = Math.max(a.x, b.x, leftX + 130);
-        const extLeft = s.extend === 'left' || s.extend === 'both';
-        const extRight = s.extend === 'right' || s.extend === 'both';
-        const lineX1 = extLeft ? 0 : leftX;
-        const lineX2 = extRight ? 100000 : rightX;
+        const rightX = Math.max(a.x, b.x);
+        const extendMode = s.extend ?? 'right';
+        const extLeft = extendMode === 'left' || extendMode === 'both';
+        const extRight = extendMode === 'right' || extendMode === 'both';
+        const lineX1 = extLeft ? pLeft : leftX;
+        const lineX2 = extRight ? pRight : Math.max(rightX, leftX + 24);
         const enabledLevels = getEffectiveFibLevels(s).filter((l) => l.enabled);
         for (const lvl of enabledLevels) {
           const price = computeFibLevelPrice(
@@ -1160,12 +1191,15 @@ export function renderDrawingObject(
       const b = bridge.ptToScreen(s.p2);
       if (!a || !b) break;
 
+      const pLeft = bridge.plotLeft ?? 0;
+      const pRight = pLeft + (bridge.plotWidth ?? width);
       const baseLeftX = Math.min(a.x, b.x);
-      const baseRightX = Math.max(a.x, b.x, baseLeftX + 130);
-      const extLeft = s.extend === 'left' || s.extend === 'both';
-      const extRight = s.extend === 'right' || s.extend === 'both';
-      const drawLeftX = extLeft ? 0 : baseLeftX;
-      const drawRightX = extRight ? width : baseRightX;
+      const baseRightX = Math.max(a.x, b.x);
+      const extendMode = s.extend ?? 'right';
+      const extLeft = extendMode === 'left' || extendMode === 'both';
+      const extRight = extendMode === 'right' || extendMode === 'both';
+      const drawLeftX = extLeft ? pLeft : baseLeftX;
+      const drawRightX = extRight ? pRight : Math.max(baseRightX, baseLeftX + 24);
 
       const levels = getEffectiveFibLevels(s)
         .filter((l) => l.enabled)
@@ -1188,9 +1222,9 @@ export function renderDrawingObject(
         .filter((item): item is typeof item & { y: number } => item.y !== null)
         .sort((u, v) => u.y - v.y);
 
-      // 1. Background bands between adjacent enabled levels
+      // 1. Background bands between adjacent enabled levels (airy TradingView pastel wash)
       const bgEnabled = s.fibBackgroundEnabled !== false;
-      const bgOpacity01 = (s.fibBackgroundOpacity ?? 12) / 100;
+      const bgOpacity01 = (s.fibBackgroundOpacity ?? 5) / 100;
       if (bgEnabled && bgOpacity01 > 0 && levels.length > 1) {
         ctx.save();
         for (let i = 1; i < levels.length; i++) {
@@ -1200,7 +1234,7 @@ export function renderDrawingObject(
           ctx.fillRect(
             drawLeftX,
             Math.min(prev.y, curr.y),
-            drawRightX - drawLeftX,
+            Math.max(0, drawRightX - drawLeftX),
             Math.abs(curr.y - prev.y)
           );
         }
@@ -1220,67 +1254,103 @@ export function renderDrawingObject(
         ctx.restore();
       }
 
-      // 3. Level horizontal lines + labels
+      // 3. Level horizontal lines + crisp TradingView labels (splitting middle lines cleanly around text!)
       const lvlWidth = s.lineWidth || 1;
       const lvlStyle: DrawingLineStyle = s.lineStyle || 'solid';
       const showLevels = s.fibShowLevels !== false;
-      const showPrices = s.fibShowPrices !== false;
-      const levelsFmt = s.fibLevelsFormat || 'values';
-      const labelH = s.fibLabelH || 'left';
+      const showPrices = s.fibShowPrices === true;
+      const levelsFmt = s.fibLevelsFormat || 'percents';
+      const labelH = s.fibLabelH || 'right';
       const labelV = s.fibLabelV || 'middle';
       const fontSize = s.fibFontSize || 12;
 
       ctx.save();
-      ctx.lineWidth = lvlWidth;
-      applyLineDash(ctx, lvlStyle);
+      ctx.font = `400 ${fontSize}px ${TV_FONT_STACK}`;
 
       for (const lvl of levels) {
         const py = Math.round(lvl.y) + 0.5;
-        ctx.strokeStyle = lvl.effColor;
-        ctx.beginPath();
-        ctx.moveTo(drawLeftX, py);
-        ctx.lineTo(drawRightX, py);
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      if (showLevels || showPrices) {
-        ctx.save();
-        ctx.setLineDash([]);
-        ctx.font = `400 ${fontSize}px ${TV_FONT_STACK}`;
-        for (const lvl of levels) {
+        let labelText = '';
+        if (showLevels || showPrices) {
           const ratioStr =
-            levelsFmt === 'percents'
-              ? `${Number((lvl.ratio * 100).toFixed(2))}%`
-              : `${lvl.ratio}`;
+            levelsFmt === 'percents' ? `${(lvl.ratio * 100).toFixed(2)}%` : `${lvl.ratio}`;
           const parts: string[] = [];
           if (showLevels) parts.push(ratioStr);
           if (showPrices) parts.push(`(${fmtPrice(lvl.price)})`);
-          const labelText = parts.join(' ');
-          if (!labelText) continue;
+          labelText = parts.join(' ');
+        }
 
-          let tx = drawLeftX;
+        // Compute label x-coordinate & alignment + optional gap when labelV === 'middle'
+        let tx = drawLeftX;
+        let textAlign: CanvasTextAlign = 'left';
+        let gapStart: number | null = null;
+        let gapEnd: number | null = null;
+
+        if (labelText) {
+          const textW = ctx.measureText(labelText).width;
           if (labelH === 'left') {
             if (extLeft) {
-              ctx.textAlign = 'left';
-              tx = 8;
+              textAlign = 'left';
+              tx = pLeft + 9;
+              if (labelV === 'middle') {
+                gapStart = tx - 4;
+                gapEnd = tx + textW + 5;
+              }
             } else {
-              ctx.textAlign = 'right';
+              textAlign = 'right';
               tx = drawLeftX - 6;
             }
           } else if (labelH === 'center') {
-            ctx.textAlign = 'center';
+            textAlign = 'center';
             tx = (drawLeftX + drawRightX) / 2;
+            if (labelV === 'middle') {
+              gapStart = tx - textW / 2 - 5;
+              gapEnd = tx + textW / 2 + 5;
+            }
           } else {
             if (extRight) {
-              ctx.textAlign = 'right';
-              tx = width - 8;
+              textAlign = 'right';
+              tx = pRight - 9;
+              if (labelV === 'middle') {
+                gapStart = tx - textW - 5;
+                gapEnd = tx + 4;
+              }
             } else {
-              ctx.textAlign = 'left';
+              textAlign = 'left';
               tx = drawRightX + 6;
             }
           }
+        }
 
+        // Draw horizontal level line (cleanly split around middle label text, matching TradingView!)
+        ctx.save();
+        ctx.strokeStyle = lvl.effColor;
+        ctx.lineWidth = lvlWidth;
+        applyLineDash(ctx, lvlStyle);
+        ctx.beginPath();
+        if (gapStart !== null && gapEnd !== null) {
+          const seg1End = Math.min(drawRightX, Math.max(drawLeftX, gapStart));
+          if (seg1End > drawLeftX) {
+            ctx.moveTo(drawLeftX, py);
+            ctx.lineTo(seg1End, py);
+          }
+          const seg2Start = Math.max(drawLeftX, Math.min(drawRightX, gapEnd));
+          if (drawRightX > seg2Start) {
+            ctx.moveTo(seg2Start, py);
+            ctx.lineTo(drawRightX, py);
+          }
+        } else {
+          ctx.moveTo(drawLeftX, py);
+          ctx.lineTo(drawRightX, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        // Draw level label
+        if (labelText) {
+          ctx.save();
+          ctx.setLineDash([]);
+          ctx.font = `400 ${fontSize}px ${TV_FONT_STACK}`;
+          ctx.textAlign = textAlign;
           let ty = lvl.y;
           if (labelV === 'top') {
             ctx.textBaseline = 'bottom';
@@ -1290,14 +1360,14 @@ export function renderDrawingObject(
             ty = lvl.y + 4;
           } else {
             ctx.textBaseline = 'middle';
-            ty = lvl.y;
+            ty = lvl.y + 0.5;
           }
-
           ctx.fillStyle = lvl.effColor;
           ctx.fillText(labelText, tx, ty);
+          ctx.restore();
         }
-        ctx.restore();
       }
+      ctx.restore();
 
       // Optional custom text on Fib Retracement
       if (s.fibTextEnabled !== false && s.text && s.text.trim()) {
