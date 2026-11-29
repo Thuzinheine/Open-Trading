@@ -11,6 +11,7 @@ import {
   DrawingTool,
   IndicatorConfig,
   IndicatorSettingsTarget,
+  IndicatorTemplate,
   MagnetMode,
   PaperAccountState,
   PriceAlert,
@@ -41,6 +42,7 @@ import {
   loadDrawingTemplates,
   loadFavoriteTools,
   loadIndicators,
+  loadIndicatorTemplates,
   loadLastChartState,
   loadPaperAccount,
   loadSymbolNotes,
@@ -56,6 +58,7 @@ import {
   saveDrawingTemplates,
   saveFavoriteTools,
   saveIndicators,
+  saveIndicatorTemplates,
   saveLastChartState,
   savePaperAccount,
   saveSymbolNotes,
@@ -143,6 +146,9 @@ export default function App() {
   const [chartSettings, setChartSettings] = useState<ChartSettings>(() => loadChartSettings());
   const [chartTemplates, setChartTemplates] = useState<ChartSettingsTemplate[]>(() =>
     loadChartTemplates()
+  );
+  const [indicatorTemplates, setIndicatorTemplates] = useState<IndicatorTemplate[]>(() =>
+    loadIndicatorTemplates()
   );
 
   const initialToolPrefs = useMemo(() => loadToolPrefs(), []);
@@ -300,6 +306,7 @@ export default function App() {
   useEffect(() => saveDrawingTemplates(drawingTemplates), [drawingTemplates]);
   useEffect(() => saveChartSettings(chartSettings), [chartSettings]);
   useEffect(() => saveChartTemplates(chartTemplates), [chartTemplates]);
+  useEffect(() => saveIndicatorTemplates(indicatorTemplates), [indicatorTemplates]);
   useEffect(() => {
     saveToolPrefs({ magnetMode, snapToIndicators, stayInDrawingMode, lockDrawings });
   }, [magnetMode, snapToIndicators, stayInDrawingMode, lockDrawings]);
@@ -2055,6 +2062,25 @@ export default function App() {
     setChartTemplates((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const handleSaveIndicatorTemplate = useCallback(
+    (tpl: IndicatorTemplate) => {
+      setIndicatorTemplates((prev) => [
+        tpl,
+        ...prev.filter((x) => x.name.toLowerCase() !== tpl.name.toLowerCase()),
+      ]);
+      pushToast(
+        'Indicator Template Saved',
+        `"${tpl.name}" saved to indicator templates.`,
+        'success'
+      );
+    },
+    [pushToast]
+  );
+
+  const handleDeleteIndicatorTemplate = useCallback((id: string) => {
+    setIndicatorTemplates((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
   const handleClosePosition = (id: string) => {
     setPaperAccount((prev) => {
       const pos = prev.positions.find((p) => p.id === id);
@@ -2389,8 +2415,11 @@ export default function App() {
         open={Boolean(indSettingsTarget)}
         target={indSettingsTarget}
         config={indicators}
+        templates={indicatorTemplates}
         onLiveChange={(next) => handleChangeIndicators(next, { skipHistory: true })}
         onCommit={handleCommitIndicatorsSnapshot}
+        onSaveTemplate={handleSaveIndicatorTemplate}
+        onDeleteTemplate={handleDeleteIndicatorTemplate}
         onClose={() => setIndSettingsTarget(null)}
       />
 

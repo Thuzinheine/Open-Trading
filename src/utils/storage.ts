@@ -6,6 +6,7 @@ import {
   DrawingTool,
   DrawingVisibility,
   IndicatorConfig,
+  IndicatorTemplate,
   MagnetMode,
   PaperAccountState,
   PriceAlert,
@@ -39,6 +40,7 @@ const KEYS = {
   LAST_CHART: 'tp_last_chart_v1',
   SYMBOL_VIEWPORTS: 'tp_symbol_viewports_v1',
   IND_CUSTOM_DEFAULTS: 'tp_ind_custom_defaults_v1',
+  INDICATOR_TEMPLATES: 'tp_indicator_templates_v1',
 };
 
 export const DEFAULT_VISIBILITY: DrawingVisibility = {
@@ -109,6 +111,81 @@ export const DEFAULT_INDICATORS: IndicatorConfig = {
   volume: DEFAULT_VOLUME_INDICATOR,
   rsi: { enabled: false, hidden: false, period: 14, color: '#9c27b0' },
 };
+
+export const BUILT_IN_INDICATOR_TEMPLATES: IndicatorTemplate[] = [
+  {
+    id: 'builtin-day-trading',
+    name: 'Day Trading',
+    builtIn: true,
+    description: 'EMA 9 / 21 / 50 · RSI 14 · Vol',
+    config: {
+      smaEma: {
+        ...DEFAULT_SMA_EMA_INDICATOR,
+        enabled: true,
+        hidden: false,
+        sma1: { ...DEFAULT_SMA_EMA_INDICATOR.sma1, enabled: false },
+        sma2: { ...DEFAULT_SMA_EMA_INDICATOR.sma2, enabled: false },
+        sma3: { ...DEFAULT_SMA_EMA_INDICATOR.sma3, enabled: false },
+        ema1: { enabled: true, period: 9, source: 'close', color: '#f23645', lineWidth: 1, lineStyle: 'solid' },
+        ema2: { enabled: true, period: 21, source: 'close', color: '#2962ff', lineWidth: 1, lineStyle: 'solid' },
+        ema3: { enabled: true, period: 50, source: 'close', color: '#089981', lineWidth: 1, lineStyle: 'solid' },
+        plotsBackground: true,
+        visibility: cloneVisibility(),
+      },
+      bb: { enabled: false, hidden: false, period: 20, stdDev: 2, color: '#06b6d4' },
+      volume: { ...DEFAULT_VOLUME_INDICATOR, enabled: true, hidden: false, showVolume: true, showMa: true, maPeriod: 20, visibility: cloneVisibility() },
+      rsi: { enabled: true, hidden: false, period: 14, color: '#9c27b0' },
+    },
+  },
+  {
+    id: 'builtin-trend-following',
+    name: 'Trend Following',
+    builtIn: true,
+    description: 'SMA 50 / 200 · EMA 20 · Vol',
+    config: {
+      smaEma: {
+        ...DEFAULT_SMA_EMA_INDICATOR,
+        enabled: true,
+        hidden: false,
+        sma1: { enabled: true, period: 50, source: 'close', color: '#089981', lineWidth: 2, lineStyle: 'solid' },
+        sma2: { ...DEFAULT_SMA_EMA_INDICATOR.sma2, enabled: false },
+        sma3: { enabled: true, period: 200, source: 'close', color: '#7986cb', lineWidth: 2, lineStyle: 'solid' },
+        ema1: { enabled: true, period: 20, source: 'close', color: '#2962ff', lineWidth: 1, lineStyle: 'solid' },
+        ema2: { ...DEFAULT_SMA_EMA_INDICATOR.ema2, enabled: false },
+        ema3: { ...DEFAULT_SMA_EMA_INDICATOR.ema3, enabled: false },
+        plotsBackground: false,
+        visibility: cloneVisibility(),
+      },
+      bb: { enabled: false, hidden: false, period: 20, stdDev: 2, color: '#06b6d4' },
+      volume: { ...DEFAULT_VOLUME_INDICATOR, enabled: true, hidden: false, showVolume: true, showMa: true, maPeriod: 20, visibility: cloneVisibility() },
+      rsi: { enabled: false, hidden: false, period: 14, color: '#9c27b0' },
+    },
+  },
+  {
+    id: 'builtin-mean-reversion',
+    name: 'Volatility & Mean Reversion',
+    builtIn: true,
+    description: 'BB 20,2 · RSI 14 · EMA 20 · Vol',
+    config: {
+      smaEma: {
+        ...DEFAULT_SMA_EMA_INDICATOR,
+        enabled: true,
+        hidden: false,
+        sma1: { ...DEFAULT_SMA_EMA_INDICATOR.sma1, enabled: false },
+        sma2: { ...DEFAULT_SMA_EMA_INDICATOR.sma2, enabled: false },
+        sma3: { ...DEFAULT_SMA_EMA_INDICATOR.sma3, enabled: false },
+        ema1: { enabled: true, period: 20, source: 'close', color: '#ff9800', lineWidth: 1, lineStyle: 'solid' },
+        ema2: { ...DEFAULT_SMA_EMA_INDICATOR.ema2, enabled: false },
+        ema3: { ...DEFAULT_SMA_EMA_INDICATOR.ema3, enabled: false },
+        plotsBackground: false,
+        visibility: cloneVisibility(),
+      },
+      bb: { enabled: true, hidden: false, period: 20, stdDev: 2, color: '#06b6d4' },
+      volume: { ...DEFAULT_VOLUME_INDICATOR, enabled: true, hidden: false, showVolume: true, showMa: true, maPeriod: 20, visibility: cloneVisibility() },
+      rsi: { enabled: true, hidden: false, period: 14, color: '#9c27b0' },
+    },
+  },
+];
 
 export const DEFAULT_PAPER_ACCOUNT: PaperAccountState = {
   balance: 100000,
@@ -358,6 +435,41 @@ export function saveCustomIndicatorDefaults(data: {
   smaEma?: SmaEmaBundleConfig;
 }): void {
   safeWrite(KEYS.IND_CUSTOM_DEFAULTS, data);
+}
+
+export function loadIndicatorTemplates(): IndicatorTemplate[] {
+  const stored = safeRead<IndicatorTemplate[]>(KEYS.INDICATOR_TEMPLATES, []);
+  if (!Array.isArray(stored)) return [];
+  return stored
+    .filter((tpl) => tpl && typeof tpl.id === 'string' && typeof tpl.name === 'string' && tpl.config)
+    .map((tpl) => ({
+      ...tpl,
+      builtIn: false,
+      config: {
+        smaEma: {
+          ...DEFAULT_SMA_EMA_INDICATOR,
+          ...(tpl.config.smaEma || {}),
+          sma1: { ...DEFAULT_SMA_EMA_INDICATOR.sma1, ...(tpl.config.smaEma?.sma1 || {}) },
+          sma2: { ...DEFAULT_SMA_EMA_INDICATOR.sma2, ...(tpl.config.smaEma?.sma2 || {}) },
+          sma3: { ...DEFAULT_SMA_EMA_INDICATOR.sma3, ...(tpl.config.smaEma?.sma3 || {}) },
+          ema1: { ...DEFAULT_SMA_EMA_INDICATOR.ema1, ...(tpl.config.smaEma?.ema1 || {}) },
+          ema2: { ...DEFAULT_SMA_EMA_INDICATOR.ema2, ...(tpl.config.smaEma?.ema2 || {}) },
+          ema3: { ...DEFAULT_SMA_EMA_INDICATOR.ema3, ...(tpl.config.smaEma?.ema3 || {}) },
+          visibility: cloneVisibility(tpl.config.smaEma?.visibility),
+        },
+        bb: { ...DEFAULT_INDICATORS.bb, ...(tpl.config.bb || {}) },
+        volume: {
+          ...DEFAULT_VOLUME_INDICATOR,
+          ...(tpl.config.volume || {}),
+          visibility: cloneVisibility(tpl.config.volume?.visibility),
+        },
+        rsi: { ...DEFAULT_INDICATORS.rsi, ...(tpl.config.rsi || {}) },
+      },
+    }));
+}
+
+export function saveIndicatorTemplates(list: IndicatorTemplate[]): void {
+  safeWrite(KEYS.INDICATOR_TEMPLATES, list);
 }
 
 export function loadAllDrawings(): Record<string, DrawingObject[]> {

@@ -207,6 +207,14 @@ export interface IndicatorConfig {
   rsi: { enabled: boolean; hidden?: boolean; period: number; color: string };
 }
 
+export interface IndicatorTemplate {
+  id: string;
+  name: string;
+  config: IndicatorConfig;
+  builtIn?: boolean;
+  description?: string;
+}
+
 export interface AnchorPoint {
   time: number; // unix seconds
   price: number;

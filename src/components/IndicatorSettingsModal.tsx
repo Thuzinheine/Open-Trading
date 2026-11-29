@@ -1,17 +1,19 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { X, Pin, ChevronDown, BarChart2, Activity } from 'lucide-react';
+import { X, Pin, ChevronDown, BarChart2, Activity, Trash2, Check } from 'lucide-react';
 import {
   DrawingLineStyle,
   DrawingVisibility,
   IndicatorConfig,
   IndicatorPrecision,
   IndicatorSettingsTarget,
+  IndicatorTemplate,
   MaLineConfig,
   PriceSource,
   SmaEmaBundleConfig,
   VolumeIndicatorConfig,
 } from '../types/trading';
 import {
+  BUILT_IN_INDICATOR_TEMPLATES,
   cloneVisibility,
   DEFAULT_SMA_EMA_INDICATOR,
   DEFAULT_VOLUME_INDICATOR,
@@ -25,8 +27,11 @@ interface IndicatorSettingsModalProps {
   open: boolean;
   target: IndicatorSettingsTarget | null;
   config: IndicatorConfig;
+  templates: IndicatorTemplate[];
   onLiveChange: (next: IndicatorConfig) => void;
   onCommit?: (originalSnapshot: IndicatorConfig) => void;
+  onSaveTemplate: (tpl: IndicatorTemplate) => void;
+  onDeleteTemplate: (id: string) => void;
   onClose: () => void;
 }
 
@@ -306,13 +311,19 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
   open,
   target,
   config,
+  templates,
   onLiveChange,
   onCommit,
+  onSaveTemplate,
+  onDeleteTemplate,
   onClose,
 }) => {
   const [tab, setTab] = useState<ModalTab>('inputs');
   const [pinned, setPinned] = useState(false);
-  const [defaultsOpen, setDefaultsOpen] = useState(false);
+  const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
+  const [showSaveTpl, setShowSaveTpl] = useState(false);
+  const [tplName, setTplName] = useState('');
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
   const [activePicker, setActivePicker] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<IndicatorConfig | null>(null);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -320,7 +331,10 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
   useEffect(() => {
     if (open && target) {
       setTab('inputs');
-      setDefaultsOpen(false);
+      setTemplateMenuOpen(false);
+      setShowSaveTpl(false);
+      setTplName('');
+      setActiveTemplateId(null);
       setActivePicker(null);
       setDragOffset({ x: 0, y: 0 });
       setSnapshot(JSON.parse(JSON.stringify(config)));
@@ -371,6 +385,48 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
     onClose();
   };
 
+  const describeConfigSummary = (cfg: IndicatorConfig): string => {
+    const parts: string[] = [];
+    if (cfg.smaEma.enabled && !cfg.smaEma.hidden) {
+      const emas = [cfg.smaEma.ema1, cfg.smaEma.ema2, cfg.smaEma.ema3]
+        .filter((m) => m.enabled)
+        .map((m) => m.period);
+      const smas = [cfg.smaEma.sma1, cfg.smaEma.sma2, cfg.smaEma.sma3]
+        .filter((m) => m.enabled)
+        .map((m) => m.period);
+      if (emas.length) parts.push(`EMA ${emas.join('/')}`);
+      if (smas.length) parts.push(`SMA ${smas.join('/')}`);
+    }
+    if (cfg.bb.enabled && !cfg.bb.hidden) parts.push(`BB ${cfg.bb.period},${cfg.bb.stdDev}`);
+    if (cfg.rsi.enabled && !cfg.rsi.hidden) parts.push(`RSI ${cfg.rsi.period}`);
+    if (cfg.volume.enabled && !cfg.volume.hidden) parts.push('Vol');
+    return parts.join(' · ') || 'Custom setup';
+  };
+
+  const handleSaveTemplateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = tplName.trim();
+    if (!clean) return;
+    const newTpl: IndicatorTemplate = {
+      id: `ind-tpl-${Date.now()}`,
+      name: clean,
+      description: describeConfigSummary(config),
+      config: JSON.parse(JSON.stringify(config)),
+    };
+    onSaveTemplate(newTpl);
+    setActiveTemplateId(newTpl.id);
+    setTplName('');
+    setShowSaveTpl(false);
+    setTemplateMenuOpen(false);
+  };
+
+  const handleApplyTemplate = (tpl: IndicatorTemplate) => {
+    onLiveChange(JSON.parse(JSON.stringify(tpl.config)));
+    setActiveTemplateId(tpl.id);
+    setTemplateMenuOpen(false);
+    setShowSaveTpl(false);
+  };
+
   const handleApplyDefaults = () => {
     const custom = loadCustomIndicatorDefaults();
     if (isVol) {
@@ -384,7 +440,8 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
         : { ...DEFAULT_SMA_EMA_INDICATOR, enabled: smaEmaCfg.enabled, hidden: smaEmaCfg.hidden };
       patchSmaEma(def);
     }
-    setDefaultsOpen(false);
+    setActiveTemplateId(null);
+    setTemplateMenuOpen(false);
   };
 
   const handleResetFactory = () => {
@@ -393,7 +450,8 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
     } else {
       patchSmaEma({ ...DEFAULT_SMA_EMA_INDICATOR, enabled: smaEmaCfg.enabled, hidden: smaEmaCfg.hidden });
     }
-    setDefaultsOpen(false);
+    setActiveTemplateId(null);
+    setTemplateMenuOpen(false);
   };
 
   const handleSaveAsDefault = () => {
@@ -403,7 +461,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
     } else {
       saveCustomIndicatorDefaults({ ...existing, smaEma: { ...smaEmaCfg } });
     }
-    setDefaultsOpen(false);
+    setTemplateMenuOpen(false);
   };
 
   const handleHeaderDrag = (e: React.MouseEvent) => {
@@ -448,7 +506,10 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
         onClick={(e) => {
           e.stopPropagation();
           if (activePicker) setActivePicker(null);
-          if (defaultsOpen) setDefaultsOpen(false);
+          if (templateMenuOpen) {
+            setTemplateMenuOpen(false);
+            setShowSaveTpl(false);
+          }
         }}
         style={{
           transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0)`,
@@ -479,7 +540,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleCancel}
               title="Close"
               className="w-8 h-8 rounded-md inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
@@ -935,41 +996,86 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
           )}
         </div>
 
-        {/* Footer: Defaults ⌄ | Cancel | Ok */}
+        {/* Footer: Template ⌄ | Cancel | Ok */}
         <div className="px-5 py-3.5 border-t border-[var(--border)] flex items-center justify-between gap-2">
           <div className="relative">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                setDefaultsOpen((v) => !v);
+                setTemplateMenuOpen((v) => {
+                  const next = !v;
+                  if (!next) setShowSaveTpl(false);
+                  return next;
+                });
               }}
               className="h-[34px] px-3 rounded-[7px] border border-[var(--border)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[13px] font-medium text-[var(--text-main)] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <span>Defaults</span>
-              <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+              <span>Template</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-[var(--text-muted)] transition-transform duration-150 ${
+                  templateMenuOpen ? 'rotate-180' : ''
+                }`}
+              />
             </button>
 
-            {defaultsOpen && (
+            {templateMenuOpen && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute left-0 bottom-10 w-48 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border)] shadow-xl z-50 text-[12.5px] text-[var(--text-main)]"
+                className="absolute left-0 bottom-10 w-64 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border)] shadow-2xl z-50 text-[12.5px] text-[var(--text-main)]"
               >
+                {/* Save As... */}
+                {showSaveTpl ? (
+                  <form
+                    onSubmit={handleSaveTemplateSubmit}
+                    className="px-2.5 py-1.5 flex items-center gap-1.5"
+                  >
+                    <input
+                      autoFocus
+                      type="text"
+                      value={tplName}
+                      onChange={(e) => setTplName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          e.stopPropagation();
+                          setShowSaveTpl(false);
+                        }
+                      }}
+                      placeholder="e.g. Day Trading..."
+                      className="flex-1 min-w-0 h-7 px-2 rounded border border-[var(--accent)] bg-[var(--bg-app)] text-[var(--text-main)] text-xs outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={!tplName.trim()}
+                      className="h-7 px-2.5 rounded bg-[var(--accent)] text-white text-xs font-semibold hover:opacity-90 disabled:opacity-40 cursor-pointer shrink-0"
+                    >
+                      Save
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowSaveTpl(true)}
+                    className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] font-medium text-[var(--text-main)] cursor-pointer"
+                  >
+                    Save Indicator Template As...
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={handleApplyDefaults}
-                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
+                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                 >
                   Apply defaults
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveAsDefault}
-                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] cursor-pointer"
+                  className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                 >
                   Save as default
                 </button>
-                <div className="my-1 border-t border-[var(--border)]" />
                 <button
                   type="button"
                   onClick={handleResetFactory}
@@ -977,6 +1083,103 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                 >
                   Reset settings
                 </button>
+
+                {/* User Saved Templates */}
+                {templates.length > 0 && (
+                  <div className="mt-1 pt-1 border-t border-[var(--border)]">
+                    <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                      Saved Templates
+                    </div>
+                    <div className="max-h-36 overflow-y-auto">
+                      {templates.map((tpl) => {
+                        const isActive = activeTemplateId === tpl.id;
+                        return (
+                          <div
+                            key={tpl.id}
+                            className="px-3 py-1.5 flex items-center justify-between gap-2 hover:bg-[var(--bg-hover)] group"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => handleApplyTemplate(tpl)}
+                              className="flex-1 min-w-0 text-left cursor-pointer"
+                            >
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  className={`truncate font-medium ${
+                                    isActive ? 'text-[var(--accent)]' : 'text-[var(--text-main)]'
+                                  }`}
+                                >
+                                  {tpl.name}
+                                </span>
+                                {isActive && (
+                                  <Check
+                                    className="w-3.5 h-3.5 text-[var(--accent)] shrink-0"
+                                    strokeWidth={2.5}
+                                  />
+                                )}
+                              </div>
+                              {tpl.description && (
+                                <div className="text-[10.5px] text-[var(--text-muted)] truncate">
+                                  {tpl.description}
+                                </div>
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (activeTemplateId === tpl.id) setActiveTemplateId(null);
+                                onDeleteTemplate(tpl.id);
+                              }}
+                              title="Delete template"
+                              className="p-1 rounded text-[var(--text-muted)] hover:text-[var(--down)] hover:bg-[var(--bg-active)] cursor-pointer shrink-0"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Built-in Presets */}
+                <div className="mt-1 pt-1 border-t border-[var(--border)]">
+                  <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    Presets
+                  </div>
+                  {BUILT_IN_INDICATOR_TEMPLATES.map((tpl) => {
+                    const isActive = activeTemplateId === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => handleApplyTemplate(tpl)}
+                        className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] cursor-pointer block"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`truncate font-medium ${
+                              isActive ? 'text-[var(--accent)]' : 'text-[var(--text-main)]'
+                            }`}
+                          >
+                            {tpl.name}
+                          </span>
+                          {isActive && (
+                            <Check
+                              className="w-3.5 h-3.5 text-[var(--accent)] shrink-0"
+                              strokeWidth={2.5}
+                            />
+                          )}
+                        </div>
+                        {tpl.description && (
+                          <div className="text-[10.5px] text-[var(--text-muted)] truncate">
+                            {tpl.description}
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
