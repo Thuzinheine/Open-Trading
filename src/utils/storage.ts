@@ -146,12 +146,14 @@ export function isDrawingVisibleOnTimeframe(d: DrawingObject, tf: Timeframe): bo
 
 export interface ToolPrefs {
   magnetMode: MagnetMode;
+  snapToIndicators: boolean;
   stayInDrawingMode: boolean;
   lockDrawings: boolean;
 }
 
 const DEFAULT_TOOL_PREFS: ToolPrefs = {
   magnetMode: 'weak',
+  snapToIndicators: false,
   stayInDrawingMode: false,
   lockDrawings: false,
 };
@@ -450,6 +452,7 @@ export function loadToolPrefs(): ToolPrefs {
   const stored = safeRead<Partial<ToolPrefs>>(KEYS.TOOL_PREFS, DEFAULT_TOOL_PREFS);
   return {
     magnetMode: stored.magnetMode || DEFAULT_TOOL_PREFS.magnetMode,
+    snapToIndicators: Boolean(stored.snapToIndicators),
     stayInDrawingMode: Boolean(stored.stayInDrawingMode),
     lockDrawings: Boolean(stored.lockDrawings),
   };

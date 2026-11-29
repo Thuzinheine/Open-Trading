@@ -15,6 +15,7 @@ import {
   IPriceLine,
   ISeriesApi,
   LineStyle,
+  Logical,
   PriceScaleMode,
   UTCTimestamp,
 } from 'lightweight-charts';
@@ -152,6 +153,7 @@ interface ChartWorkspaceProps {
   drawColor: string;
   onSelectDrawColor: (c: string) => void;
   magnetMode: MagnetMode;
+  snapToIndicators?: boolean;
   stayInDrawingMode: boolean;
   lockDrawings: boolean;
   drawingsHidden: boolean;
@@ -237,6 +239,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       drawColor,
       onSelectDrawColor,
       magnetMode,
+      snapToIndicators = false,
       stayInDrawingMode,
       lockDrawings,
       drawingsHidden,
@@ -327,11 +330,23 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     const isDrawingRef = useRef(false);
     const drawStageRef = useRef<0 | 1 | 2>(0); // 0 = idle, 1 = moving to p2, 2 = moving to p3
     const tempShapeRef = useRef<DrawingObject | null>(null);
-    const drawCursorRef = useRef<{ x: number; y: number } | null>(null);
+    const drawCursorRef = useRef<{
+      x: number;
+      y: number;
+      snapped?: boolean;
+      time?: number;
+    } | null>(null);
     const drawStartScreenRef = useRef<{ x: number; y: number } | null>(null);
     const lastPointerClientRef = useRef<{ clientX: number; clientY: number } | null>(null);
     const shiftPressedRef = useRef(false);
     const zoomBoxRef = useRef<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
+    const indicatorSnapMapRef = useRef<Map<number, number[]>>(new Map());
+    const snapToIndicatorsRef = useRef(snapToIndicators);
+    snapToIndicatorsRef.current = snapToIndicators;
+    const magnetModeRef = useRef(magnetMode);
+    magnetModeRef.current = magnetMode;
+    const isDarkModeRef = useRef(isDarkMode);
+    isDarkModeRef.current = isDarkMode;
     const dragEditRef = useRef<{
       drawingId: string;
       handleKey?: HandleHit['handleKey'];
@@ -818,8 +833,11 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           renderDrawingObject(ctx, tempShapeRef.current, bridge, true, false, true);
         }
 
-        // Crisp TradingView dashed crosshair while any drawing tool is active
-        if (!isCursorTool(activeToolRef.current) && drawCursorRef.current) {
+        // Crisp TradingView dashed crosshair + live magnetic snap indicator while drawing or dragging a handle
+        const showDrawCrosshair =
+          (!isCursorTool(activeToolRef.current) || Boolean(dragEditRef.current)) &&
+          drawCursorRef.current !== null;
+        if (showDrawCrosshair && drawCursorRef.current) {
           const cx = Math.round(drawCursorRef.current.x) + 0.5;
           const cy = Math.round(drawCursorRef.current.y) + 0.5;
           if (cx >= plotLeft && cx <= plotLeft + plotWidth && cy >= 0 && cy <= plotHeight) {
@@ -834,8 +852,22 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             ctx.lineTo(cx, plotHeight);
             ctx.stroke();
             ctx.setLineDash([]);
-            // Subtle crisp '+' center mark at snapped/active point
-            if (shiftPressedRef.current && tempShapeRef.current) {
+
+            // TradingView magnetic lock anchor dot (instant visual confirmation before & during drawing!)
+            if (drawCursorRef.current.snapped) {
+              ctx.beginPath();
+              ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+              ctx.fillStyle = 'rgba(41, 98, 255, 0.2)';
+              ctx.fill();
+
+              ctx.beginPath();
+              ctx.arc(cx, cy, 3.4, 0, Math.PI * 2);
+              ctx.fillStyle = '#ffffff';
+              ctx.fill();
+              ctx.lineWidth = 1.8;
+              ctx.strokeStyle = '#2962ff';
+              ctx.stroke();
+            } else if (shiftPressedRef.current && tempShapeRef.current) {
               ctx.strokeStyle = '#434651';
               ctx.lineWidth = 1.4;
               ctx.beginPath();
@@ -850,6 +882,53 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         }
         if (underCtx) underCtx.restore();
         ctx.restore();
+
+        // Crisp dark TradingView time-axis crosshair badge while any drawing tool is active
+        if (
+          showDrawCrosshair &&
+          drawCursorRef.current &&
+          drawCursorRef.current.time !== undefined
+        ) {
+          const cx = Math.round(drawCursorRef.current.x);
+          if (cx >= plotLeft && cx <= plotLeft + plotWidth) {
+            const dt = new Date(drawCursorRef.current.time * 1000);
+            const months = [
+              'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+              'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+            ];
+            const dd = String(dt.getUTCDate()).padStart(2, '0');
+            const mon = months[dt.getUTCMonth()];
+            const yr = String(dt.getUTCFullYear()).slice(-2);
+            const isDaily = intervalRef.current === '1d' || intervalRef.current === '1w';
+            const hh = String(dt.getUTCHours()).padStart(2, '0');
+            const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+            const label = isDaily ? `${dd} ${mon} '${yr}` : `${dd} ${mon} '${yr} ${hh}:${mm}`;
+
+            ctx.save();
+            ctx.font =
+              '500 11px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+            const tw = ctx.measureText(label).width;
+            const padX = 7;
+            const pillW = Math.ceil(tw + padX * 2);
+            const pillH = 20;
+            const pillX = Math.max(
+              plotLeft + 2,
+              Math.min(plotLeft + plotWidth - pillW - 2, Math.round(cx - pillW / 2))
+            );
+            const pillY = plotHeight + 3;
+
+            ctx.fillStyle = isDarkModeRef.current ? '#363a45' : '#131722';
+            ctx.beginPath();
+            ctx.roundRect(pillX, pillY, pillW, pillH, 3);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+            ctx.restore();
+          }
+        }
       }
 
       // Draw TradingView Alert Lines (grey dashed line; blue circle dot ONLY when hovered or dragging!)
@@ -1995,6 +2074,31 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           ema1Ref.current = ema1;
           ema2Ref.current = ema2;
 
+          // Keep indicator snap map synced on live ticks
+          const snapMapLive = new Map<number, number[]>();
+          const pushSnapSeriesLive = (
+            enabled: boolean,
+            pts: { time: number; value: number }[]
+          ) => {
+            if (!enabled || !pts.length) return;
+            for (const pt of pts) {
+              const list = snapMapLive.get(pt.time);
+              if (list) list.push(pt.value);
+              else snapMapLive.set(pt.time, [pt.value]);
+            }
+          };
+          const bbOnLive = indicators.bb.enabled && !indicators.bb.hidden;
+          pushSnapSeriesLive(seActiveOnTf && seCfg.sma1.enabled, sma1);
+          pushSnapSeriesLive(seActiveOnTf && seCfg.sma2.enabled, sma2);
+          pushSnapSeriesLive(seActiveOnTf && seCfg.sma3.enabled, sma3);
+          pushSnapSeriesLive(seActiveOnTf && seCfg.ema1.enabled, ema1);
+          pushSnapSeriesLive(seActiveOnTf && seCfg.ema2.enabled, ema2);
+          pushSnapSeriesLive(seActiveOnTf && seCfg.ema3.enabled, ema3);
+          pushSnapSeriesLive(bbOnLive, bb.upper);
+          pushSnapSeriesLive(bbOnLive, bb.middle);
+          pushSnapSeriesLive(bbOnLive, bb.lower);
+          indicatorSnapMapRef.current = snapMapLive;
+
           if (sma1.length) s1.update(sma1[sma1.length - 1] as never);
           if (sma2.length) s2.update(sma2[sma2.length - 1] as never);
           if (sma3.length) s3.update(sma3[sma3.length - 1] as never);
@@ -2163,6 +2267,30 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
       ema1Ref.current = ema1;
       ema2Ref.current = ema2;
+
+      // Populate per-bar overlay indicator values for Magnet "Snap to indicators"
+      const snapMapFull = new Map<number, number[]>();
+      const pushSnapSeriesFull = (
+        enabled: boolean,
+        pts: { time: number; value: number }[]
+      ) => {
+        if (!enabled || !pts.length) return;
+        for (const pt of pts) {
+          const list = snapMapFull.get(pt.time);
+          if (list) list.push(pt.value);
+          else snapMapFull.set(pt.time, [pt.value]);
+        }
+      };
+      pushSnapSeriesFull(seActiveOnTf && seCfg.sma1.enabled, sma1);
+      pushSnapSeriesFull(seActiveOnTf && seCfg.sma2.enabled, sma2);
+      pushSnapSeriesFull(seActiveOnTf && seCfg.sma3.enabled, sma3);
+      pushSnapSeriesFull(seActiveOnTf && seCfg.ema1.enabled, ema1);
+      pushSnapSeriesFull(seActiveOnTf && seCfg.ema2.enabled, ema2);
+      pushSnapSeriesFull(seActiveOnTf && seCfg.ema3.enabled, ema3);
+      pushSnapSeriesFull(bbVisible, bb.upper);
+      pushSnapSeriesFull(bbVisible, bb.middle);
+      pushSnapSeriesFull(bbVisible, bb.lower);
+      indicatorSnapMapRef.current = snapMapFull;
 
       s1.setData(sma1 as never);
       s2.setData(sma2 as never);
@@ -2904,40 +3032,107 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       },
     }));
 
-    // Convert screen coordinates -> AnchorPoint with Weak / Strong Magnet support
-    const screenToAnchor = useCallback(
-      (x: number, y: number, allowMagnet = true): AnchorPoint | null => {
+    // Convert screen coordinates -> Snapped AnchorPoint + exact screen coordinates (Weak/Strong Magnet + Snap to Indicators)
+    const resolveSnappedPoint = useCallback(
+      (
+        x: number,
+        y: number,
+        allowMagnet = true
+      ): { anchor: AnchorPoint; sx: number; sy: number; snapped: boolean } | null => {
         const chart = chartRef.current;
         const series = candleSeriesRef.current;
         if (!chart || !series) return null;
         const logical = chart.timeScale().coordinateToLogical(x);
         const rawPrice = series.coordinateToPrice(y);
         if (logical === null || rawPrice === null) return null;
+
         let price: number = Number(rawPrice);
+        let outSx = x;
+        let outSy = y;
+        let snapped = false;
+        let snappedTime: number | null = null;
 
         const arr = displayCandlesRef.current;
-        if (allowMagnet && magnetMode !== 'off' && arr.length > 0) {
-          const idx = Math.max(0, Math.min(arr.length - 1, Math.round(logical)));
-          const bar = arr[idx];
-          const candidates = [bar.open, bar.high, bar.low, bar.close];
-          let best = candidates[0];
-          let minDist = Infinity;
-          for (const p of candidates) {
-            const py = series.priceToCoordinate(p);
-            if (py !== null && Math.abs(Number(py) - y) < minDist) {
-              minDist = Math.abs(Number(py) - y);
-              best = p;
-            }
+        const activeMagnet = magnetModeRef.current;
+        const roundedIdx = Math.round(logical);
+        const hasBarAtIdx = arr.length > 0 && roundedIdx >= 0 && roundedIdx < arr.length;
+
+        // Always align vertical crosshair column to bar center when directly over candles
+        if (hasBarAtIdx) {
+          const barCoord = chart.timeScale().logicalToCoordinate(roundedIdx as Logical);
+          if (barCoord !== null && Number.isFinite(Number(barCoord))) {
+            outSx = Number(barCoord);
           }
-          const threshold = magnetMode === 'strong' ? Infinity : 26;
-          if (minDist < threshold) price = best;
+          // Update OHLC legend hover bar while aiming with drawing tools
+          const hoveredBar = arr[roundedIdx];
+          if (hoveredBar && hoverBarTimeRef.current !== hoveredBar.time) {
+            hoverBarTimeRef.current = hoveredBar.time;
+            setHoverBar(hoveredBar);
+          }
         }
 
-        const time = logicalToTime(logical);
+        if (allowMagnet && activeMagnet !== 'off' && arr.length > 0) {
+          const clampedIdx = Math.max(0, Math.min(arr.length - 1, roundedIdx));
+          const bar = arr[clampedIdx];
+          const barCoord = chart.timeScale().logicalToCoordinate(clampedIdx as Logical);
+          const barX =
+            barCoord !== null && Number.isFinite(Number(barCoord)) ? Number(barCoord) : x;
+          const distToBarX = Math.abs(barX - x);
+          const inBarRange =
+            activeMagnet === 'strong'
+              ? Math.abs(logical - clampedIdx) <= 1.25 || distToBarX <= 42
+              : hasBarAtIdx && distToBarX <= 36;
+
+          if (inBarRange && bar) {
+            const candidates: number[] = [bar.open, bar.high, bar.low, bar.close];
+            if (snapToIndicatorsRef.current) {
+              const indValsAtBar = indicatorSnapMapRef.current.get(bar.time);
+              if (indValsAtBar && indValsAtBar.length > 0) {
+                for (const v of indValsAtBar) {
+                  if (Number.isFinite(v)) candidates.push(v);
+                }
+              }
+            }
+
+            let bestPrice = candidates[0];
+            let bestPy = y;
+            let minDist = Infinity;
+            for (const p of candidates) {
+              const py = series.priceToCoordinate(p);
+              if (py !== null && Number.isFinite(Number(py))) {
+                const d = Math.abs(Number(py) - y);
+                if (d < minDist) {
+                  minDist = d;
+                  bestPrice = p;
+                  bestPy = Number(py);
+                }
+              }
+            }
+
+            const threshold = activeMagnet === 'strong' ? Infinity : 32;
+            if (minDist < threshold) {
+              price = bestPrice;
+              outSx = barX;
+              outSy = bestPy;
+              snappedTime = bar.time;
+              snapped = true;
+            }
+          }
+        }
+
+        const time = snappedTime !== null ? snappedTime : logicalToTime(logical);
         if (time === null) return null;
-        return { time, price };
+        return { anchor: { time, price }, sx: outSx, sy: outSy, snapped };
       },
-      [logicalToTime, magnetMode]
+      [logicalToTime]
+    );
+
+    const screenToAnchor = useCallback(
+      (x: number, y: number, allowMagnet = true): AnchorPoint | null => {
+        const res = resolveSnappedPoint(x, y, allowMagnet);
+        return res ? res.anchor : null;
+      },
+      [resolveSnappedPoint]
     );
 
     const finalizeDrawing = useCallback(
@@ -3099,9 +3294,22 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
         const shape = tempShapeRef.current;
         if (!shape) {
-          drawCursorRef.current = { x: sx, y: sy };
-          const rawP = candleSeriesRef.current?.coordinateToPrice(sy);
-          updateDrawCrosshairTag(sy, rawP !== null && rawP !== undefined ? Number(rawP) : null);
+          // Free-cursor hover BEFORE clicking: Magnet ALREADY snaps crosshair, price tag & anchor dot!
+          const allowMag = tool !== 'zoom_in';
+          const resolved = resolveSnappedPoint(sx, sy, allowMag);
+          if (resolved) {
+            drawCursorRef.current = {
+              x: resolved.sx,
+              y: resolved.sy,
+              snapped: resolved.snapped,
+              time: resolved.anchor.time,
+            };
+            updateDrawCrosshairTag(resolved.sy, resolved.anchor.price);
+          } else {
+            drawCursorRef.current = { x: sx, y: sy, snapped: false };
+            const rawP = candleSeriesRef.current?.coordinateToPrice(sy);
+            updateDrawCrosshairTag(sy, rawP !== null && rawP !== undefined ? Number(rawP) : null);
+          }
           redrawOverlay();
           return;
         }
@@ -3112,15 +3320,25 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             const snapped = snapPointTo45Degrees(prevAnchor, sx, sy);
             if (snapped.anchor) {
               shape.points[shape.points.length - 1] = snapped.anchor;
-              drawCursorRef.current = { x: snapped.sx, y: snapped.sy };
+              drawCursorRef.current = {
+                x: snapped.sx,
+                y: snapped.sy,
+                snapped: false,
+                time: snapped.anchor.time,
+              };
               updateDrawCrosshairTag(snapped.sy, snapped.anchor.price);
             }
           } else {
-            const pt = screenToAnchor(sx, sy);
-            if (pt) {
-              shape.points[shape.points.length - 1] = pt;
-              drawCursorRef.current = { x: sx, y: sy };
-              updateDrawCrosshairTag(sy, pt.price);
+            const res = resolveSnappedPoint(sx, sy);
+            if (res) {
+              shape.points[shape.points.length - 1] = res.anchor;
+              drawCursorRef.current = {
+                x: res.sx,
+                y: res.sy,
+                snapped: res.snapped,
+                time: res.anchor.time,
+              };
+              updateDrawCrosshairTag(res.sy, res.anchor.price);
             }
           }
           redrawOverlay();
@@ -3132,11 +3350,16 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           isDrawingRef.current &&
           shape.points
         ) {
-          const pt = screenToAnchor(sx, sy);
-          if (pt) {
-            shape.points.push(pt);
-            drawCursorRef.current = { x: sx, y: sy };
-            updateDrawCrosshairTag(sy, pt.price);
+          const res = resolveSnappedPoint(sx, sy);
+          if (res) {
+            shape.points.push(res.anchor);
+            drawCursorRef.current = {
+              x: res.sx,
+              y: res.sy,
+              snapped: res.snapped,
+              time: res.anchor.time,
+            };
+            updateDrawCrosshairTag(res.sy, res.anchor.price);
             redrawOverlay();
           }
           return;
@@ -3148,23 +3371,38 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
               const snapped = snapPointTo45Degrees(shape.p1, sx, sy);
               if (snapped.anchor) {
                 shape.p2 = snapped.anchor;
-                drawCursorRef.current = { x: snapped.sx, y: snapped.sy };
+                drawCursorRef.current = {
+                  x: snapped.sx,
+                  y: snapped.sy,
+                  snapped: false,
+                  time: snapped.anchor.time,
+                };
                 updateDrawCrosshairTag(snapped.sy, snapped.anchor.price);
               }
             } else {
-              const pt = screenToAnchor(sx, sy);
-              if (pt) {
-                shape.p2 = pt;
-                drawCursorRef.current = { x: sx, y: sy };
-                updateDrawCrosshairTag(sy, pt.price);
+              const res = resolveSnappedPoint(sx, sy);
+              if (res) {
+                shape.p2 = res.anchor;
+                drawCursorRef.current = {
+                  x: res.sx,
+                  y: res.sy,
+                  snapped: res.snapped,
+                  time: res.anchor.time,
+                };
+                updateDrawCrosshairTag(res.sy, res.anchor.price);
               }
             }
           } else if (drawStageRef.current === 2) {
-            const pt = screenToAnchor(sx, sy);
-            if (pt) {
-              shape.p3 = pt;
-              drawCursorRef.current = { x: sx, y: sy };
-              updateDrawCrosshairTag(sy, pt.price);
+            const res = resolveSnappedPoint(sx, sy);
+            if (res) {
+              shape.p3 = res.anchor;
+              drawCursorRef.current = {
+                x: res.sx,
+                y: res.sy,
+                snapped: res.snapped,
+                time: res.anchor.time,
+              };
+              updateDrawCrosshairTag(res.sy, res.anchor.price);
             }
           }
           redrawOverlay();
@@ -3177,21 +3415,37 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             const snapped = snapPointTo45Degrees(shape.p1, sx, sy);
             if (snapped.anchor) {
               shape.p2 = snapped.anchor;
-              drawCursorRef.current = { x: snapped.sx, y: snapped.sy };
+              drawCursorRef.current = {
+                x: snapped.sx,
+                y: snapped.sy,
+                snapped: false,
+                time: snapped.anchor.time,
+              };
               updateDrawCrosshairTag(snapped.sy, snapped.anchor.price);
             }
           } else {
-            const pt = screenToAnchor(sx, sy);
-            if (pt) {
-              shape.p2 = pt;
-              drawCursorRef.current = { x: sx, y: sy };
-              updateDrawCrosshairTag(sy, pt.price);
+            const res = resolveSnappedPoint(sx, sy);
+            if (res) {
+              shape.p2 = res.anchor;
+              drawCursorRef.current = {
+                x: res.sx,
+                y: res.sy,
+                snapped: res.snapped,
+                time: res.anchor.time,
+              };
+              updateDrawCrosshairTag(res.sy, res.anchor.price);
             }
           }
           redrawOverlay();
         }
       },
-      [ANGLE_SNAP_TOOLS, redrawOverlay, screenToAnchor, snapPointTo45Degrees, updateDrawCrosshairTag]
+      [
+        ANGLE_SNAP_TOOLS,
+        redrawOverlay,
+        resolveSnappedPoint,
+        snapPointTo45Degrees,
+        updateDrawCrosshairTag,
+      ]
     );
 
     // Shared drag-edit updater for existing drawings (supports Shift 45°/90°/180° angle lock on handles & body!)
@@ -3239,8 +3493,22 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           }
         }
 
-        const pt = resolvedPt || screenToAnchor(sx, sy, Boolean(handleKey) && !shiftHeld);
+        const snappedRes = resolvedPt
+          ? null
+          : resolveSnappedPoint(sx, sy, Boolean(handleKey) && !shiftHeld);
+        const pt = resolvedPt || snappedRes?.anchor || null;
         if (!pt) return;
+
+        // Show crisp snapped crosshair & magnetic lock dot while dragging a drawing endpoint handle
+        if (handleKey && snappedRes) {
+          drawCursorRef.current = {
+            x: snappedRes.sx,
+            y: snappedRes.sy,
+            snapped: snappedRes.snapped,
+            time: snappedRes.anchor.time,
+          };
+          updateDrawCrosshairTag(snappedRes.sy, snappedRes.anchor.price);
+        }
 
         const dt = pt.time - startAnchor.time;
         const dp = pt.price - startAnchor.price;
@@ -3300,7 +3568,14 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           return clone;
         });
       },
-      [ANGLE_SNAP_TOOLS, onUpdateDrawing, screenToAnchor, snapPointTo45Degrees]
+      [
+        ANGLE_SNAP_TOOLS,
+        onUpdateDrawing,
+        resolveSnappedPoint,
+        screenToAnchor,
+        snapPointTo45Degrees,
+        updateDrawCrosshairTag,
+      ]
     );
 
     // Keyboard listeners: Enter (commit Path), Esc (cancel in-progress draft), Shift press/release (instant 45/90/180 snap!)
@@ -3448,8 +3723,11 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         return;
       }
 
-      const pt = screenToAnchor(sx, sy);
-      if (!pt) return;
+      const resolvedClick = resolveSnappedPoint(sx, sy);
+      if (!resolvedClick) return;
+      const pt = resolvedClick.anchor;
+      const effSx = resolvedClick.sx;
+      const effSy = resolvedClick.sy;
 
       // Text Tool -> Open inline input right at clicked position
       if (activeTool === 'text') {
@@ -3492,7 +3770,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           };
           isDrawingRef.current = true;
           drawStageRef.current = 1;
-          drawCursorRef.current = { x: sx, y: sy };
+          drawCursorRef.current = {
+            x: effSx,
+            y: effSy,
+            snapped: resolvedClick.snapped,
+            time: pt.time,
+          };
           redrawOverlay();
           return;
         }
@@ -3588,7 +3871,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       if (!tempShapeRef.current || drawStageRef.current === 0) {
         isDrawingRef.current = true;
         drawStageRef.current = 1;
-        drawStartScreenRef.current = { x: sx, y: sy };
+        drawStartScreenRef.current = { x: effSx, y: effSy };
         tempShapeRef.current = {
           id: `d-${Date.now()}`,
           type: activeTool as DrawingObject['type'],
@@ -3597,7 +3880,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           p1: pt,
           p2: pt,
         };
-        drawCursorRef.current = { x: sx, y: sy };
+        drawCursorRef.current = {
+          x: effSx,
+          y: effSy,
+          snapped: resolvedClick.snapped,
+          time: pt.time,
+        };
         redrawOverlay();
         return;
       }
@@ -3682,6 +3970,8 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         // Complete existing drawing handle/body drag
         if (dragEditRef.current) {
           dragEditRef.current = null;
+          drawCursorRef.current = null;
+          redrawOverlay();
           return;
         }
 

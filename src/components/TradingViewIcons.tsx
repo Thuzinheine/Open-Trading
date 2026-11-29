@@ -181,7 +181,7 @@ export const SparkleBarsIcon: React.FC<IconProps> = ({ className = 'w-[20px] h-[
   </svg>
 );
 
-/** Left Toolbar Exact TradingView Downward Horseshoe Magnet (arch on top, capped legs at bottom) */
+/** Left Toolbar Exact TradingView Downward Horseshoe Magnet (Weak Magnet) */
 export const MagnetTvIcon: React.FC<IconProps> = ({ className = 'w-[20px] h-[20px]' }) => (
   <svg
     viewBox="0 0 24 24"
@@ -195,6 +195,25 @@ export const MagnetTvIcon: React.FC<IconProps> = ({ className = 'w-[20px] h-[20p
     <path d="M6.5 19V11.5a5.5 5.5 0 0 1 11 0V19h-3.3v-7.5a2.2 2.2 0 0 0-4.4 0V19H6.5z" />
     <line x1="6.5" y1="15.8" x2="9.8" y2="15.8" />
     <line x1="14.2" y1="15.8" x2="17.5" y2="15.8" />
+  </svg>
+);
+
+/** Left Toolbar Exact TradingView Strong Magnet (Horseshoe + dual magnetic-field squiggles) */
+export const StrongMagnetTvIcon: React.FC<IconProps> = ({ className = 'w-[20px] h-[20px]' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <path d="M6.5 16.4V10a5.5 5.5 0 0 1 11 0v6.4h-3.3V10a2.2 2.2 0 0 0-4.4 0v6.4H6.5z" />
+    <line x1="6.5" y1="13.5" x2="9.8" y2="13.5" />
+    <line x1="14.2" y1="13.5" x2="17.5" y2="13.5" />
+    <path d="M8.1 18.1c-.8.7.9 1.4 0 2.3" />
+    <path d="M15.9 18.1c.8.7-.9 1.4 0 2.3" />
   </svg>
 );
 

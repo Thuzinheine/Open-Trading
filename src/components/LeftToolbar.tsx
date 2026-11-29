@@ -19,6 +19,7 @@ import {
   PadlockTvIcon,
   SparkleBarsIcon,
   StayInDrawingIcon,
+  StrongMagnetTvIcon,
   TrashMinimalIcon,
 } from './TradingViewIcons';
 
@@ -29,6 +30,8 @@ interface LeftToolbarProps {
   onToggleFavoriteTool: (tool: DrawingTool) => void;
   magnetMode: MagnetMode;
   onChangeMagnetMode: (mode: MagnetMode) => void;
+  snapToIndicators: boolean;
+  onToggleSnapToIndicators: () => void;
   stayInDrawingMode: boolean;
   onToggleStayInDrawingMode: () => void;
   lockDrawings: boolean;
@@ -50,6 +53,8 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
   onToggleFavoriteTool,
   magnetMode,
   onChangeMagnetMode,
+  snapToIndicators,
+  onToggleSnapToIndicators,
   stayInDrawingMode,
   onToggleStayInDrawingMode,
   lockDrawings,
@@ -70,9 +75,18 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
     }, {} as Record<string, DrawingTool>)
   );
 
+  const [lastMagnetStrength, setLastMagnetStrength] = useState<'weak' | 'strong'>(
+    magnetMode === 'strong' ? 'strong' : 'weak'
+  );
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [menuTop, setMenuTop] = useState<number>(48);
   const railRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (magnetMode === 'weak' || magnetMode === 'strong') {
+      setLastMagnetStrength(magnetMode);
+    }
+  }, [magnetMode]);
 
   useEffect(() => {
     const grp = findGroupForTool(activeTool);
@@ -226,25 +240,33 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
 
         <div className="w-6 h-px bg-[var(--border)] my-1 shrink-0" />
 
-        {/* 12. Magnet Mode (Exact Downward Horseshoe Magnet ∩) */}
+        {/* 12. Magnet Mode (Exact TradingView Weak / Strong Magnet) */}
         <div className="relative group/slot flex items-center justify-center w-full">
           <button
             type="button"
-            onClick={() => onChangeMagnetMode(magnetMode === 'off' ? 'weak' : 'off')}
+            onClick={() =>
+              onChangeMagnetMode(magnetMode === 'off' ? lastMagnetStrength : 'off')
+            }
             title={
               magnetMode === 'off'
-                ? 'Magnet Mode: OFF (Click to enable Weak Magnet)'
+                ? `Magnet Mode: OFF (Click to enable ${
+                    lastMagnetStrength === 'strong' ? 'Strong' : 'Weak'
+                  } Magnet)`
                 : magnetMode === 'weak'
                 ? 'Weak Magnet: ON (Snaps near candle OHLC)'
                 : 'Strong Magnet: ON (Always snaps to candle OHLC)'
             }
             className={`w-[35px] h-[35px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
               magnetMode !== 'off'
-                ? 'bg-[#131722] dark:bg-[var(--accent)] text-white'
+                ? 'bg-[#1e222d] dark:bg-[var(--accent)] text-white'
                 : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            <MagnetTvIcon className="w-[24px] h-[24px]" />
+            {(magnetMode === 'strong' || (magnetMode === 'off' && lastMagnetStrength === 'strong')) ? (
+              <StrongMagnetTvIcon className="w-[24px] h-[24px]" />
+            ) : (
+              <MagnetTvIcon className="w-[24px] h-[24px]" />
+            )}
           </button>
           <button
             type="button"
@@ -255,11 +277,15 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
             title="Magnet Mode Options"
             className={`absolute right-0 top-1/2 -translate-y-1/2 w-[11px] h-7 rounded-r flex items-center justify-center transition-opacity cursor-pointer ${
               openMenuId === 'magnet'
-                ? 'opacity-100 bg-[var(--bg-hover)] text-[var(--accent)]'
+                ? 'opacity-100 bg-[#f0f3fa] dark:bg-[var(--bg-hover)] text-[var(--text-main)]'
                 : 'opacity-0 group-hover/slot:opacity-100 hover:bg-[var(--bg-hover)] text-[var(--text-muted)]'
             }`}
           >
-            <ChevronRight className="w-2.5 h-2.5" />
+            <ChevronRight
+              className={`w-2.5 h-2.5 transition-transform ${
+                openMenuId === 'magnet' ? 'rotate-180' : ''
+              }`}
+            />
           </button>
         </div>
 
@@ -423,39 +449,68 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
         </div>
       )}
 
-      {/* MAGNET FLYOUT */}
+      {/* MAGNET FLYOUT (Exact TradingView Weak / Strong Magnet + Snap to Indicators Toggle) */}
       {openMenuId === 'magnet' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="fixed left-[50px] w-[210px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1.5 z-50"
+          className="fixed left-[50px] w-[206px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] p-1.5 z-50 select-none"
         >
-          <div className="px-3 py-1 text-[10px] font-bold tracking-wider text-[var(--text-muted)]">
-            MAGNET MODE
-          </div>
-          {(
-            [
-              { id: 'weak', label: 'Weak Magnet', desc: 'Snaps when close to OHLC' },
-              { id: 'strong', label: 'Strong Magnet', desc: 'Always snaps to candle OHLC' },
-              { id: 'off', label: 'Off', desc: 'Free placement' },
-            ] as const
-          ).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => {
-                onChangeMagnetMode(m.id);
-                setOpenMenuId(null);
-              }}
-              className={`w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex flex-col cursor-pointer ${
-                magnetMode === m.id
-                  ? 'bg-[var(--bg-active)] text-[var(--accent)]'
-                  : 'text-[var(--text-main)]'
+          <button
+            type="button"
+            onClick={() => {
+              onChangeMagnetMode(magnetMode === 'weak' ? 'off' : 'weak');
+              setOpenMenuId(null);
+            }}
+            className={`w-full h-[38px] px-2.5 rounded-[6px] flex items-center gap-2.5 text-[14px] transition-colors cursor-pointer ${
+              magnetMode === 'weak'
+                ? 'bg-[#1e222d] dark:bg-[#f0f3fa] text-white dark:text-[#131722] font-normal'
+                : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            <MagnetTvIcon className="w-[22px] h-[22px] shrink-0" />
+            <span>Weak magnet</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onChangeMagnetMode(magnetMode === 'strong' ? 'off' : 'strong');
+              setOpenMenuId(null);
+            }}
+            className={`w-full h-[38px] px-2.5 mt-0.5 rounded-[6px] flex items-center gap-2.5 text-[14px] transition-colors cursor-pointer ${
+              magnetMode === 'strong'
+                ? 'bg-[#1e222d] dark:bg-[#f0f3fa] text-white dark:text-[#131722] font-normal'
+                : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+            }`}
+          >
+            <StrongMagnetTvIcon className="w-[22px] h-[22px] shrink-0" />
+            <span>Strong magnet</span>
+          </button>
+
+          <div className="my-1.5 border-t border-[var(--border)]" />
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={snapToIndicators}
+            onClick={onToggleSnapToIndicators}
+            className="w-full h-[38px] px-2.5 rounded-[6px] flex items-center justify-between gap-2 text-[14px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+          >
+            <span>Snap to indicators</span>
+            <span
+              className={`relative inline-flex items-center w-[36px] h-[20px] rounded-full transition-colors shrink-0 ${
+                snapToIndicators
+                  ? 'bg-[#1e222d] dark:bg-[var(--accent)]'
+                  : 'bg-[#b2b5be] dark:bg-[#434651]'
               }`}
             >
-              <span className="text-xs font-semibold">{m.label}</span>
-              <span className="text-[10px] text-[var(--text-muted)]">{m.desc}</span>
-            </button>
-          ))}
+              <span
+                className={`inline-block w-[16px] h-[16px] rounded-full bg-white shadow-sm transform transition-transform ${
+                  snapToIndicators ? 'translate-x-[18px]' : 'translate-x-[2px]'
+                }`}
+              />
+            </span>
+          </button>
         </div>
       )}
 

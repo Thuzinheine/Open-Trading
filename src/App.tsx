@@ -127,6 +127,9 @@ export default function App() {
 
   const initialToolPrefs = useMemo(() => loadToolPrefs(), []);
   const [magnetMode, setMagnetMode] = useState<MagnetMode>(initialToolPrefs.magnetMode);
+  const [snapToIndicators, setSnapToIndicators] = useState<boolean>(
+    initialToolPrefs.snapToIndicators
+  );
   const [stayInDrawingMode, setStayInDrawingMode] = useState<boolean>(false);
   const [lockDrawings, setLockDrawings] = useState<boolean>(initialToolPrefs.lockDrawings);
 
@@ -278,8 +281,8 @@ export default function App() {
   useEffect(() => saveChartSettings(chartSettings), [chartSettings]);
   useEffect(() => saveChartTemplates(chartTemplates), [chartTemplates]);
   useEffect(() => {
-    saveToolPrefs({ magnetMode, stayInDrawingMode, lockDrawings });
-  }, [magnetMode, stayInDrawingMode, lockDrawings]);
+    saveToolPrefs({ magnetMode, snapToIndicators, stayInDrawingMode, lockDrawings });
+  }, [magnetMode, snapToIndicators, stayInDrawingMode, lockDrawings]);
 
   // Evaluate Price Alerts, Limit Orders, and TP/SL on live ticks
   const evaluatePriceTriggers = useCallback(
@@ -1939,6 +1942,8 @@ export default function App() {
           onToggleFavoriteTool={handleToggleFavoriteTool}
           magnetMode={magnetMode}
           onChangeMagnetMode={setMagnetMode}
+          snapToIndicators={snapToIndicators}
+          onToggleSnapToIndicators={() => setSnapToIndicators((v) => !v)}
           stayInDrawingMode={stayInDrawingMode}
           onToggleStayInDrawingMode={() => setStayInDrawingMode((v) => !v)}
           lockDrawings={lockDrawings}
@@ -2013,6 +2018,7 @@ export default function App() {
             drawColor={drawColor}
             onSelectDrawColor={setDrawColor}
             magnetMode={magnetMode}
+            snapToIndicators={snapToIndicators}
             stayInDrawingMode={stayInDrawingMode}
             lockDrawings={lockDrawings}
             drawingsHidden={drawingsHidden}
