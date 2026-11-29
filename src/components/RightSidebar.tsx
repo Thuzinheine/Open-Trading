@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Layers,
   AlarmClock,
-  AlarmClockPlus,
   Plus,
   Trash2,
   X,
@@ -10,13 +9,7 @@ import {
   ChevronUp,
   ChevronRight,
   MoreHorizontal,
-  Copy,
   Pencil,
-  SeparatorHorizontal,
-  Eraser,
-  FilePlus2,
-  Upload,
-  FolderOpen,
   ExternalLink,
   Calendar,
   HelpCircle,
@@ -51,6 +44,16 @@ import {
   CornerFullscreenIcon,
   DetailsAddNoteIcon,
   DetailsMetricsIcon,
+  MenuAddAlertIcon,
+  MenuAddSectionIcon,
+  MenuClearListBroomIcon,
+  MenuCopyLinkIcon,
+  MenuCreateListIcon,
+  MenuMakeCopyIcon,
+  MenuOpenFolderIcon,
+  MenuRenamePencilIcon,
+  MenuStarFilledIcon,
+  MenuUploadListIcon,
   MoreDotsTvIcon,
   PlusTvIcon,
   RailAiCopilotIcon,
@@ -791,38 +794,66 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                     />
                   </button>
 
-                  {/* Screenshot 7 Watchlist Menu */}
+                  {/* Official TradingView Watchlist Dropdown Menu */}
                   {listMenuOpen && (
-                    <div className="absolute left-0 top-9 w-[238px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1.5 z-50 text-[13px] text-[var(--text-main)]">
+                    <div className="absolute left-0 top-[38px] w-[244px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[12px] shadow-[0_6px_28px_rgba(0,0,0,0.14)] py-[6px] px-[6px] z-50 text-[14px] leading-[20px] font-normal text-[var(--text-main)]">
                       {/* Share list toggle */}
                       <button
                         type="button"
                         onClick={() => {
                           onToggleShareWatchlist(activeList.id);
-                          const listStr = items
-                            .filter((i) => !i.isSection)
-                            .map((i) => i.sym)
-                            .join(', ');
-                          navigator.clipboard?.writeText(listStr).catch(() => {});
                           onToast(
-                            activeList.shared ? 'Sharing Disabled' : 'List Copied & Shared',
+                            activeList.shared ? 'Sharing Disabled' : 'List Shared',
                             activeList.shared
                               ? `${activeList.name} is now private.`
-                              : `Copied ${items.filter((i) => !i.isSection).length} symbols to clipboard.`,
+                              : `${activeList.name} sharing enabled.`,
                             'info'
                           );
                         }}
-                        className="w-full px-3.5 py-2 hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer"
+                        className="w-full h-[36px] px-[10px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer transition-colors"
                       >
                         <span>Share list</span>
                         <span
-                          className={`w-9 h-5 rounded-full p-0.5 transition-colors inline-flex items-center ${
-                            activeList.shared ? 'bg-[var(--accent)] justify-end' : 'bg-[var(--text-muted)]/45 justify-start'
+                          className={`w-[38px] h-[22px] rounded-full p-[3px] transition-colors inline-flex items-center shrink-0 ${
+                            activeList.shared
+                              ? 'bg-[#131722] dark:bg-[#f0f3fa] justify-end'
+                              : 'bg-[#9598a1] dark:bg-[#50535e] justify-start'
                           }`}
                         >
-                          <span className="w-4 h-4 rounded-full bg-white shadow-xs block" />
+                          <span
+                            className={`w-[16px] h-[16px] rounded-full shadow-xs block ${
+                              activeList.shared
+                                ? 'bg-white dark:bg-[#131722]'
+                                : 'bg-white'
+                            }`}
+                          />
                         </span>
                       </button>
+
+                      {/* Conditional Copy link... row when Share list is ON */}
+                      {activeList.shared && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const listStr = items
+                              .filter((i) => !i.isSection)
+                              .map((i) => i.sym)
+                              .join(',');
+                            const shareUrl = `${window.location.origin}${window.location.pathname}?watchlist=${encodeURIComponent(activeList.name)}&symbols=${encodeURIComponent(listStr)}`;
+                            navigator.clipboard?.writeText(shareUrl).catch(() => {});
+                            onToast(
+                              'Link Copied',
+                              `Copied shareable link for ${activeList.name}.`,
+                              'success'
+                            );
+                            setListMenuOpen(false);
+                          }}
+                          className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                        >
+                          <MenuCopyLinkIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                          <span>Copy link...</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
@@ -830,9 +861,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                           setListMenuOpen(false);
                           onOpenAlertModal();
                         }}
-                        className="w-full px-3.5 py-2 hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
                       >
-                        <AlarmClockPlus className="w-4 h-4 text-[var(--text-main)]" strokeWidth={1.6} />
+                        <MenuAddAlertIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
                         <span>Add alert on the list...</span>
                       </button>
 
@@ -842,9 +873,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                           onDuplicateWatchlist(activeList.id);
                           setListMenuOpen(false);
                         }}
-                        className="w-full px-3.5 py-2 hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
                       >
-                        <Copy className="w-4 h-4 text-[var(--text-main)]" strokeWidth={1.6} />
+                        <MenuMakeCopyIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
                         <span>Make a copy...</span>
                       </button>
 
@@ -855,18 +886,18 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                           setRenamingList(true);
                           setListMenuOpen(false);
                         }}
-                        className="w-full px-3.5 py-2 hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
                       >
-                        <Pencil className="w-4 h-4 text-[var(--text-main)]" strokeWidth={1.6} />
+                        <MenuRenamePencilIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
                         <span>Rename</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={handleAddSection}
-                        className="w-full px-3.5 py-2 hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
                       >
-                        <SeparatorHorizontal className="w-4 h-4 text-[var(--text-main)]" strokeWidth={1.6} />
+                        <MenuAddSectionIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
                         <span>Add section</span>
                       </button>
 
@@ -876,13 +907,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                           setConfirmClear(true);
                           setListMenuOpen(false);
                         }}
-                        className="w-full px-3.5 py-2 hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
                       >
-                        <Eraser className="w-4 h-4 text-[var(--text-main)]" strokeWidth={1.6} />
+                        <MenuClearListBroomIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
                         <span>Clear list</span>
                       </button>
 
-                      <div className="h-px bg-[var(--border)] my-1.5" />
+                      <div className="h-px bg-[var(--border)] my-[6px] mx-[4px]" />
 
                       <button
                         type="button"
@@ -891,9 +922,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                           setCreatingList(true);
                           setListMenuOpen(false);
                         }}
-                        className="w-full px-3.5 py-2 hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
                       >
-                        <FilePlus2 className="w-4 h-4 text-[var(--text-main)]" strokeWidth={1.6} />
+                        <MenuCreateListIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
                         <span>Create new list...</span>
                       </button>
 
@@ -903,13 +934,54 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                           setListMenuOpen(false);
                           uploadInputRef.current?.click();
                         }}
-                        className="w-full px-3.5 py-2 hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
                       >
-                        <Upload className="w-4 h-4 text-[var(--text-main)]" strokeWidth={1.6} />
+                        <MenuUploadListIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
                         <span>Upload list...</span>
                       </button>
 
-                      <div className="h-px bg-[var(--border)] my-1.5" />
+                      <div className="h-px bg-[var(--border)] my-[6px] mx-[4px]" />
+
+                      {/* RECENTLY USED Watchlists Section */}
+                      <div className="px-[10px] pt-[4px] pb-[4px] text-[11px] leading-[16px] font-medium tracking-[0.04em] text-[var(--text-muted)] uppercase">
+                        Recently used
+                      </div>
+                      <div className="space-y-[2px]">
+                        {watchlists.slice(0, 5).map((wl) => {
+                          const isSel = wl.id === activeList.id;
+                          return (
+                            <button
+                              key={wl.id}
+                              type="button"
+                              onClick={() => {
+                                onSelectWatchlist(wl.id);
+                                setListMenuOpen(false);
+                              }}
+                              className={`w-full h-[36px] px-[10px] rounded-[6px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                                isSel
+                                  ? 'bg-[#131722] dark:bg-[#f0f3fa] text-white dark:text-[#131722] font-semibold'
+                                  : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)] font-normal'
+                              }`}
+                            >
+                              <span className="inline-flex items-center gap-[8px] min-w-0">
+                                <span className="truncate">{wl.name}</span>
+                                {wl.color && (
+                                  <FlagRibbon color={wl.color} width={12} height={13} />
+                                )}
+                              </span>
+                              <MenuStarFilledIcon
+                                className={`w-[16px] h-[16px] shrink-0 ${
+                                  isSel
+                                    ? 'text-white dark:text-[#131722]'
+                                    : 'text-[#131722] dark:text-[#d1d4dc]'
+                                }`}
+                              />
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="h-px bg-[var(--border)] my-[6px] mx-[4px]" />
 
                       <button
                         type="button"
@@ -917,13 +989,15 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                           setListMenuOpen(false);
                           setOpenListPicker(true);
                         }}
-                        className="w-full px-3.5 py-2 hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer"
+                        className="w-full h-[36px] pl-[6px] pr-[10px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer transition-colors"
                       >
-                        <span className="inline-flex items-center gap-2.5">
-                          <FolderOpen className="w-4 h-4 text-[var(--text-main)]" strokeWidth={1.6} />
+                        <span className="inline-flex items-center gap-[8px]">
+                          <MenuOpenFolderIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
                           <span>Open list...</span>
                         </span>
-                        <span className="text-[11px] text-[var(--text-muted)]">Shift + W</span>
+                        <span className="text-[12px] text-[var(--text-muted)] font-normal">
+                          Shift + W
+                        </span>
                       </button>
                     </div>
                   )}

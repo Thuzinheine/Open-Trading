@@ -387,6 +387,128 @@ export const LegendFlagTvIcon: React.FC<IconProps> = ({ className = 'w-[12px] h-
 );
 
 /* =========================================================================
+ * WATCHLIST "Main v" DROPDOWN MENU OFFICIAL TRADINGVIEW 28x28 SVGs
+ * ========================================================================= */
+
+/** Watchlist Menu: Copy link... (28x28 thin chain link) */
+export const MenuCopyLinkIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+    <path
+      stroke="currentColor"
+      strokeWidth="1.2"
+      strokeLinecap="round"
+      d="M11.6 16.4l4.8-4.8M15.2 17.8l-1.9 1.9a3.5 3.5 0 0 1-4.95-4.95l1.9-1.9M12.8 10.2l1.9-1.9a3.5 3.5 0 1 1 4.95 4.95l-1.9 1.9"
+    />
+  </svg>
+);
+
+/** Watchlist Menu: Add alert on the list... (28x28 alarm clock + plus) */
+export const MenuAddAlertIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M8.64 4.18 4.4 8.78l-.74-.68L7.9 3.5l.74.68ZM24.34 8.1l-.74.68-4.24-4.6.74-.68 4.24 4.6ZM14 9v6h-4v-1h3V9h1Z"
+    />
+    <path
+      fill="currentColor"
+      d="M14 6a8.5 8.5 0 0 1 8.48 8h-1A7.5 7.5 0 1 0 14 22v1a8.5 8.5 0 1 1 0-17Z"
+    />
+    <path fill="currentColor" d="M19 16v3h-3v1h3v3h1v-3h3v-1h-3v-3h-1Z" />
+  </svg>
+);
+
+/** Watchlist Menu: Make a copy... (28x28 two overlapping squares) */
+export const MenuMakeCopyIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M11 6.5A1.5 1.5 0 0 1 12.5 5h8A1.5 1.5 0 0 1 22 6.5v8a1.5 1.5 0 0 1-1.5 1.5H18v4.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 20.5v-9A1.5 1.5 0 0 1 7.5 10H11V6.5ZM12 10h4.5A1.5 1.5 0 0 1 18 11.5V15h2.5a.5.5 0 0 0 .5-.5v-8a.5.5 0 0 0-.5-.5h-8a.5.5 0 0 0-.5.5V10Zm-4.5 1a.5.5 0 0 0-.5.5v9a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5v-9a.5.5 0 0 0-.5-.5h-9Z"
+    />
+  </svg>
+);
+
+/** Watchlist Menu: Rename (28x28 diagonal thin pencil) */
+export const MenuRenamePencilIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M18.67 6.08a2 2 0 0 1 2.83 0l.42.42a2 2 0 0 1 0 2.83L11.24 20H7v-4.24L18.67 6.08Zm2.12.71a1 1 0 0 0-1.41 0l-1.44 1.44 2.83 2.83 1.44-1.44a1 1 0 0 0 0-1.41l-.42-.42Zm-1.73 3.98-2.83-2.83L8 16.17V19h2.83l8.23-8.23Z"
+    />
+  </svg>
+);
+
+/** Watchlist Menu: Add section (28x28 3 dashes above slim rounded bar) */
+export const MenuAddSectionIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M5 10h4v1H5v-1Zm7 0h4v1h-4v-1Zm7 0h4v1h-4v-1Z"
+    />
+    <path
+      fill="currentColor"
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M7.5 14h13a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 6 17.5v-2A1.5 1.5 0 0 1 7.5 14Zm0 1a.5.5 0 0 0-.5.5v2a.5.5 0 0 0 .5.5h13a.5.5 0 0 0 .5-.5v-2a.5.5 0 0 0-.5-.5h-13Z"
+    />
+  </svg>
+);
+
+/** Watchlist Menu: Clear list (28x28 TradingView broom) */
+export const MenuClearListBroomIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+    <path
+      stroke="currentColor"
+      strokeWidth="1.15"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M20.2 5.3a1.1 1.1 0 0 1 1.55 1.55l-5.7 5.7-1.55-1.55 5.7-5.7ZM14.5 11l2.5 2.5-1.45 1.45-2.5-2.5L14.5 11ZM12.8 12.7c-2.6 1.5-5.3 3.2-6.8 5.3 1.7 1.8 4.4 3.5 7 4.5 1.5-2.1 2.7-4.8 3.6-7.6M8.5 19.8l2-2.3M10.7 21.1l1.8-2.6"
+    />
+  </svg>
+);
+
+/** Watchlist Menu: Create new list... (28x28 bookmark with lines + plus) */
+export const MenuCreateListIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M8.5 6h11A1.5 1.5 0 0 1 21 7.5V15h-1V7.5a.5.5 0 0 0-.5-.5h-11a.5.5 0 0 0-.5.5v13.78l5.64-2.25.36-.15.36.15 2.14.85v1.08l-2.5-1-6.5 2.6a.5.5 0 0 1-.69-.46V7.5A1.5 1.5 0 0 1 8.5 6ZM11 10h6v1h-6v-1Zm0 3h6v1h-6v-1Z"
+    />
+    <path fill="currentColor" d="M20 16v3h-3v1h3v3h1v-3h3v-1h-3v-3h-1Z" />
+  </svg>
+);
+
+/** Watchlist Menu: Upload list... (28x28 upward arrow from tray) */
+export const MenuUploadListIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M14 5.79l4.35 4.36-.7.7L14.5 7.71V18h-1V7.71l-3.15 3.14-.7-.7L14 5.79ZM7 16v3.5c0 .83.67 1.5 1.5 1.5h11c.83 0 1.5-.67 1.5-1.5V16h1v3.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 6 19.5V16h1Z"
+    />
+  </svg>
+);
+
+/** Watchlist Menu: Open list... (28x28 thin folder) */
+export const MenuOpenFolderIcon: React.FC<IconProps> = ({ className = 'w-[28px] h-[28px]' }) => (
+  <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M7.5 7A1.5 1.5 0 0 0 6 8.5v11A1.5 1.5 0 0 0 7.5 21h13a1.5 1.5 0 0 0 1.5-1.5v-8A1.5 1.5 0 0 0 20.5 10h-6.1l-1.56-2.33A1.5 1.5 0 0 0 11.6 7H7.5ZM7 8.5a.5.5 0 0 1 .5-.5h4.1c.17 0 .32.08.41.22L13.86 11h6.64a.5.5 0 0 1 .5.5V13H7V8.5ZM7 14v5.5a.5.5 0 0 0 .5.5h13a.5.5 0 0 0 .5-.5V14H7Z"
+    />
+  </svg>
+);
+
+/** Watchlist Menu: Filled Star (16x16 official) */
+export const MenuStarFilledIcon: React.FC<IconProps> = ({ className = 'w-[16px] h-[16px]' }) => (
+  <svg viewBox="0 0 18 18" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M9 1.6l2.18 4.42 4.88.71-3.53 3.44.83 4.86L9 12.74l-4.36 2.29.83-4.86-3.53-3.44 4.88-.71L9 1.6Z" />
+  </svg>
+);
+
+/* =========================================================================
  * FAR-RIGHT ICON RAIL OFFICIAL TRADINGVIEW 44x44 SVGs
  * ========================================================================= */
 
