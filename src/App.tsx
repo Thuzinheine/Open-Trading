@@ -1953,6 +1953,7 @@ export default function App() {
           return prev.filter((w) => w.isSection || w.sym !== sym);
         }
         return [
+          ...prev,
           {
             sym,
             name: `${sym.replace('USDT', '')} / TetherUS`,
@@ -1960,7 +1961,6 @@ export default function App() {
             letter: sym[0] || 'C',
             flagColor: '#f23645',
           },
-          ...prev,
         ];
       });
     },

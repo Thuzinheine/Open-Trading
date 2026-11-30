@@ -914,13 +914,29 @@ export const ChartWorkspace = React.memo(
       };
     }, [timeToLogical]);
 
+    // Real physical zoom span limits derived from current plot width & bar spacing bounds
+    const getZoomSpanBounds = useCallback((plotWidthOverride?: number) => {
+      const rectW =
+        plotWidthOverride ??
+        Math.max(
+          1,
+          (chartContainerRef.current?.clientWidth || 900) - (rightScaleWidthRef.current || 66)
+        );
+      const minBarSp = chartRef.current?.timeScale().options().minBarSpacing || 1.0;
+      const maxBarSp = 70;
+      const maxSpan = Math.max(24, Math.min(5000, rectW / minBarSp));
+      const minSpan = Math.max(4, Math.min(24, rectW / maxBarSp));
+      return { minSpan, maxSpan };
+    }, []);
+
     // Apply & persist zoom safely without triggering recursive capture
     const applyZoomRange = useCallback((visibleBars: number, rightOffset?: number) => {
       const chart = chartRef.current;
       const arr = displayCandlesRef.current;
       if (!chart || arr.length < 2) return;
 
-      const clampedBars = Math.max(4, Math.min(5000, visibleBars));
+      const { minSpan, maxSpan } = getZoomSpanBounds();
+      const clampedBars = Math.max(minSpan, Math.min(maxSpan, visibleBars));
       const offset = rightOffset !== undefined ? rightOffset : savedZoomRef.current.rightOffset;
       const clampedOffset = Math.max(-5000, Math.min(5000, offset));
 
@@ -943,7 +959,7 @@ export const ChartWorkspace = React.memo(
           isApplyingZoomRef.current = false;
         });
       });
-    }, []);
+    }, [getZoomSpanBounds]);
 
     // Keep chart container cursor class synced with activeTool without React re-renders on hover
     useEffect(() => {
@@ -2119,7 +2135,7 @@ export const ChartWorkspace = React.memo(
           rightOffset: savedZoomRef.current.rightOffset,
           rightBarStaysOnScroll: true,
           barSpacing: 8,
-          minBarSpacing: 1.2,
+          minBarSpacing: 1.0,
         },
         kineticScroll: {
           mouse: true,
@@ -2457,7 +2473,7 @@ export const ChartWorkspace = React.memo(
         scheduleFrame({ cloud: true, overlay: true, badges: true });
       };
 
-      // Physics-damped smooth wheel zoom on plot area (60/120fps exponential decay, anchored to cursor or right edge)
+      // Physics-damped smooth wheel zoom on plot area (60/120fps, TradingView rightBarStaysOnScroll right-edge anchor)
       const handlePlotWheelCapture = (e: WheelEvent) => {
         if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
         const target = e.target as HTMLElement | null;
@@ -2486,28 +2502,46 @@ export const ChartWorkspace = React.memo(
         const normDelta =
           e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 120 : e.deltaY;
         const clampedDelta = Math.max(-220, Math.min(220, normDelta));
+        if (Math.abs(clampedDelta) < 0.01) return;
         const zoomFactor = Math.exp(clampedDelta * 0.00145);
 
+        const { minSpan, maxSpan } = getZoomSpanBounds(plotWidth);
         const activeAnim = wheelZoomAnimRef.current;
         const curRange = chart.timeScale().getVisibleLogicalRange();
         if (!curRange && !activeAnim?.active) return;
 
-        const baseFrom = activeAnim?.active ? activeAnim.targetFrom : curRange!.from;
-        const baseTo = activeAnim?.active ? activeAnim.targetTo : curRange!.to;
-        const baseSpan = Math.max(4, baseTo - baseFrom);
-        const nextSpan = Math.max(4, Math.min(5000, baseSpan * zoomFactor));
+        const rawFrom = activeAnim?.active ? activeAnim.targetFrom : curRange!.from;
+        const rawTo = activeAnim?.active ? activeAnim.targetTo : curRange!.to;
+        const baseSpan = Math.max(minSpan, Math.min(maxSpan, rawTo - rawFrom));
 
-        const lastIdx = arr.length - 1;
-        const anchorFrac = Math.max(0, Math.min(1, (relX - plotLeft) / plotWidth));
+        // Freeze cleanly at min/max candle spacing limits so continuous wheel scrolling never drifts horizontally
+        if (zoomFactor > 1 && baseSpan >= maxSpan - 0.1) {
+          return;
+        }
+        if (zoomFactor < 1 && baseSpan <= minSpan + 0.05) {
+          return;
+        }
+
+        const nextSpan = Math.max(minSpan, Math.min(maxSpan, baseSpan * zoomFactor));
+        if (Math.abs(nextSpan - baseSpan) < 0.02) {
+          return;
+        }
+
+        const baseTo = rawTo;
+        const baseFrom = baseTo - baseSpan;
         let targetFrom: number;
         let targetTo: number;
-        if (baseTo >= lastIdx - 0.5 && anchorFrac >= 0.72) {
-          targetTo = baseTo;
-          targetFrom = targetTo - nextSpan;
-        } else {
+
+        if (e.altKey) {
+          // Optional cursor-anchored zoom when holding Alt
+          const anchorFrac = Math.max(0, Math.min(1, (relX - plotLeft) / plotWidth));
           const anchorLogical = baseFrom + anchorFrac * baseSpan;
           targetFrom = anchorLogical - anchorFrac * nextSpan;
           targetTo = targetFrom + nextSpan;
+        } else {
+          // TradingView standard: always anchor zoom to the right edge regardless of cursor X position
+          targetTo = baseTo;
+          targetFrom = targetTo - nextSpan;
         }
 
         wheelZoomAnimRef.current = {
@@ -2607,6 +2641,7 @@ export const ChartWorkspace = React.memo(
           visible: false,
           rightOffset: savedZoomRef.current.rightOffset,
           rightBarStaysOnScroll: true,
+          minBarSpacing: 1.0,
         },
         kineticScroll: { mouse: true, touch: true },
         crosshair: { mode: CrosshairMode.Normal },
@@ -3495,6 +3530,18 @@ export const ChartWorkspace = React.memo(
           });
         });
       } else if (prependedCount > 0 && prevRange) {
+        if (wheelZoomAnimRef.current) {
+          wheelZoomAnimRef.current.curFrom += prependedCount;
+          wheelZoomAnimRef.current.curTo += prependedCount;
+          wheelZoomAnimRef.current.targetFrom += prependedCount;
+          wheelZoomAnimRef.current.targetTo += prependedCount;
+        }
+        if (scrollAnimRef.current) {
+          scrollAnimRef.current.startFrom += prependedCount;
+          scrollAnimRef.current.startTo += prependedCount;
+          scrollAnimRef.current.targetFrom += prependedCount;
+          scrollAnimRef.current.targetTo += prependedCount;
+        }
         const shifted = {
           from: prevRange.from + prependedCount,
           to: prevRange.to + prependedCount,
@@ -3942,10 +3989,12 @@ export const ChartWorkspace = React.memo(
         applyZoomRange(savedZoomRef.current.visibleBars * 1.35);
         return;
       }
-      const span = rng.to - rng.from;
-      const nextSpan = Math.max(4, Math.min(5000, span * 1.35));
+      const { minSpan, maxSpan } = getZoomSpanBounds();
+      const span = Math.max(minSpan, Math.min(maxSpan, rng.to - rng.from));
+      if (span >= maxSpan - 0.1) return;
+      const nextSpan = Math.max(minSpan, Math.min(maxSpan, span * 1.35));
       animateRangeTo(rng.to - nextSpan, rng.to, 210);
-    }, [animateRangeTo, applyZoomRange]);
+    }, [animateRangeTo, applyZoomRange, getZoomSpanBounds]);
 
     const handleNavZoomIn = useCallback(() => {
       const rng = chartRef.current?.timeScale().getVisibleLogicalRange();
@@ -3953,10 +4002,12 @@ export const ChartWorkspace = React.memo(
         applyZoomRange(Math.max(10, savedZoomRef.current.visibleBars * 0.72));
         return;
       }
-      const span = rng.to - rng.from;
-      const nextSpan = Math.max(10, Math.min(5000, span * 0.72));
+      const { minSpan, maxSpan } = getZoomSpanBounds();
+      const span = Math.max(minSpan, Math.min(maxSpan, rng.to - rng.from));
+      if (span <= Math.max(10, minSpan) + 0.05) return;
+      const nextSpan = Math.max(Math.max(10, minSpan), Math.min(maxSpan, span * 0.72));
       animateRangeTo(rng.to - nextSpan, rng.to, 210);
-    }, [animateRangeTo, applyZoomRange]);
+    }, [animateRangeTo, applyZoomRange, getZoomSpanBounds]);
 
     const handleNavScrollLeft = useCallback(() => {
       const rng = chartRef.current?.timeScale().getVisibleLogicalRange();

@@ -465,10 +465,11 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
   const [watchlistRatio, setWatchlistRatio] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem('tp_watchlist_ratio_v1'));
-      if (Number.isFinite(saved) && saved >= 22 && saved <= 76) return saved;
+      if (Number.isFinite(saved) && saved >= 14 && saved <= 86) return saved;
     } catch {}
     return 52;
   });
+  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const splitContainerRef = useRef<HTMLDivElement>(null);
   const detailsScrollRef = useRef<HTMLDivElement>(null);
   const technicalsRef = useRef<HTMLDivElement>(null);
@@ -601,21 +602,53 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
   const rowContextMenuRef = useRef<HTMLDivElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
-  const handleStartResizeSplit = (e: React.MouseEvent) => {
+  const handleStartResizeSplit = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
+    e.stopPropagation();
     const container = splitContainerRef.current;
     if (!container) return;
-    const rect = container.getBoundingClientRect();
-    const onMove = (ev: MouseEvent) => {
-      const pct = ((ev.clientY - rect.top) / rect.height) * 100;
-      setWatchlistRatio(Math.max(22, Math.min(76, pct)));
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'row-resize';
+    document.body.style.userSelect = 'none';
+    setIsDraggingSplit(true);
+
+    let rafId = 0;
+    let latestClientY = e.clientY;
+
+    const applyRatio = () => {
+      rafId = 0;
+      const rect = container.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const pct = ((latestClientY - rect.top) / rect.height) * 100;
+      setWatchlistRatio(Math.max(14, Math.min(86, pct)));
     };
+
+    const onMove = (ev: PointerEvent) => {
+      latestClientY = ev.clientY;
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(applyRatio);
+      }
+    };
+
     const onUp = () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      setIsDraggingSplit(false);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      window.removeEventListener('blur', onUp);
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    window.addEventListener('blur', onUp);
   };
 
   const activeList = useMemo(
@@ -1131,7 +1164,6 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
       {/* Main Right Sidebar Panel */}
       {visible && (
         <aside
-          ref={splitContainerRef}
           style={{ width: `${effectiveSidebarWidth}px` }}
           className="relative hidden lg:flex flex-col bg-[var(--bg-surface)] rounded-[4px] overflow-hidden h-full"
         >
@@ -1791,15 +1823,22 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                 })}
               </div>
 
-              {/* Watchlist Scrollable Rows with Drag & Drop (Resizable upper pane) */}
+              {/* Resizable Split Area: Watchlist Rows (Top) + Drag Divider + Symbol Details (Bottom) */}
               <div
-                style={{ flexBasis: `${watchlistRatio}%` }}
-                onDragOver={(e) => {
-                  if (dragSym) e.preventDefault();
-                }}
-                onDrop={handleDropToEnd}
-                className="min-h-[120px] grow-0 shrink-0 overflow-y-auto py-0.5"
+                ref={splitContainerRef}
+                className="flex-1 flex flex-col min-h-0 overflow-hidden"
               >
+                {/* Watchlist Scrollable Rows with Drag & Drop (Resizable upper pane) */}
+                <div
+                  style={{ height: `${watchlistRatio}%` }}
+                  onDragOver={(e) => {
+                    if (dragSym) e.preventDefault();
+                  }}
+                  onDrop={handleDropToEnd}
+                  className={`min-h-[64px] shrink-0 overflow-y-auto py-0.5 ${
+                    isDraggingSplit ? '' : 'transition-[height] duration-150 ease-out'
+                  }`}
+                >
                 {displayRows.length === 0 ? (
                   <div className="p-6 text-center space-y-2.5">
                     <div className="text-xs text-[var(--text-muted)]">
@@ -1957,18 +1996,36 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                 )}
               </div>
 
-              {/* Draggable Horizontal Split Handle between Watchlist & Symbol Details */}
-              <div
-                onMouseDown={handleStartResizeSplit}
-                title="Drag to resize Watchlist / Details"
-                className="h-[4px] shrink-0 bg-[var(--bg-gutter)] hover:bg-[var(--accent)]/40 cursor-row-resize transition-colors"
-              />
+                {/* Draggable Horizontal Split Handle between Watchlist & Symbol Details */}
+                <div
+                  onPointerDown={handleStartResizeSplit}
+                  onDoubleClick={() => setWatchlistRatio(52)}
+                  role="separator"
+                  aria-orientation="horizontal"
+                  aria-label="Resize Watchlist and Symbol Details"
+                  title="Drag to resize Watchlist / Details (Double-click to reset)"
+                  className={`group/split relative h-[5px] shrink-0 flex items-center justify-center cursor-row-resize select-none touch-none transition-colors ${
+                    isDraggingSplit
+                      ? 'bg-[var(--accent)]/25'
+                      : 'bg-[var(--bg-gutter)] hover:bg-[var(--accent)]/20'
+                  }`}
+                >
+                  {/* Generous invisible hit zone spanning the top edge of Details Box */}
+                  <span className="absolute -top-[5px] -bottom-[5px] inset-x-0 z-20 cursor-row-resize" />
+                  <span
+                    className={`relative z-30 h-[2px] rounded-full transition-all duration-150 ${
+                      isDraggingSplit
+                        ? 'w-12 bg-[var(--accent)]'
+                        : 'w-8 bg-[var(--text-muted)]/35 group-hover/split:w-12 group-hover/split:bg-[var(--accent)]'
+                    }`}
+                  />
+                </div>
 
-              {/* Bottom Scrollable Symbol Details Panel (Compact TradingView Match) */}
-              <div
-                ref={detailsScrollRef}
-                className="flex-1 min-h-0 overflow-y-auto px-3 pt-2 pb-3 bg-[var(--bg-surface)]"
-              >
+                {/* Bottom Scrollable Symbol Details Panel (Compact TradingView Match) */}
+                <div
+                  ref={detailsScrollRef}
+                  className="flex-1 min-h-[72px] overflow-y-auto px-3 pt-2 pb-3 bg-[var(--bg-surface)]"
+                >
                 {/* Sticky Header Row: Logo + Symbol | Grid, Notes, More */}
                 <div className="flex items-center justify-between mb-1.5">
                   <div className="flex items-center gap-2 min-w-0">
@@ -2102,6 +2159,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   candles={candles}
                   technicalsRef={technicalsRef}
                 />
+                </div>
               </div>
             </>
           )}
