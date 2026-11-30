@@ -386,7 +386,6 @@ export const ChartWorkspace = React.memo(
       chartType: ChartType;
       symbolSettings: ChartSettings['symbol'];
       scalesPlacement: 'left' | 'right';
-      autoScale: boolean;
       indicators: IndicatorConfig;
       isReplay: boolean;
       firstTime: number;
@@ -2583,6 +2582,10 @@ export const ChartWorkspace = React.memo(
         const relY = e.clientY - rect.top;
         const inPriceScale = placement === 'left' ? relX >= 0 && relX < scaleW : relX >= rect.width - scaleW && relX <= rect.width;
         if (inPriceScale && relY >= 0 && relY <= Math.max(1, rect.height - 26)) {
+          if (resetAutoRestoreTimerRef.current) {
+            window.clearTimeout(resetAutoRestoreTimerRef.current);
+            resetAutoRestoreTimerRef.current = null;
+          }
           draggingPriceScaleRef.current = true;
         }
       };
@@ -2844,6 +2847,11 @@ export const ChartWorkspace = React.memo(
         // Fallback to local formatting if an invalid timezone string is ever saved
       }
 
+      const curRightOpts = chart.priceScale('right').options();
+      const curLeftOpts = chart.priceScale('left').options();
+      const includeRightMode = curRightOpts.mode !== priceMode || (sc.autoScale && !curRightOpts.autoScale);
+      const includeLeftMode = curLeftOpts.mode !== priceMode || (sc.autoScale && !curLeftOpts.autoScale);
+
       chart.applyOptions({
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
@@ -2873,7 +2881,7 @@ export const ChartWorkspace = React.memo(
           autoScale: sc.autoScale,
           invertScale: sc.invertScale,
           minimumWidth: 66,
-          mode: priceMode,
+          ...(includeRightMode ? { mode: priceMode } : {}),
           scaleMargins: { top: marginTop, bottom: marginBottom },
         },
         leftPriceScale: {
@@ -2882,7 +2890,7 @@ export const ChartWorkspace = React.memo(
           autoScale: sc.autoScale,
           invertScale: sc.invertScale,
           minimumWidth: 66,
-          mode: priceMode,
+          ...(includeLeftMode ? { mode: priceMode } : {}),
           scaleMargins: { top: marginTop, bottom: marginBottom },
         },
         timeScale: {
@@ -3079,7 +3087,6 @@ export const ChartWorkspace = React.memo(
         chartType !== 'heikin' &&
         prevSnap.symbolSettings === chartSettings.symbol &&
         prevSnap.scalesPlacement === chartSettings.scales.scalesPlacement &&
-        prevSnap.autoScale === chartSettings.scales.autoScale &&
         prevSnap.indicators === indicators &&
         !isReplayMode &&
         !prevSnap.isReplay &&
@@ -3531,9 +3538,11 @@ export const ChartWorkspace = React.memo(
         wheelZoomAnimRef.current = null;
         hoverBarTimeRef.current = null;
         hoverBarIdxRef.current = null;
-        chart
-          .priceScale(chartSettings.scales.scalesPlacement)
-          .applyOptions({ autoScale: chartSettings.scales.autoScale });
+        const psSwitch = chart.priceScale(chartSettings.scales.scalesPlacement);
+        psSwitch.applyOptions({
+          autoScale: chartSettingsRef.current.scales.autoScale,
+          ...(chartSettingsRef.current.scales.autoScale ? { mode: psSwitch.options().mode } : {}),
+        });
 
         // Always carry over the exact current zoom density & horizontal candle position across EVERY coin!
         const chosenZoom = savedZoomRef.current;
@@ -3627,7 +3636,6 @@ export const ChartWorkspace = React.memo(
         chartType,
         symbolSettings: chartSettings.symbol,
         scalesPlacement: chartSettings.scales.scalesPlacement,
-        autoScale: chartSettings.scales.autoScale,
         indicators,
         isReplay: isReplayMode,
         firstTime: effectiveCandles[0].time,
@@ -3641,7 +3649,6 @@ export const ChartWorkspace = React.memo(
       isReplayMode,
       chartSettings.symbol,
       chartSettings.scales.scalesPlacement,
-      chartSettings.scales.autoScale,
       effectiveCandles,
       effectiveVolumes,
       indicators,
@@ -4104,7 +4111,8 @@ export const ChartWorkspace = React.memo(
       const chart = chartRef.current;
       if (chart) {
         // Fit candles cleanly in view once; if Auto was turned OFF, keep Auto OFF afterwards
-        chart.priceScale(placement).applyOptions({ autoScale: true });
+        const ps = chart.priceScale(placement);
+        ps.applyOptions({ autoScale: true, mode: ps.options().mode });
       }
       const marginRight = chartSettingsRef.current.canvas.marginRightBars ?? 10;
       const resetBars = getResetVisibleBars();
@@ -4133,9 +4141,8 @@ export const ChartWorkspace = React.memo(
         const chart = chartRef.current;
         if (mode === 'auto') {
           if (chart) {
-            chart
-              .priceScale(chartSettings.scales.scalesPlacement)
-              .applyOptions({ autoScale: true });
+            const ps = chart.priceScale(chartSettings.scales.scalesPlacement);
+            ps.applyOptions({ autoScale: true, mode: ps.options().mode });
           }
           return;
         }
