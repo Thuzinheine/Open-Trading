@@ -80,6 +80,7 @@ import { DrawingSettingsModal, SettingsTab } from './components/DrawingSettingsM
 import { ChartSettingsModal } from './components/ChartSettingsModal';
 import { IndicatorSettingsModal } from './components/IndicatorSettingsModal';
 import { FLAG_COLORS } from './components/CoinLogo';
+import { tickerStore } from './utils/tickerStore';
 
 interface RawTicker24h {
   symbol: string;
@@ -190,9 +191,6 @@ export default function App() {
   const [candleCloseMs, setCandleCloseMs] = useState<number>(0);
   const [loadingText, setLoadingText] = useState<string | null>(null);
   const [wsStatus, setWsStatus] = useState<'live' | 'connecting' | 'error'>('connecting');
-
-  // Tickers map
-  const [tickerMap, setTickerMap] = useState<Record<string, TickerData>>({});
 
   // Drawing tools state
   const [activeTool, setActiveTool] = useState<DrawingTool>('cursor');
@@ -509,27 +507,23 @@ export default function App() {
     }
   }, []);
 
-  // Sync a sub-second live trade tick into both the active candle and tickerMap in lockstep
+  // Sync a sub-second live trade tick into both the active candle and tickerStore in lockstep
   const applyLiveTradePrice = useCallback(
     (sym: string, price: number) => {
       if (!Number.isFinite(price) || price <= 0) return;
 
-      setTickerMap((prev) => {
-        const cur = prev[sym];
+      tickerStore.setTicker(sym, (cur) => {
         if (!cur) {
           return {
-            ...prev,
-            [sym]: {
-              symbol: sym,
-              last: price,
-              chg: 0,
-              pct: 0,
-              high: price,
-              low: price,
-              vol: 0,
-              baseVol: 0,
-              prevLast: price,
-            },
+            symbol: sym,
+            last: price,
+            chg: 0,
+            pct: 0,
+            high: price,
+            low: price,
+            vol: 0,
+            baseVol: 0,
+            prevLast: price,
           };
         }
         const dailyOpen =
@@ -539,17 +533,14 @@ export default function App() {
         const chg = dailyOpen > 0 ? price - dailyOpen : cur.chg;
         const pct = dailyOpen > 0 ? (chg / dailyOpen) * 100 : cur.pct;
         return {
-          ...prev,
-          [sym]: {
-            ...cur,
-            last: price,
-            chg,
-            pct,
-            dailyOpen: dailyOpen > 0 ? dailyOpen : cur.dailyOpen,
-            high: cur.high > 0 ? Math.max(cur.high, price) : price,
-            low: cur.low > 0 ? Math.min(cur.low, price) : price,
-            prevLast: price !== cur.last ? cur.last : cur.prevLast,
-          },
+          ...cur,
+          last: price,
+          chg,
+          pct,
+          dailyOpen: dailyOpen > 0 ? dailyOpen : cur.dailyOpen,
+          high: cur.high > 0 ? Math.max(cur.high, price) : price,
+          low: cur.low > 0 ? Math.min(cur.low, price) : price,
+          prevLast: price !== cur.last ? cur.last : cur.prevLast,
         };
       });
 
@@ -627,24 +618,24 @@ export default function App() {
       const latestBar = incomingCandles[incomingCandles.length - 1];
       if (closeTimeMs > 0) setCandleCloseMs(closeTimeMs);
 
-      setTickerMap((prev) => {
-        const cur = prev[sym];
-        if (!cur) return prev;
+      tickerStore.setTicker(sym, (cur) => {
+        if (!cur) return cur;
         const price = latestBar.close;
-        const open24h = cur.last - cur.chg;
-        const chg = open24h > 0 ? price - open24h : cur.chg;
-        const pct = open24h > 0 ? (chg / open24h) * 100 : cur.pct;
+        const dailyOpen =
+          dailyOpenMapRef.current[sym] ??
+          cur.dailyOpen ??
+          (cur.last - cur.chg > 0 ? cur.last - cur.chg : 0);
+        const chg = dailyOpen > 0 ? price - dailyOpen : cur.chg;
+        const pct = dailyOpen > 0 ? (chg / dailyOpen) * 100 : cur.pct;
         return {
-          ...prev,
-          [sym]: {
-            ...cur,
-            last: price,
-            chg,
-            pct,
-            high: cur.high > 0 ? Math.max(cur.high, price) : price,
-            low: cur.low > 0 ? Math.min(cur.low, price) : price,
-            prevLast: price !== cur.last ? cur.last : cur.prevLast,
-          },
+          ...cur,
+          last: price,
+          chg,
+          pct,
+          dailyOpen: dailyOpen > 0 ? dailyOpen : cur.dailyOpen,
+          high: cur.high > 0 ? Math.max(cur.high, price) : price,
+          low: cur.low > 0 ? Math.min(cur.low, price) : price,
+          prevLast: price !== cur.last ? cur.last : cur.prevLast,
         };
       });
 
@@ -1078,38 +1069,36 @@ export default function App() {
         const serverNow = getBinanceServerNow();
         lastWatchlistTickMsRef.current = Date.now();
         dailySessionUtcDayRef.current = new Date(serverNow).toISOString().slice(0, 10);
-        setTickerMap((prev) => {
-          const next = { ...prev };
-          data.forEach((t) => {
-            const last = parseFloat(t.lastPrice);
-            if (!Number.isFinite(last)) return;
-            const openVal = t.openPrice !== undefined ? parseFloat(t.openPrice) : NaN;
-            const dailyOpen = Number.isFinite(openVal) && openVal > 0 ? openVal : undefined;
-            if (dailyOpen !== undefined) {
-              dailyOpenMapRef.current[t.symbol] = dailyOpen;
-            }
-            const chg =
-              dailyOpen !== undefined ? last - dailyOpen : parseFloat(t.priceChange);
-            const pct =
-              dailyOpen !== undefined && dailyOpen > 0
-                ? (chg / dailyOpen) * 100
-                : parseFloat(t.priceChangePercent);
-            const old = prev[t.symbol];
-            next[t.symbol] = {
-              symbol: t.symbol,
-              last,
-              chg,
-              pct,
-              high: parseFloat(t.highPrice),
-              low: parseFloat(t.lowPrice),
-              vol: parseFloat(t.quoteVolume),
-              baseVol: parseFloat(t.volume),
-              dailyOpen: dailyOpen ?? old?.dailyOpen,
-              prevLast: old && old.last !== last ? old.last : old?.prevLast,
-            };
-          });
-          return next;
+        const updates: Record<string, TickerData> = {};
+        data.forEach((t) => {
+          const last = parseFloat(t.lastPrice);
+          if (!Number.isFinite(last)) return;
+          const openVal = t.openPrice !== undefined ? parseFloat(t.openPrice) : NaN;
+          const dailyOpen = Number.isFinite(openVal) && openVal > 0 ? openVal : undefined;
+          if (dailyOpen !== undefined) {
+            dailyOpenMapRef.current[t.symbol] = dailyOpen;
+          }
+          const chg =
+            dailyOpen !== undefined ? last - dailyOpen : parseFloat(t.priceChange);
+          const pct =
+            dailyOpen !== undefined && dailyOpen > 0
+              ? (chg / dailyOpen) * 100
+              : parseFloat(t.priceChangePercent);
+          const old = tickerStore.get(t.symbol);
+          updates[t.symbol] = {
+            symbol: t.symbol,
+            last,
+            chg,
+            pct,
+            high: parseFloat(t.highPrice),
+            low: parseFloat(t.lowPrice),
+            vol: parseFloat(t.quoteVolume),
+            baseVol: parseFloat(t.volume),
+            dailyOpen: dailyOpen ?? old?.dailyOpen,
+            prevLast: old && old.last !== last ? old.last : old?.prevLast,
+          };
         });
+        tickerStore.batchSetTickers(updates);
       }
     } catch {
       // ignore transient network blip
@@ -1139,8 +1128,7 @@ export default function App() {
           if (!Number.isFinite(last)) return;
           lastWatchlistTickMsRef.current = Date.now();
 
-          setTickerMap((prev) => {
-            const old = prev[d.s];
+          tickerStore.setTicker(d.s, (old) => {
             const dailyOpen = dailyOpenMapRef.current[d.s] ?? old?.dailyOpen;
             const chg =
               dailyOpen !== undefined && dailyOpen > 0
@@ -1151,19 +1139,16 @@ export default function App() {
                 ? (chg / dailyOpen) * 100
                 : parseFloat(d.P);
             return {
-              ...prev,
-              [d.s]: {
-                symbol: d.s,
-                last,
-                chg,
-                pct,
-                high: parseFloat(d.h),
-                low: parseFloat(d.l),
-                vol: parseFloat(d.q),
-                baseVol: parseFloat(d.v),
-                dailyOpen,
-                prevLast: old && old.last !== last ? old.last : old?.prevLast,
-              },
+              symbol: d.s,
+              last,
+              chg,
+              pct,
+              high: parseFloat(d.h),
+              low: parseFloat(d.l),
+              vol: parseFloat(d.q),
+              baseVol: parseFloat(d.v),
+              dailyOpen,
+              prevLast: old && old.last !== last ? old.last : old?.prevLast,
             };
           });
 
@@ -1994,123 +1979,143 @@ export default function App() {
     );
   }, [activeWatchlist?.id, currentSymbol, handleUpdateWatchlistItems]);
 
-  const handleSelectFromSearch = (sym: string) => {
-    if (!watchlist.some((w) => w.sym === sym)) {
-      handleToggleWatchlist(sym);
-    }
-    loadSymbolChart(sym, interval);
-  };
+  const handleSelectFromSearch = useCallback(
+    (sym: string) => {
+      if (!watchlist.some((w) => w.sym === sym)) {
+        handleToggleWatchlist(sym);
+      }
+      loadSymbolChart(sym, intervalRef.current);
+    },
+    [watchlist, handleToggleWatchlist, loadSymbolChart]
+  );
 
-  const handleCreateAlert = (
-    price: number,
-    condition: 'above' | 'below' | 'crossing',
-    note: string
-  ) => {
-    const newAlert: PriceAlert = {
-      id: `al-${Date.now()}`,
-      symbol: currentSymbol,
-      price,
-      condition,
-      note,
-      active: true,
-      createdAt: Date.now(),
-    };
-    setAlerts((prev) => [newAlert, ...prev]);
-    pushToast(
-      `Alert Created: ${currentSymbol}`,
-      `${condition === 'above' ? 'Crossing Up' : condition === 'below' ? 'Crossing Down' : 'Crossing'} $${fmtPrice(price)}`,
-      'info'
-    );
-  };
-
-  const handlePlacePaperOrder = (params: {
-    side: 'BUY' | 'SELL';
-    orderType: 'MARKET' | 'LIMIT';
-    qty: number;
-    limitPrice?: number;
-    takeProfit?: number;
-    stopLoss?: number;
-  }) => {
-    const lastPrice = candles[candles.length - 1]?.close || tickerMap[currentSymbol]?.last || 0;
-    if (!lastPrice) return;
-
-    if (params.orderType === 'LIMIT' && params.limitPrice) {
-      setPaperAccount((prev) => ({
-        ...prev,
-        limitOrders: [
-          {
-            id: `ord-${Date.now()}`,
-            symbol: currentSymbol,
-            side: params.side,
-            qty: params.qty,
-            limitPrice: params.limitPrice!,
-            takeProfit: params.takeProfit,
-            stopLoss: params.stopLoss,
-            createdAt: Date.now(),
-          },
-          ...prev.limitOrders,
-        ],
-      }));
+  const handleCreateAlert = useCallback(
+    (price: number, condition: 'above' | 'below' | 'crossing', note: string) => {
+      const sym = currentSymbolRef.current;
+      const newAlert: PriceAlert = {
+        id: `al-${Date.now()}`,
+        symbol: sym,
+        price,
+        condition,
+        note,
+        active: true,
+        createdAt: Date.now(),
+      };
+      setAlerts((prev) => [newAlert, ...prev]);
       pushToast(
-        `Limit Order Placed: ${params.side} ${params.qty} ${currentSymbol}`,
-        `Target @ $${fmtPrice(params.limitPrice)}`,
+        `Alert Created: ${sym}`,
+        `${condition === 'above' ? 'Crossing Up' : condition === 'below' ? 'Crossing Down' : 'Crossing'} $${fmtPrice(price)}`,
         'info'
       );
-      return;
-    }
+    },
+    [pushToast]
+  );
 
-    setPaperAccount((prev) => ({
-      ...prev,
-      positions: [
-        {
-          id: `pos-${Date.now()}`,
-          symbol: currentSymbol,
-          side: params.side,
-          qty: params.qty,
-          entryPrice: lastPrice,
-          takeProfit: params.takeProfit,
-          stopLoss: params.stopLoss,
-          openedAt: Date.now(),
-        },
-        ...prev.positions,
-      ],
-    }));
-    const tradeCfg = chartSettingsRef.current.trading;
-    if (tradeCfg.executionSound) {
-      playAlertChime(tradeCfg.executionSoundVolume / 100);
-    }
-    if (!tradeCfg.onlyRejectionNotifications) {
-      pushToast(
-        `Position Opened: ${params.side === 'BUY' ? 'LONG' : 'SHORT'} ${params.qty} ${currentSymbol}`,
-        `Entry @ $${fmtPrice(lastPrice)}`,
-        'success'
-      );
-    }
-  };
+  const handlePlacePaperOrder = useCallback(
+    (params: {
+      side: 'BUY' | 'SELL';
+      orderType: 'MARKET' | 'LIMIT';
+      qty: number;
+      limitPrice?: number;
+      takeProfit?: number;
+      stopLoss?: number;
+    }) => {
+      const sym = currentSymbolRef.current;
+      const lastPrice =
+        candlesRef.current[candlesRef.current.length - 1]?.close ||
+        tickerStore.get(sym)?.last ||
+        0;
+      if (!lastPrice) return;
 
-  const handleQuickOrder = (side: 'BUY' | 'SELL') => {
-    if (!chartSettings.trading.oneClickTrading) {
-      setIsTradeOpen(true);
-      return;
-    }
-    const lastPrice = candles[candles.length - 1]?.close || tickerMap[currentSymbol]?.last || 0;
-    if (!lastPrice) return;
-    const rawQty = 1000 / lastPrice;
-    const qty = rawQty >= 10 ? Math.round(rawQty) : parseFloat(rawQty.toFixed(4));
-    handlePlacePaperOrder({ side, orderType: 'MARKET', qty: Math.max(qty, 0.0001) });
-  };
+      if (params.orderType === 'LIMIT' && params.limitPrice) {
+        setPaperAccount((prev) => ({
+          ...prev,
+          limitOrders: [
+            {
+              id: `ord-${Date.now()}`,
+              symbol: sym,
+              side: params.side,
+              qty: params.qty,
+              limitPrice: params.limitPrice!,
+              takeProfit: params.takeProfit,
+              stopLoss: params.stopLoss,
+              createdAt: Date.now(),
+            },
+            ...prev.limitOrders,
+          ],
+        }));
+        pushToast(
+          `Limit Order Placed: ${params.side} ${params.qty} ${sym}`,
+          `Target @ $${fmtPrice(params.limitPrice)}`,
+          'info'
+        );
+        return;
+      }
 
-  const handleQuickLimitOrder = (side: 'BUY' | 'SELL', limitPrice: number) => {
-    if (!limitPrice || limitPrice <= 0) return;
-    const rawQty = 1000 / limitPrice;
-    const qty = rawQty >= 10 ? Math.round(rawQty) : parseFloat(rawQty.toFixed(4));
-    handlePlacePaperOrder({
-      side,
-      orderType: 'LIMIT',
-      qty: Math.max(qty, 0.0001),
-      limitPrice,
-    });
-  };
+      setPaperAccount((prev) => ({
+        ...prev,
+        positions: [
+          {
+            id: `pos-${Date.now()}`,
+            symbol: sym,
+            side: params.side,
+            qty: params.qty,
+            entryPrice: lastPrice,
+            takeProfit: params.takeProfit,
+            stopLoss: params.stopLoss,
+            openedAt: Date.now(),
+          },
+          ...prev.positions,
+        ],
+      }));
+      const tradeCfg = chartSettingsRef.current.trading;
+      if (tradeCfg.executionSound) {
+        playAlertChime(tradeCfg.executionSoundVolume / 100);
+      }
+      if (!tradeCfg.onlyRejectionNotifications) {
+        pushToast(
+          `Position Opened: ${params.side === 'BUY' ? 'LONG' : 'SHORT'} ${params.qty} ${sym}`,
+          `Entry @ $${fmtPrice(lastPrice)}`,
+          'success'
+        );
+      }
+    },
+    [pushToast]
+  );
+
+  const handleQuickOrder = useCallback(
+    (side: 'BUY' | 'SELL') => {
+      if (!chartSettingsRef.current.trading.oneClickTrading) {
+        setIsTradeOpen(true);
+        return;
+      }
+      const sym = currentSymbolRef.current;
+      const lastPrice =
+        candlesRef.current[candlesRef.current.length - 1]?.close ||
+        tickerStore.get(sym)?.last ||
+        0;
+      if (!lastPrice) return;
+      const rawQty = 1000 / lastPrice;
+      const qty = rawQty >= 10 ? Math.round(rawQty) : parseFloat(rawQty.toFixed(4));
+      handlePlacePaperOrder({ side, orderType: 'MARKET', qty: Math.max(qty, 0.0001) });
+    },
+    [handlePlacePaperOrder]
+  );
+
+  const handleQuickLimitOrder = useCallback(
+    (side: 'BUY' | 'SELL', limitPrice: number) => {
+      if (!limitPrice || limitPrice <= 0) return;
+      const rawQty = 1000 / limitPrice;
+      const qty = rawQty >= 10 ? Math.round(rawQty) : parseFloat(rawQty.toFixed(4));
+      handlePlacePaperOrder({
+        side,
+        orderType: 'LIMIT',
+        qty: Math.max(qty, 0.0001),
+        limitPrice,
+      });
+    },
+    [handlePlacePaperOrder]
+  );
 
   const handleOpenAlertAtPrice = useCallback((price: number) => {
     setAlertPrefill({ price, note: '' });
@@ -2153,74 +2158,111 @@ export default function App() {
     setIndicatorTemplates((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const handleClosePosition = (id: string) => {
-    setPaperAccount((prev) => {
-      const pos = prev.positions.find((p) => p.id === id);
-      if (!pos) return prev;
-      const exitPrice =
-        tickerMap[pos.symbol]?.last ||
-        (pos.symbol === currentSymbol ? candles[candles.length - 1]?.close : pos.entryPrice) ||
-        pos.entryPrice;
-      const pnl =
-        (pos.side === 'BUY' ? exitPrice - pos.entryPrice : pos.entryPrice - exitPrice) * pos.qty;
-      pushToast(
-        `Position Closed: ${pos.symbol}`,
-        `P&L: ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`,
-        pnl >= 0 ? 'success' : 'danger'
-      );
-      return {
-        ...prev,
-        balance: prev.balance + pnl,
-        realizedPnl: prev.realizedPnl + pnl,
-        positions: prev.positions.filter((p) => p.id !== id),
-        history: [
-          {
-            id: `hist-${Date.now()}`,
-            symbol: pos.symbol,
-            side: pos.side,
-            qty: pos.qty,
-            entryPrice: pos.entryPrice,
-            exitPrice,
-            pnl,
-            reason: 'Manual' as const,
-            closedAt: Date.now(),
-          },
-          ...prev.history,
-        ].slice(0, 100),
-      };
-    });
-  };
+  const handleClosePosition = useCallback(
+    (id: string) => {
+      setPaperAccount((prev) => {
+        const pos = prev.positions.find((p) => p.id === id);
+        if (!pos) return prev;
+        const sym = currentSymbolRef.current;
+        const exitPrice =
+          tickerStore.get(pos.symbol)?.last ||
+          (pos.symbol === sym
+            ? candlesRef.current[candlesRef.current.length - 1]?.close
+            : pos.entryPrice) ||
+          pos.entryPrice;
+        const pnl =
+          (pos.side === 'BUY' ? exitPrice - pos.entryPrice : pos.entryPrice - exitPrice) * pos.qty;
+        pushToast(
+          `Position Closed: ${pos.symbol}`,
+          `P&L: ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`,
+          pnl >= 0 ? 'success' : 'danger'
+        );
+        return {
+          ...prev,
+          balance: prev.balance + pnl,
+          realizedPnl: prev.realizedPnl + pnl,
+          positions: prev.positions.filter((p) => p.id !== id),
+          history: [
+            {
+              id: `hist-${Date.now()}`,
+              symbol: pos.symbol,
+              side: pos.side,
+              qty: pos.qty,
+              entryPrice: pos.entryPrice,
+              exitPrice,
+              pnl,
+              reason: 'Manual' as const,
+              closedAt: Date.now(),
+            },
+            ...prev.history,
+          ].slice(0, 100),
+        };
+      });
+    },
+    [pushToast]
+  );
 
-  const handleToggleReplay = () => {
-    if (isReplayMode) {
+  const handleToggleReplay = useCallback(() => {
+    if (isReplayRef.current) {
       setIsReplayMode(false);
       setIsReplayPlaying(false);
     } else {
-      if (candles.length < 30) return;
-      setReplayIndex(Math.max(25, candles.length - 60));
+      if (candlesRef.current.length < 30) return;
+      setReplayIndex(Math.max(25, candlesRef.current.length - 60));
       setIsReplayMode(true);
       setIsReplayPlaying(false);
       pushToast('Bar Replay Active', 'Use Play, +1 step, or the scrubber to test setups.', 'info');
     }
-  };
+  }, [pushToast]);
 
-  const symbolMeta = watchlist.find((w) => w.sym === currentSymbol) || {
-    sym: currentSymbol,
-    name: `${currentSymbol.replace('USDT', '')} / TetherUS`,
-    color: '#2962ff',
-    letter: currentSymbol[0] || 'C',
-  };
+  const symbolMeta = useMemo(
+    () =>
+      watchlist.find((w) => w.sym === currentSymbol) || {
+        sym: currentSymbol,
+        name: `${currentSymbol.replace('USDT', '')} / TetherUS`,
+        color: '#2962ff',
+        letter: currentSymbol[0] || 'C',
+      },
+    [watchlist, currentSymbol]
+  );
+
+  const chartSymbolMeta = useMemo(
+    () =>
+      watchlist.find((w) => w.sym === chartDataMeta.sym) || {
+        sym: chartDataMeta.sym,
+        name: `${chartDataMeta.sym.replace('USDT', '')} / TetherUS`,
+        color: '#2962ff',
+        letter: chartDataMeta.sym[0] || 'C',
+      },
+    [watchlist, chartDataMeta.sym]
+  );
 
   const currentPrice =
     (chartDataMeta.sym === currentSymbol ? candles[candles.length - 1]?.close : undefined) ||
-    tickerMap[currentSymbol]?.last ||
+    tickerStore.get(currentSymbol)?.last ||
     0;
 
-  // Live browser tab title synced with active symbol & real-time price
+  // Live browser tab title synced with active symbol & real-time price (throttled via tickerStore)
   useEffect(() => {
-    if (currentPrice > 0) {
-      document.title = `${currentSymbol} ${fmtPrice(currentPrice)} · TradePulse`;
-    }
+    const updateTitle = (price: number) => {
+      if (price > 0) {
+        document.title = `${currentSymbol} ${fmtPrice(price)} · TradePulse`;
+      }
+    };
+    updateTitle(currentPrice);
+    let timer: number | null = null;
+    const unsub = tickerStore.subscribeSymbol(currentSymbol, () => {
+      if (timer !== null) return;
+      timer = window.setTimeout(() => {
+        timer = null;
+        const t = tickerStore.get(currentSymbol);
+        if (t?.last) updateTitle(t.last);
+      }, 450);
+    });
+    return () => {
+      unsub();
+      if (timer !== null) window.clearTimeout(timer);
+    };
   }, [currentSymbol, currentPrice]);
 
   const avgVolume30d = useMemo(() => {
@@ -2236,6 +2278,115 @@ export default function App() {
     indicators.rsi.enabled,
   ].filter(Boolean).length;
 
+  // Stabilized callbacks for React.memo children
+  const handleIntervalChange = useCallback(
+    (tf: Timeframe) => loadSymbolChart(currentSymRef.current, tf),
+    [loadSymbolChart]
+  );
+  const handlePrefetchInterval = useCallback(
+    (tf: Timeframe) => prefetchChart(currentSymRef.current, tf),
+    [prefetchChart]
+  );
+  const handleOpenIndicators = useCallback(() => setIndicatorsOpen(true), []);
+  const handleOpenSearch = useCallback(() => setSearchOpen(true), []);
+  const handleOpenAlertModalDefault = useCallback(() => {
+    setAlertPrefill(null);
+    setAlertModalOpen(true);
+  }, []);
+  const handleSnapshotTopBar = useCallback(
+    (action: SnapshotAction) => void handleSnapshotAction(action),
+    [handleSnapshotAction]
+  );
+  const handleToggleRightPanel = useCallback(() => setRightVisible((v) => !v), []);
+  const handleSaveWorkspace = useCallback(() => {
+    saveWatchlistCollections(watchlists);
+    saveChartSettings(chartSettingsRef.current);
+    saveIndicators(indicatorsRef.current);
+    saveAllDrawings(drawingsMapRef.current);
+    pushToast('Workspace Saved', 'Chart layout, drawings, and watchlists saved.', 'success');
+  }, [watchlists, pushToast]);
+  const handleToggleTrade = useCallback(() => setIsTradeOpen((v) => !v), []);
+  const handleCloseTrade = useCallback(() => setIsTradeOpen(false), []);
+  const handleOpenSettingsDefault = useCallback(
+    () => handleOpenChartSettings('symbol'),
+    [handleOpenChartSettings]
+  );
+  const handleOpenSidebarSettings = useCallback(
+    (tab?: 'symbol' | 'events') => handleOpenChartSettings(tab || 'symbol'),
+    [handleOpenChartSettings]
+  );
+  const handleToggleTheme = useCallback(() => setIsDarkMode((d) => !d), []);
+  const handleToggleSnapToIndicators = useCallback(() => setSnapToIndicators((v) => !v), []);
+  const handleToggleStayInDrawingMode = useCallback(() => setStayInDrawingMode((v) => !v), []);
+  const handleDeleteSelectedDrawing = useCallback(() => {
+    if (!selectedDrawingId) return;
+    const sym = currentSymbolRef.current;
+    const target = (drawingsMapRef.current[sym] || []).find((d) => d.id === selectedDrawingId);
+    if (target?.locked) return;
+    handleDeleteDrawing(selectedDrawingId);
+  }, [selectedDrawingId, handleDeleteDrawing]);
+  const handleZoomOut = useCallback(() => chartWorkspaceRef.current?.zoomOut(), []);
+  const handleRequestOlderHistory = useCallback(() => {
+    void prependOlderCandles();
+  }, [prependOlderCandles]);
+  const handleDeleteAlert = useCallback(
+    (id: string) => setAlerts((prev) => prev.filter((a) => a.id !== id)),
+    []
+  );
+  const handleUpdateAlertPrice = useCallback(
+    (id: string, newPrice: number) =>
+      setAlerts((prev) =>
+        prev.map((a) =>
+          a.id === id ? { ...a, price: newPrice, active: true, triggeredAt: undefined } : a
+        )
+      ),
+    []
+  );
+  const handleToggleAlert = useCallback(
+    (id: string) =>
+      setAlerts((prev) =>
+        prev.map((a) =>
+          a.id === id ? { ...a, active: !a.active, triggeredAt: undefined } : a
+        )
+      ),
+    []
+  );
+  const handleReplayIndexChange = useCallback((idx: number) => setReplayIndex(idx), []);
+  const handleToggleReplayPlay = useCallback(() => setIsReplayPlaying((p) => !p), []);
+  const handleReplayStep = useCallback(
+    () => setReplayIndex((idx) => Math.min(candlesRef.current.length, idx + 1)),
+    []
+  );
+  const handleExitReplay = useCallback(() => {
+    setIsReplayMode(false);
+    setIsReplayPlaying(false);
+  }, []);
+  const handleCancelLimitOrder = useCallback(
+    (id: string) =>
+      setPaperAccount((prev) => ({
+        ...prev,
+        limitOrders: prev.limitOrders.filter((o) => o.id !== id),
+      })),
+    []
+  );
+  const handleResetAccount = useCallback(() => {
+    setPaperAccount(DEFAULT_PAPER_ACCOUNT);
+    pushToast('Paper Account Reset', 'Virtual balance restored to $100,000.00', 'info');
+  }, [pushToast]);
+  const handleSelectSidebarSymbol = useCallback(
+    (sym: string) => loadSymbolChart(sym, intervalRef.current),
+    [loadSymbolChart]
+  );
+  const handlePrefetchSidebarSymbol = useCallback(
+    (sym: string) => prefetchChart(sym, intervalRef.current),
+    [prefetchChart]
+  );
+  const handleSaveSymbolNote = useCallback(
+    (sym: string, text: string) => setSymbolNotes((prev) => ({ ...prev, [sym]: text })),
+    []
+  );
+  const handleCloseSearch = useCallback(() => setSearchOpen(false), []);
+
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col gap-[4px] bg-[var(--bg-gutter)] text-[var(--text-main)]">
       {/* Top Toolbar */}
@@ -2243,17 +2394,14 @@ export default function App() {
         currentSymbol={currentSymbol}
         symbolMeta={symbolMeta}
         interval={interval}
-        onIntervalChange={(tf) => loadSymbolChart(currentSymbol, tf)}
-        onPrefetchInterval={(tf) => prefetchChart(currentSymbol, tf)}
+        onIntervalChange={handleIntervalChange}
+        onPrefetchInterval={handlePrefetchInterval}
         chartType={chartType}
         onChartTypeChange={handleChangeChartType}
         activeIndicatorCount={activeIndicatorCount}
-        onOpenIndicators={() => setIndicatorsOpen(true)}
-        onOpenSearch={() => setSearchOpen(true)}
-        onOpenAlertModal={() => {
-          setAlertPrefill(null);
-          setAlertModalOpen(true);
-        }}
+        onOpenIndicators={handleOpenIndicators}
+        onOpenSearch={handleOpenSearch}
+        onOpenAlertModal={handleOpenAlertModalDefault}
         isReplayMode={isReplayMode}
         onToggleReplay={handleToggleReplay}
         canUndo={currentHistory.past.length > 0}
@@ -2261,21 +2409,15 @@ export default function App() {
         onUndo={handleUndo}
         onRedo={handleRedo}
         barCount={candles.length}
-        onSnapshot={(action) => void handleSnapshotAction(action)}
-        onToggleRightPanel={() => setRightVisible((v) => !v)}
-        onSaveWorkspace={() => {
-          saveWatchlistCollections(watchlists);
-          saveChartSettings(chartSettings);
-          saveIndicators(indicators);
-          saveAllDrawings(drawingsMap);
-          pushToast('Workspace Saved', 'Chart layout, drawings, and watchlists saved.', 'success');
-        }}
+        onSnapshot={handleSnapshotTopBar}
+        onToggleRightPanel={handleToggleRightPanel}
+        onSaveWorkspace={handleSaveWorkspace}
         isTradeOpen={isTradeOpen}
         openPositionsCount={paperAccount.positions.length}
-        onToggleTrade={() => setIsTradeOpen((v) => !v)}
-        onOpenSettings={() => handleOpenChartSettings('symbol')}
+        onToggleTrade={handleToggleTrade}
+        onOpenSettings={handleOpenSettingsDefault}
         isDarkMode={isDarkMode}
-        onToggleTheme={() => setIsDarkMode((d) => !d)}
+        onToggleTheme={handleToggleTheme}
       />
 
       {/* Main Workspace Row (Exact 4px TradingView Gutters + Crisp Panels) */}
@@ -2289,24 +2431,19 @@ export default function App() {
           magnetMode={magnetMode}
           onChangeMagnetMode={setMagnetMode}
           snapToIndicators={snapToIndicators}
-          onToggleSnapToIndicators={() => setSnapToIndicators((v) => !v)}
+          onToggleSnapToIndicators={handleToggleSnapToIndicators}
           stayInDrawingMode={stayInDrawingMode}
-          onToggleStayInDrawingMode={() => setStayInDrawingMode((v) => !v)}
+          onToggleStayInDrawingMode={handleToggleStayInDrawingMode}
           lockDrawings={lockDrawings}
           onToggleLockDrawings={handleToggleLockDrawings}
           drawingsHidden={drawingsHidden}
           onToggleHideDrawings={handleToggleHideDrawings}
           drawingsCount={currentDrawings.length}
           selectedDrawingId={selectedDrawingId}
-          onDeleteSelectedDrawing={() => {
-            if (!selectedDrawingId) return;
-            const target = currentDrawings.find((d) => d.id === selectedDrawingId);
-            if (target?.locked) return;
-            handleDeleteDrawing(selectedDrawingId);
-          }}
+          onDeleteSelectedDrawing={handleDeleteSelectedDrawing}
           onClearDrawings={handleClearDrawings}
-          onZoomOut={() => chartWorkspaceRef.current?.zoomOut()}
-          onOpenIndicators={() => setIndicatorsOpen(true)}
+          onZoomOut={handleZoomOut}
+          onOpenIndicators={handleOpenIndicators}
         />
 
         {/* Center Chart + Bottom Paper Trade Drawer */}
@@ -2314,15 +2451,7 @@ export default function App() {
           <ChartWorkspace
             ref={chartWorkspaceRef}
             symbol={chartDataMeta.sym}
-            symbolMeta={
-              watchlist.find((w) => w.sym === chartDataMeta.sym) || {
-                sym: chartDataMeta.sym,
-                name: `${chartDataMeta.sym.replace('USDT', '')} / TetherUS`,
-                color: '#2962ff',
-                letter: chartDataMeta.sym[0] || 'C',
-              }
-            }
-            tickerData={tickerMap[chartDataMeta.sym]}
+            symbolMeta={chartSymbolMeta}
             interval={chartDataMeta.tf}
             chartType={chartType}
             isDarkMode={isDarkMode}
@@ -2334,8 +2463,8 @@ export default function App() {
             onOpenAlertAtPrice={handleOpenAlertAtPrice}
             onToggleSymbolFlag={handleToggleCurrentSymbolFlag}
             onUpdateIndicators={handleChangeIndicators}
-            onOpenIndicators={() => setIndicatorsOpen(true)}
-            onOpenIndicatorSettings={(target) => setIndSettingsTarget(target)}
+            onOpenIndicators={handleOpenIndicators}
+            onOpenIndicatorSettings={setIndSettingsTarget}
             candles={candles}
             volumes={volumes}
             candleCloseMs={candleCloseMs}
@@ -2364,51 +2493,33 @@ export default function App() {
             onOpenDrawingSettings={handleOpenDrawingSettings}
             onAddAlertFromDrawing={handleAddAlertFromDrawing}
             onReorderDrawing={handleReorderDrawing}
-            onRequestOlderHistory={() => prependOlderCandles()}
+            onRequestOlderHistory={handleRequestOlderHistory}
             alerts={alerts}
-            onDeleteAlert={(id) => setAlerts((prev) => prev.filter((a) => a.id !== id))}
-            onUpdateAlertPrice={(id, newPrice) =>
-              setAlerts((prev) =>
-                prev.map((a) =>
-                  a.id === id ? { ...a, price: newPrice, active: true, triggeredAt: undefined } : a
-                )
-              )
-            }
+            onDeleteAlert={handleDeleteAlert}
+            onUpdateAlertPrice={handleUpdateAlertPrice}
             positions={paperAccount.positions}
             limitOrders={paperAccount.limitOrders}
             isReplayMode={isReplayMode}
             replayIndex={replayIndex}
             isReplayPlaying={isReplayPlaying}
             replaySpeed={replaySpeed}
-            onReplayIndexChange={(idx) => setReplayIndex(idx)}
-            onToggleReplayPlay={() => setIsReplayPlaying((p) => !p)}
-            onReplayStep={() => setReplayIndex((idx) => Math.min(candles.length, idx + 1))}
+            onReplayIndexChange={handleReplayIndexChange}
+            onToggleReplayPlay={handleToggleReplayPlay}
+            onReplayStep={handleReplayStep}
             onReplaySpeedChange={setReplaySpeed}
-            onExitReplay={() => {
-              setIsReplayMode(false);
-              setIsReplayPlaying(false);
-            }}
+            onExitReplay={handleExitReplay}
           />
 
           <TradeDrawer
             open={isTradeOpen}
-            onClose={() => setIsTradeOpen(false)}
+            onClose={handleCloseTrade}
             currentSymbol={currentSymbol}
             currentPrice={currentPrice}
-            tickerMap={tickerMap}
             account={paperAccount}
             onPlaceOrder={handlePlacePaperOrder}
             onClosePosition={handleClosePosition}
-            onCancelLimitOrder={(id) =>
-              setPaperAccount((prev) => ({
-                ...prev,
-                limitOrders: prev.limitOrders.filter((o) => o.id !== id),
-              }))
-            }
-            onResetAccount={() => {
-              setPaperAccount(DEFAULT_PAPER_ACCOUNT);
-              pushToast('Paper Account Reset', 'Virtual balance restored to $100,000.00', 'info');
-            }}
+            onCancelLimitOrder={handleCancelLimitOrder}
+            onResetAccount={handleResetAccount}
           />
         </main>
 
@@ -2417,10 +2528,10 @@ export default function App() {
           visible={rightVisible}
           activeTab={rightTab}
           onSelectTab={setRightTab}
-          onToggleVisible={() => setRightVisible((v) => !v)}
-          onToggleTrade={() => setIsTradeOpen((v) => !v)}
-          onOpenIndicators={() => setIndicatorsOpen(true)}
-          onOpenSettings={(tab) => handleOpenChartSettings(tab || 'symbol')}
+          onToggleVisible={handleToggleRightPanel}
+          onToggleTrade={handleToggleTrade}
+          onOpenIndicators={handleOpenIndicators}
+          onOpenSettings={handleOpenSidebarSettings}
           watchlists={watchlists}
           activeListId={activeWatchlist?.id || 'main'}
           onSelectWatchlist={setActiveListId}
@@ -2433,31 +2544,19 @@ export default function App() {
           watchlistPrefs={watchlistPrefs}
           onUpdateWatchlistPrefs={setWatchlistPrefs}
           openListModalTrigger={openListModalTrigger}
-          tickerMap={tickerMap}
           candles={candles}
           avgVolume30d={avgVolume30d}
           currentSymbol={currentSymbol}
-          onSelectSymbol={(sym) => loadSymbolChart(sym, interval)}
-          onPrefetchSymbol={(sym) => prefetchChart(sym, interval)}
+          onSelectSymbol={handleSelectSidebarSymbol}
+          onPrefetchSymbol={handlePrefetchSidebarSymbol}
           onRemoveSymbol={handleToggleWatchlist}
-          onOpenSearch={() => setSearchOpen(true)}
+          onOpenSearch={handleOpenSearch}
           alerts={alerts}
-          onOpenAlertModal={() => {
-            setAlertPrefill(null);
-            setAlertModalOpen(true);
-          }}
-          onToggleAlert={(id) =>
-            setAlerts((prev) =>
-              prev.map((a) =>
-                a.id === id ? { ...a, active: !a.active, triggeredAt: undefined } : a
-              )
-            )
-          }
-          onDeleteAlert={(id) => setAlerts((prev) => prev.filter((a) => a.id !== id))}
+          onOpenAlertModal={handleOpenAlertModalDefault}
+          onToggleAlert={handleToggleAlert}
+          onDeleteAlert={handleDeleteAlert}
           symbolNotes={symbolNotes}
-          onSaveSymbolNote={(sym, text) =>
-            setSymbolNotes((prev) => ({ ...prev, [sym]: text }))
-          }
+          onSaveSymbolNote={handleSaveSymbolNote}
           onToast={pushToast}
         />
       </div>
@@ -2465,9 +2564,8 @@ export default function App() {
       {/* Modals */}
       <SymbolSearchModal
         open={searchOpen}
-        onClose={() => setSearchOpen(false)}
+        onClose={handleCloseSearch}
         watchlist={watchlist}
-        tickerMap={tickerMap}
         onSelectSymbol={handleSelectFromSearch}
         onToggleWatchlist={handleToggleWatchlist}
       />

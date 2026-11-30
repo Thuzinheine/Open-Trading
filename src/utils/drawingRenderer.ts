@@ -774,6 +774,104 @@ export function hitTestDrawings(
   return null;
 }
 
+export function isDrawingInViewport(s: DrawingObject, bridge: CoordBridge): boolean {
+  const plotLeft = bridge.plotLeft ?? 0;
+  const plotRight = plotLeft + (bridge.plotWidth ?? bridge.width);
+  const pad = 160;
+  const minVX = plotLeft - pad;
+  const maxVX = plotRight + pad;
+  const minVY = -pad;
+  const maxVY = bridge.height + pad;
+
+  if (s.type === 'hline') {
+    if (s.price === undefined) return false;
+    const y = bridge.priceToY(s.price);
+    return y !== null && y >= minVY && y <= maxVY;
+  }
+  if (s.type === 'vline') {
+    if (s.time === undefined) return false;
+    const x = bridge.timeToX(s.time);
+    return x !== null && x >= minVX && x <= maxVX;
+  }
+  if (s.type === 'hray' && s.p1) {
+    const a = bridge.ptToScreen(s.p1);
+    return Boolean(a && a.x <= maxVX && a.y >= minVY && a.y <= maxVY);
+  }
+  if (s.type === 'crossline' && s.p1) {
+    const a = bridge.ptToScreen(s.p1);
+    return Boolean(a && ((a.x >= minVX && a.x <= maxVX) || (a.y >= minVY && a.y <= maxVY)));
+  }
+  if (s.type === 'ray' || s.type === 'extended') {
+    return true;
+  }
+  if (
+    (s.type === 'trendline' ||
+      s.type === 'infoline' ||
+      s.type === 'angle' ||
+      s.type === 'arrow_line' ||
+      s.type === 'callout') &&
+    s.extend &&
+    s.extend !== 'none'
+  ) {
+    return true;
+  }
+  if ((s.type === 'text' || s.type === 'price_label') && s.p1) {
+    const a = bridge.ptToScreen(s.p1);
+    return Boolean(a && a.x >= minVX - 220 && a.x <= maxVX && a.y >= minVY && a.y <= maxVY);
+  }
+  if ((s.type === 'brush' || s.type === 'highlighter' || s.type === 'path') && s.points?.length) {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const pt of s.points) {
+      const sp = bridge.ptToScreen(pt);
+      if (!sp) continue;
+      if (sp.x < minX) minX = sp.x;
+      if (sp.x > maxX) maxX = sp.x;
+      if (sp.y < minY) minY = sp.y;
+      if (sp.y > maxY) maxY = sp.y;
+    }
+    if (minX === Infinity) return false;
+    return maxX >= minVX && minX <= maxVX && maxY >= minVY && minY <= maxVY;
+  }
+
+  if (s.p1 && s.p2) {
+    const a = bridge.ptToScreen(s.p1);
+    const b = bridge.ptToScreen(s.p2);
+    if (!a && !b) return false;
+    if (s.type === 'fib') {
+      const extMode = s.extend ?? 'right';
+      if (extMode === 'both') return true;
+      if (a && b) {
+        const leftX = extMode === 'left' ? plotLeft : Math.min(a.x, b.x);
+        const rightX = extMode === 'right' ? plotRight : Math.max(a.x, b.x);
+        if (rightX < minVX || leftX > maxVX) return false;
+      }
+      return true;
+    }
+    if ((s.type === 'long_pos' || s.type === 'short_pos') && a && b) {
+      const minX = Math.min(a.x, b.x);
+      const maxX = Math.max(a.x, b.x, minX + 60);
+      if (maxX < minVX || minX > maxVX) return false;
+      const ty = s.targetPrice !== undefined ? bridge.priceToY(s.targetPrice) : a.y;
+      const sy = s.stopPrice !== undefined ? bridge.priceToY(s.stopPrice) : a.y;
+      const minY = Math.min(a.y, ty ?? a.y, sy ?? a.y);
+      const maxY = Math.max(a.y, ty ?? a.y, sy ?? a.y);
+      return maxY >= minVY && minY <= maxVY;
+    }
+    if (a && b) {
+      const c = s.p3 ? bridge.ptToScreen(s.p3) : null;
+      const minX = c ? Math.min(a.x, b.x, c.x) : Math.min(a.x, b.x);
+      const maxX = c ? Math.max(a.x, b.x, c.x) : Math.max(a.x, b.x);
+      const minY = c ? Math.min(a.y, b.y, c.y) : Math.min(a.y, b.y);
+      const maxY = c ? Math.max(a.y, b.y, c.y) : Math.max(a.y, b.y);
+      return maxX >= minVX && minX <= maxVX && maxY >= minVY && minY <= maxVY;
+    }
+  }
+  return true;
+}
+
 export function renderDrawingObject(
   ctx: CanvasRenderingContext2D,
   s: DrawingObject,

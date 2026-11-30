@@ -42,7 +42,7 @@ interface LeftToolbarProps {
   onOpenIndicators?: () => void;
 }
 
-export const LeftToolbar: React.FC<LeftToolbarProps> = ({
+export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
   activeTool,
   onSelectTool,
   favoriteTools,
@@ -637,4 +637,4 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = ({
       )}
     </aside>
   );
-};
+});

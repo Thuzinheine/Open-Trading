@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Layers,
@@ -32,13 +32,13 @@ import {
   OrderBookLevel,
   PriceAlert,
   RightPanelTab,
-  TickerData,
   WatchlistCollection,
   WatchlistGroupBy,
   WatchlistItem,
   WatchlistViewPrefs,
 } from '../types/trading';
 import { createBinanceSocket, fmtCompact, fmtPrice } from '../utils/binance';
+import { useTicker, useTickerMap } from '../utils/tickerStore';
 import { CoinLogo, FLAG_COLORS, FLAG_PALETTE, FlagRibbon, getCoinSector, SplitPrice } from './CoinLogo';
 import {
   AppsCircleIcon,
@@ -94,7 +94,6 @@ interface RightSidebarProps {
   watchlistPrefs: WatchlistViewPrefs;
   onUpdateWatchlistPrefs: (updater: (prev: WatchlistViewPrefs) => WatchlistViewPrefs) => void;
   openListModalTrigger?: number;
-  tickerMap: Record<string, TickerData>;
   candles: CandleBar[];
   avgVolume30d: number;
   currentSymbol: string;
@@ -112,6 +111,282 @@ interface RightSidebarProps {
 }
 
 type SortKey = 'default' | 'sym' | 'last' | 'chg' | 'pct' | 'vol';
+type ColWidthKey = 'last' | 'chg' | 'chgPct' | 'volume' | 'extHours';
+
+const WatchlistRow = React.memo<{
+  item: WatchlistItem;
+  isActive: boolean;
+  isDragging: boolean;
+  dropPos: 'above' | 'below' | null;
+  cols: WatchlistViewPrefs['columns'];
+  showLogo: boolean;
+  symbolDisplay: WatchlistViewPrefs['symbolDisplay'];
+  gridColsStyle: React.CSSProperties;
+  onDragStart: (e: React.DragEvent, sym: string) => void;
+  onDragOver: (e: React.DragEvent, sym: string) => void;
+  onDrop: (e: React.DragEvent, sym: string) => void;
+  onDragEnd: () => void;
+  onPrefetchSymbol?: (sym: string) => void;
+  onSelectSymbol: (sym: string) => void;
+  onOpenContextMenu: (e: React.MouseEvent, sym: string) => void;
+  onCycleFlagColor: (e: React.MouseEvent, sym: string) => void;
+  onRemoveSymbol: (sym: string) => void;
+}>(
+  ({
+    item: w,
+    isActive,
+    isDragging,
+    dropPos,
+    cols,
+    showLogo,
+    symbolDisplay,
+    gridColsStyle,
+    onDragStart,
+    onDragOver,
+    onDrop,
+    onDragEnd,
+    onPrefetchSymbol,
+    onSelectSymbol,
+    onOpenContextMenu,
+    onCycleFlagColor,
+    onRemoveSymbol,
+  }) => {
+    const t = useTicker(w.sym);
+    const isUp = (t?.chg ?? 0) >= 0;
+    const tickUp =
+      t && t.prevLast !== undefined && t.last !== t.prevLast ? t.last > t.prevLast : isUp;
+    const isDropAbove = dropPos === 'above';
+    const isDropBelow = dropPos === 'below';
+    const shortName = w.name.split('/')[0].trim();
+
+    return (
+      <div
+        draggable
+        onDragStart={(e) => onDragStart(e, w.sym)}
+        onDragOver={(e) => onDragOver(e, w.sym)}
+        onDrop={(e) => onDrop(e, w.sym)}
+        onDragEnd={onDragEnd}
+        onMouseEnter={() => onPrefetchSymbol?.(w.sym)}
+        onClick={() => onSelectSymbol(w.sym)}
+        onContextMenu={(e) => onOpenContextMenu(e, w.sym)}
+        style={gridColsStyle}
+        className={`group relative grid items-center pl-0 pr-2 h-[33px] text-[14px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
+          isDragging ? 'opacity-40' : ''
+        } ${
+          isActive
+            ? 'ring-[1.5px] ring-inset ring-[var(--text-main)] rounded-[6px] bg-[var(--bg-surface)] z-[1]'
+            : 'hover:bg-[var(--bg-hover)]'
+        }`}
+      >
+        {isDropAbove && (
+          <div className="pointer-events-none absolute left-0 right-0 top-0 h-[2px] bg-[var(--accent)] z-20" />
+        )}
+        {isDropBelow && (
+          <div className="pointer-events-none absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--accent)] z-20" />
+        )}
+
+        <div className="flex items-center min-w-0 pr-1">
+          <button
+            type="button"
+            onClick={(e) => onCycleFlagColor(e, w.sym)}
+            title="Flag symbol (click to cycle color)"
+            className="w-[15px] h-full inline-flex items-center justify-start shrink-0 text-[var(--text-muted)] cursor-pointer"
+          >
+            <FlagRibbon color={w.flagColor} width={12} height={13} />
+          </button>
+
+          <div className="flex items-center gap-[6px] min-w-0">
+            {showLogo && (
+              <CoinLogo symbol={w.sym} color={w.color} letter={w.letter} size={18} />
+            )}
+
+            <span className="font-normal text-[var(--text-main)] truncate">
+              {symbolDisplay === 'name' ? shortName : w.sym}
+            </span>
+          </div>
+        </div>
+
+        {cols.last && (
+          <span className="text-right font-mono-num text-[var(--text-main)] font-normal tabular-nums px-1 whitespace-nowrap">
+            {t ? (
+              <SplitPrice
+                formatted={fmtPrice(t.last)}
+                prevFormatted={t.prevLast !== undefined ? fmtPrice(t.prevLast) : undefined}
+                isUp={tickUp}
+              />
+            ) : (
+              '-'
+            )}
+          </span>
+        )}
+
+        {cols.chg && (
+          <span
+            className={`text-right font-mono-num font-normal tabular-nums px-1 whitespace-nowrap ${
+              t ? (isUp ? 'text-[#089981]' : 'text-[#f23645]') : 'text-[var(--text-muted)]'
+            }`}
+          >
+            {t ? `${t.chg < 0 ? '\u2212' : ''}${fmtPrice(Math.abs(t.chg))}` : '-'}
+          </span>
+        )}
+
+        {cols.chgPct && (
+          <span
+            className={`text-right font-mono-num font-normal tabular-nums px-1 whitespace-nowrap ${
+              t ? (isUp ? 'text-[#089981]' : 'text-[#f23645]') : 'text-[var(--text-muted)]'
+            }`}
+          >
+            {t ? `${t.pct < 0 ? '\u2212' : ''}${Math.abs(t.pct).toFixed(2)}%` : '-'}
+          </span>
+        )}
+
+        {cols.volume && (
+          <span className="text-right font-mono-num font-normal tabular-nums text-[var(--text-muted)] text-[11.5px] px-1 truncate">
+            {t ? fmtCompact(t.baseVol ?? (t.last > 0 ? t.vol / t.last : 0)) : '-'}
+          </span>
+        )}
+
+        {cols.extHours && (
+          <span className="text-right font-mono-num font-normal tabular-nums text-[var(--text-muted)] text-[11.5px] px-1 truncate">
+            {t && t.low > 0 ? `${(((t.high - t.low) / t.low) * 100).toFixed(1)}%` : '-'}
+          </span>
+        )}
+
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onRemoveSymbol(w.sym);
+          }}
+          title={`Remove ${w.sym}`}
+          aria-label={`Remove ${w.sym}`}
+          className="opacity-0 group-hover:opacity-100 absolute right-1 top-1/2 -translate-y-1/2 w-[22px] h-[22px] rounded bg-[var(--bg-hover)] hover:bg-[var(--border)] text-[var(--text-main)] hover:text-[var(--down)] inline-flex items-center justify-center shadow-xs transition-opacity cursor-pointer z-10"
+        >
+          <Trash2 className="w-[13px] h-[13px]" strokeWidth={1.7} />
+        </button>
+      </div>
+    );
+  }
+);
+
+const SymbolDetailsLiveHero = React.memo<{
+  symbol: string;
+  avgVolume30d: number;
+  showExtendedDetails: boolean;
+}>(({ symbol, avgVolume30d, showExtendedDetails }) => {
+  const curTicker = useTicker(symbol);
+  const curIsUp = (curTicker?.chg || 0) >= 0;
+  const liveVolBase =
+    curTicker?.baseVol ??
+    (curTicker && curTicker.last > 0 ? curTicker.vol / curTicker.last : 0);
+  const avgVolDisplay =
+    avgVolume30d > 0 ? avgVolume30d : liveVolBase > 0 ? liveVolBase * 1.45 : 0;
+  const volRatioPct =
+    avgVolDisplay > 0
+      ? Math.max(4, Math.min(100, (liveVolBase / Math.max(liveVolBase, avgVolDisplay)) * 100))
+      : 28;
+
+  return (
+    <>
+      <div className="flex items-baseline flex-wrap gap-x-1.5 gap-y-0.5">
+        <span className="text-[28px] font-semibold tracking-tight font-mono-num text-[var(--text-main)] leading-[34px] tabular-nums">
+          {curTicker ? (
+            <SplitPrice formatted={fmtPrice(curTicker.last)} isUp={curIsUp} highlightTail={1} />
+          ) : (
+            '-'
+          )}
+        </span>
+        <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase">
+          USDT
+        </span>
+        {curTicker && (
+          <span
+            className={`text-[16px] font-semibold font-mono-num tabular-nums ${
+              curIsUp ? 'text-[#089981]' : 'text-[#f23645]'
+            }`}
+          >
+            {curIsUp ? '+' : '\u2212'}
+            {fmtPrice(Math.abs(curTicker.chg))} {curIsUp ? '+' : '\u2212'}
+            {Math.abs(curTicker.pct).toFixed(2)}%
+          </span>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1.5 text-[12px] font-normal text-[#056656] dark:text-[#26a69a] mt-1 mb-3">
+        <span className="w-[5px] h-[5px] rounded-full bg-[#089981]" />
+        <span>Market open</span>
+      </div>
+
+      <div>
+        <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-0.5">
+          <span>Volume</span>
+          <span>Avg. volume (30D)</span>
+        </div>
+        <div className="flex items-center justify-between text-[12px] font-semibold font-mono-num text-[var(--text-main)] mb-1.5 tabular-nums">
+          <span>{liveVolBase > 0 ? fmtCompact(liveVolBase) : '-'}</span>
+          <span>{avgVolDisplay > 0 ? fmtCompact(avgVolDisplay) : '-'}</span>
+        </div>
+        <div className="h-[3.5px] w-full rounded-full bg-[#26a69a] overflow-hidden">
+          <div
+            className="h-full bg-[#2962ff] transition-all duration-300"
+            style={{ width: `${volRatioPct}%` }}
+          />
+        </div>
+      </div>
+
+      {showExtendedDetails && curTicker && (
+        <div className="mt-2.5 pt-2 border-t border-[var(--border)] grid grid-cols-2 gap-2 text-[11px]">
+          <div>
+            <div className="text-[var(--text-muted)]">24h Low</div>
+            <div className="font-mono-num font-semibold text-[var(--text-main)]">
+              {fmtPrice(curTicker.low)}
+            </div>
+          </div>
+          <div className="text-right">
+            <div className="text-[var(--text-muted)]">24h High</div>
+            <div className="font-mono-num font-semibold text-[var(--text-main)]">
+              {fmtPrice(curTicker.high)}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+});
+
+const SymbolAnalyticsLiveSection = React.memo<{
+  symbol: string;
+  candles: CandleBar[];
+  technicalsRef: React.RefObject<HTMLDivElement | null>;
+}>(({ symbol, candles, technicalsRef }) => {
+  const curTicker = useTicker(symbol);
+  return (
+    <SymbolAnalyticsSections
+      symbol={symbol}
+      ticker={curTicker}
+      candles={candles}
+      technicalsRef={technicalsRef}
+    />
+  );
+});
+
+const OrderBookSpreadStrip = React.memo<{
+  symbol: string;
+  spread: number;
+  spreadPct: number;
+}>(({ symbol, spread, spreadPct }) => {
+  const curTicker = useTicker(symbol);
+  return (
+    <div className="px-3 py-2 border-y border-[var(--border)] bg-[var(--bg-elevated)] flex items-center justify-between shrink-0">
+      <span className="font-mono-num text-sm font-bold text-[var(--text-main)]">
+        {curTicker ? fmtPrice(curTicker.last) : '-'}
+      </span>
+      <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
+        Spread {fmtPrice(spread)} ({spreadPct.toFixed(3)}%)
+      </span>
+    </div>
+  );
+});
 
 const GROUP_BY_OPTIONS: { id: WatchlistGroupBy; label: string }[] = [
   { id: 'none', label: 'No group' },
@@ -122,7 +397,7 @@ const GROUP_BY_OPTIONS: { id: WatchlistGroupBy; label: string }[] = [
   { id: 'exchange', label: 'Exchange' },
 ];
 
-export const RightSidebar: React.FC<RightSidebarProps> = ({
+export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
   visible,
   activeTab,
   onSelectTab,
@@ -142,7 +417,6 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   watchlistPrefs,
   onUpdateWatchlistPrefs,
   openListModalTrigger = 0,
-  tickerMap,
   candles,
   avgVolume30d,
   currentSymbol,
@@ -160,6 +434,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
 }) => {
   const [sortKey, setSortKey] = useState<SortKey>('default');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const sortTickerMap = useTickerMap(visible && activeTab === 'watchlist' && sortKey !== 'default' && sortKey !== 'sym');
 
   // Menus & Modals
   const [listMenuOpen, setListMenuOpen] = useState(false);
@@ -198,7 +473,6 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
   const detailsScrollRef = useRef<HTMLDivElement>(null);
   const technicalsRef = useRef<HTMLDivElement>(null);
 
-  type ColWidthKey = 'last' | 'chg' | 'chgPct' | 'volume' | 'extHours';
   const DEFAULT_COL_WIDTHS: Record<ColWidthKey, number> = {
     last: 76,
     chg: 62,
@@ -481,8 +755,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
     const sortCoins = (arr: WatchlistItem[]) => {
       if (sortKey === 'default') return arr;
       return [...arr].sort((a, b) => {
-        const ta = tickerMap[a.sym];
-        const tb = tickerMap[b.sym];
+        const ta = sortTickerMap[a.sym];
+        const tb = sortTickerMap[b.sym];
         let diff = 0;
         if (sortKey === 'sym') diff = a.sym.localeCompare(b.sym);
         else if (sortKey === 'last') diff = (ta?.last || 0) - (tb?.last || 0);
@@ -552,59 +826,68 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
       }
     });
     return out;
-  }, [items, watchlistPrefs.groupBy, sortKey, sortDir, tickerMap, collapsedAutoGroups]);
+  }, [items, watchlistPrefs.groupBy, sortKey, sortDir, sortTickerMap, collapsedAutoGroups]);
 
   // Drag-and-drop handlers for up/down reordering
-  const handleDragStart = (e: React.DragEvent, sym: string) => {
+  const dragSymRef = useRef<string | null>(null);
+  dragSymRef.current = dragSym;
+  const activeListIdForCbRef = useRef<string | undefined>(activeList?.id);
+  activeListIdForCbRef.current = activeList?.id;
+
+  const handleDragStart = useCallback((e: React.DragEvent, sym: string) => {
     setDragSym(sym);
+    dragSymRef.current = sym;
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', sym);
-    if (sortKey !== 'default') {
-      setSortKey('default');
-    }
-  };
+    setSortKey((cur) => (cur !== 'default' ? 'default' : cur));
+  }, []);
 
-  const handleDragOver = (e: React.DragEvent, targetSym: string) => {
+  const handleDragOver = useCallback((e: React.DragEvent, targetSym: string) => {
     e.preventDefault();
-    if (!dragSym || dragSym === targetSym) return;
+    const curDrag = dragSymRef.current;
+    if (!curDrag || curDrag === targetSym) return;
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const pos: 'above' | 'below' = e.clientY < rect.top + rect.height / 2 ? 'above' : 'below';
     setDropTarget((prev) =>
       prev && prev.sym === targetSym && prev.pos === pos ? prev : { sym: targetSym, pos }
     );
-  };
+  }, []);
 
-  const handleDrop = (e: React.DragEvent, targetSym: string) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const sourceSym = dragSym || e.dataTransfer.getData('text/plain');
-    if (!sourceSym || sourceSym === targetSym || !activeList) {
+  const handleDrop = useCallback(
+    (e: React.DragEvent, targetSym: string) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const sourceSym = dragSymRef.current || e.dataTransfer.getData('text/plain');
+      const listId = activeListIdForCbRef.current;
+      if (!sourceSym || sourceSym === targetSym || !listId) {
+        setDragSym(null);
+        setDropTarget(null);
+        return;
+      }
+
+      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const pos: 'above' | 'below' = e.clientY < rect.top + rect.height / 2 ? 'above' : 'below';
+
+      onUpdateWatchlistItems(listId, (prev) => {
+        const srcIdx = prev.findIndex((i) => i.sym === sourceSym);
+        if (srcIdx === -1) return prev;
+        const next = [...prev];
+        const [moved] = next.splice(srcIdx, 1);
+        const tgtIdx = next.findIndex((i) => i.sym === targetSym);
+        if (tgtIdx === -1) {
+          next.push(moved);
+          return next;
+        }
+        const insertIdx = pos === 'above' ? tgtIdx : tgtIdx + 1;
+        next.splice(insertIdx, 0, moved);
+        return next;
+      });
+
       setDragSym(null);
       setDropTarget(null);
-      return;
-    }
-
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    const pos: 'above' | 'below' = e.clientY < rect.top + rect.height / 2 ? 'above' : 'below';
-
-    onUpdateWatchlistItems(activeList.id, (prev) => {
-      const srcIdx = prev.findIndex((i) => i.sym === sourceSym);
-      if (srcIdx === -1) return prev;
-      const next = [...prev];
-      const [moved] = next.splice(srcIdx, 1);
-      const tgtIdx = next.findIndex((i) => i.sym === targetSym);
-      if (tgtIdx === -1) {
-        next.push(moved);
-        return next;
-      }
-      const insertIdx = pos === 'above' ? tgtIdx : tgtIdx + 1;
-      next.splice(insertIdx, 0, moved);
-      return next;
-    });
-
-    setDragSym(null);
-    setDropTarget(null);
-  };
+    },
+    [onUpdateWatchlistItems]
+  );
 
   const handleDropToEnd = (e: React.DragEvent) => {
     e.preventDefault();
@@ -626,23 +909,27 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
     setDropTarget(null);
   };
 
-  const handleDragEnd = () => {
+  const handleDragEnd = useCallback(() => {
     setDragSym(null);
     setDropTarget(null);
-  };
+  }, []);
 
-  const cycleFlagColor = (e: React.MouseEvent, sym: string) => {
-    e.stopPropagation();
-    if (!activeList) return;
-    onUpdateWatchlistItems(activeList.id, (prev) =>
-      prev.map((item) => {
-        if (item.sym !== sym) return item;
-        const idx = FLAG_COLORS.indexOf((item.flagColor || '') as (typeof FLAG_COLORS)[number]);
-        const nextColor = FLAG_COLORS[(idx + 1) % FLAG_COLORS.length];
-        return { ...item, flagColor: nextColor };
-      })
-    );
-  };
+  const cycleFlagColor = useCallback(
+    (e: React.MouseEvent, sym: string) => {
+      e.stopPropagation();
+      const listId = activeListIdForCbRef.current;
+      if (!listId) return;
+      onUpdateWatchlistItems(listId, (prev) =>
+        prev.map((item) => {
+          if (item.sym !== sym) return item;
+          const idx = FLAG_COLORS.indexOf((item.flagColor || '') as (typeof FLAG_COLORS)[number]);
+          const nextColor = FLAG_COLORS[(idx + 1) % FLAG_COLORS.length];
+          return { ...item, flagColor: nextColor };
+        })
+      );
+    },
+    [onUpdateWatchlistItems]
+  );
 
   const setSymbolFlagColor = (sym: string, color: string) => {
     if (!activeList) return;
@@ -678,7 +965,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
     });
   };
 
-  const openRowContextMenu = (e: React.MouseEvent, sym: string) => {
+  const openRowContextMenu = useCallback((e: React.MouseEvent, sym: string) => {
     e.preventDefault();
     e.stopPropagation();
     const menuW = 276;
@@ -693,7 +980,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
     setWatchlistSubmenuOpen(false);
     setListMenuOpen(false);
     setMoreMenuOpen(false);
-  };
+  }, []);
 
   const handleAddSection = () => {
     if (!activeList) return;
@@ -751,7 +1038,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
     e.target.value = '';
   };
 
-  // Current symbol metadata & stats
+  // Current symbol metadata
   const curMeta = items.find((w) => !w.isSection && w.sym === currentSymbol) || {
     sym: currentSymbol,
     name: `${currentSymbol.replace('USDT', '')} / TetherUS`,
@@ -759,12 +1046,6 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
     letter: currentSymbol[0] || 'C',
     flagColor: '#f23645',
   };
-  const curTicker = tickerMap[currentSymbol];
-  const curIsUp = (curTicker?.chg || 0) >= 0;
-  const liveVolBase = curTicker?.baseVol ?? (curTicker && curTicker.last > 0 ? curTicker.vol / curTicker.last : 0);
-  const avgVolDisplay = avgVolume30d > 0 ? avgVolume30d : liveVolBase > 0 ? liveVolBase * 1.45 : 0;
-  const volRatioPct =
-    avgVolDisplay > 0 ? Math.max(4, Math.min(100, (liveVolBase / Math.max(liveVolBase, avgVolDisplay)) * 100)) : 28;
 
   // Dynamic resizable column template (Symbol fluid + draggable px widths for numeric columns)
   const cols = watchlistPrefs.columns;
@@ -1647,153 +1928,30 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                     }
 
                     const w = row.item;
-                    const t = tickerMap[w.sym];
-                    const isActive = w.sym === currentSymbol;
-                    const isUp = (t?.chg ?? 0) >= 0;
-                    const tickUp =
-                      t && t.prevLast !== undefined && t.last !== t.prevLast
-                        ? t.last > t.prevLast
-                        : isUp;
-                    const isDragging = dragSym === w.sym;
-                    const isDropAbove = dropTarget?.sym === w.sym && dropTarget.pos === 'above';
-                    const isDropBelow = dropTarget?.sym === w.sym && dropTarget.pos === 'below';
-
-                    const shortName = w.name.split('/')[0].trim();
+                    const dropPos =
+                      dropTarget?.sym === w.sym ? dropTarget.pos : null;
 
                     return (
-                      <div
+                      <WatchlistRow
                         key={w.sym}
-                        draggable
-                        onDragStart={(e) => handleDragStart(e, w.sym)}
-                        onDragOver={(e) => handleDragOver(e, w.sym)}
-                        onDrop={(e) => handleDrop(e, w.sym)}
+                        item={w}
+                        isActive={w.sym === currentSymbol}
+                        isDragging={dragSym === w.sym}
+                        dropPos={dropPos}
+                        cols={cols}
+                        showLogo={watchlistPrefs.showLogo}
+                        symbolDisplay={watchlistPrefs.symbolDisplay}
+                        gridColsStyle={gridColsStyle}
+                        onDragStart={handleDragStart}
+                        onDragOver={handleDragOver}
+                        onDrop={handleDrop}
                         onDragEnd={handleDragEnd}
-                        onMouseEnter={() => onPrefetchSymbol?.(w.sym)}
-                        onClick={() => onSelectSymbol(w.sym)}
-                        onContextMenu={(e) => openRowContextMenu(e, w.sym)}
-                        style={gridColsStyle}
-                        className={`group relative grid items-center pl-0 pr-2 h-[33px] text-[14px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
-                          isDragging ? 'opacity-40' : ''
-                        } ${
-                          isActive
-                            ? 'ring-[1.5px] ring-inset ring-[var(--text-main)] rounded-[6px] bg-[var(--bg-surface)] z-[1]'
-                            : 'hover:bg-[var(--bg-hover)]'
-                        }`}
-                      >
-                        {/* Drop Indicator Lines */}
-                        {isDropAbove && (
-                          <div className="pointer-events-none absolute left-0 right-0 top-0 h-[2px] bg-[var(--accent)] z-20" />
-                        )}
-                        {isDropBelow && (
-                          <div className="pointer-events-none absolute left-0 right-0 bottom-0 h-[2px] bg-[var(--accent)] z-20" />
-                        )}
-
-                        {/* Column 1: Flush Left-Edge Flag (12x13 official) + Logo + Symbol/Name */}
-                        <div className="flex items-center min-w-0 pr-1">
-                          <button
-                            type="button"
-                            onClick={(e) => cycleFlagColor(e, w.sym)}
-                            title="Flag symbol (click to cycle color)"
-                            className="w-[15px] h-full inline-flex items-center justify-start shrink-0 text-[var(--text-muted)] cursor-pointer"
-                          >
-                            <FlagRibbon color={w.flagColor} width={12} height={13} />
-                          </button>
-
-                          <div className="flex items-center gap-[6px] min-w-0">
-                            {watchlistPrefs.showLogo && (
-                              <CoinLogo
-                                symbol={w.sym}
-                                color={w.color}
-                                letter={w.letter}
-                                size={18}
-                              />
-                            )}
-
-                            <span className="font-normal text-[var(--text-main)] truncate">
-                              {watchlistPrefs.symbolDisplay === 'name' ? shortName : w.sym}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Column 2: Last Price (Exact TradingView diff-highlighted live digits) */}
-                        {cols.last && (
-                          <span className="text-right font-mono-num text-[var(--text-main)] font-normal tabular-nums px-1 whitespace-nowrap">
-                            {t ? (
-                              <SplitPrice
-                                formatted={fmtPrice(t.last)}
-                                prevFormatted={
-                                  t.prevLast !== undefined ? fmtPrice(t.prevLast) : undefined
-                                }
-                                isUp={tickUp}
-                              />
-                            ) : (
-                              '-'
-                            )}
-                          </span>
-                        )}
-
-                        {/* Column 3: Chg */}
-                        {cols.chg && (
-                          <span
-                            className={`text-right font-mono-num font-normal tabular-nums px-1 whitespace-nowrap ${
-                              t
-                                ? isUp
-                                  ? 'text-[#089981]'
-                                  : 'text-[#f23645]'
-                                : 'text-[var(--text-muted)]'
-                            }`}
-                          >
-                            {t
-                              ? `${t.chg < 0 ? '\u2212' : ''}${fmtPrice(Math.abs(t.chg))}`
-                              : '-'}
-                          </span>
-                        )}
-
-                        {/* Column 4: Chg% */}
-                        {cols.chgPct && (
-                          <span
-                            className={`text-right font-mono-num font-normal tabular-nums px-1 whitespace-nowrap ${
-                              t
-                                ? isUp
-                                  ? 'text-[#089981]'
-                                  : 'text-[#f23645]'
-                                : 'text-[var(--text-muted)]'
-                            }`}
-                          >
-                            {t ? `${t.pct < 0 ? '\u2212' : ''}${Math.abs(t.pct).toFixed(2)}%` : '-'}
-                          </span>
-                        )}
-
-                        {/* Optional Column 5: Volume */}
-                        {cols.volume && (
-                          <span className="text-right font-mono-num font-normal tabular-nums text-[var(--text-muted)] text-[11.5px] px-1 truncate">
-                            {t ? fmtCompact(t.baseVol ?? (t.last > 0 ? t.vol / t.last : 0)) : '-'}
-                          </span>
-                        )}
-
-                        {/* Optional Column 6: Extended / 24h Range */}
-                        {cols.extHours && (
-                          <span className="text-right font-mono-num font-normal tabular-nums text-[var(--text-muted)] text-[11.5px] px-1 truncate">
-                            {t && t.low > 0
-                              ? `${(((t.high - t.low) / t.low) * 100).toFixed(1)}%`
-                              : '-'}
-                          </span>
-                        )}
-
-                        {/* Screenshot 6: Hover Trash Delete Icon overlaying right edge */}
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onRemoveSymbol(w.sym);
-                          }}
-                          title={`Remove ${w.sym}`}
-                          aria-label={`Remove ${w.sym}`}
-                          className="opacity-0 group-hover:opacity-100 absolute right-1 top-1/2 -translate-y-1/2 w-[22px] h-[22px] rounded bg-[var(--bg-hover)] hover:bg-[var(--border)] text-[var(--text-main)] hover:text-[var(--down)] inline-flex items-center justify-center shadow-xs transition-opacity cursor-pointer z-10"
-                        >
-                          <Trash2 className="w-[13px] h-[13px]" strokeWidth={1.7} />
-                        </button>
-                      </div>
+                        onPrefetchSymbol={onPrefetchSymbol}
+                        onSelectSymbol={onSelectSymbol}
+                        onOpenContextMenu={openRowContextMenu}
+                        onCycleFlagColor={cycleFlagColor}
+                        onRemoveSymbol={onRemoveSymbol}
+                      />
                     );
                   })
                 )}
@@ -1907,72 +2065,11 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                   Spot · Crypto
                 </div>
 
-                {/* Hero Price (28px Semibold) + USDT + Change (16px Semibold) */}
-                <div className="flex items-baseline flex-wrap gap-x-1.5 gap-y-0.5">
-                  <span className="text-[28px] font-semibold tracking-tight font-mono-num text-[var(--text-main)] leading-[34px] tabular-nums">
-                    {curTicker ? (
-                      <SplitPrice formatted={fmtPrice(curTicker.last)} isUp={curIsUp} highlightTail={1} />
-                    ) : (
-                      '-'
-                    )}
-                  </span>
-                  <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase">
-                    USDT
-                  </span>
-                  {curTicker && (
-                    <span
-                      className={`text-[16px] font-semibold font-mono-num tabular-nums ${
-                        curIsUp ? 'text-[#089981]' : 'text-[#f23645]'
-                      }`}
-                    >
-                      {curIsUp ? '+' : '\u2212'}
-                      {fmtPrice(Math.abs(curTicker.chg))} {curIsUp ? '+' : '\u2212'}
-                      {Math.abs(curTicker.pct).toFixed(2)}%
-                    </span>
-                  )}
-                </div>
-
-                {/* Market Open Live Status */}
-                <div className="flex items-center gap-1.5 text-[12px] font-normal text-[#056656] dark:text-[#26a69a] mt-1 mb-3">
-                  <span className="w-[5px] h-[5px] rounded-full bg-[#089981]" />
-                  <span>Market open</span>
-                </div>
-
-                {/* Volume vs Avg. Volume (30D) Blue-Teal Bar (Exact Match to Screenshot 1!) */}
-                <div>
-                  <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-0.5">
-                    <span>Volume</span>
-                    <span>Avg. volume (30D)</span>
-                  </div>
-                  <div className="flex items-center justify-between text-[12px] font-semibold font-mono-num text-[var(--text-main)] mb-1.5 tabular-nums">
-                    <span>{liveVolBase > 0 ? fmtCompact(liveVolBase) : '-'}</span>
-                    <span>{avgVolDisplay > 0 ? fmtCompact(avgVolDisplay) : '-'}</span>
-                  </div>
-                  <div className="h-[3.5px] w-full rounded-full bg-[#26a69a] overflow-hidden">
-                    <div
-                      className="h-full bg-[#2962ff] transition-all duration-300"
-                      style={{ width: `${volRatioPct}%` }}
-                    />
-                  </div>
-                </div>
-
-                {/* Optional 24h Range when LayoutGrid toggled */}
-                {showExtendedDetails && curTicker && (
-                  <div className="mt-2.5 pt-2 border-t border-[var(--border)] grid grid-cols-2 gap-2 text-[11px]">
-                    <div>
-                      <div className="text-[var(--text-muted)]">24h Low</div>
-                      <div className="font-mono-num font-semibold text-[var(--text-main)]">
-                        {fmtPrice(curTicker.low)}
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-[var(--text-muted)]">24h High</div>
-                      <div className="font-mono-num font-semibold text-[var(--text-main)]">
-                        {fmtPrice(curTicker.high)}
-                      </div>
-                    </div>
-                  </div>
-                )}
+                <SymbolDetailsLiveHero
+                  symbol={currentSymbol}
+                  avgVolume30d={avgVolume30d}
+                  showExtendedDetails={showExtendedDetails}
+                />
 
                 {/* Optional Quick Symbol Notes Editor */}
                 {notesOpen && (
@@ -2000,9 +2097,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                 )}
 
                 {/* Key Stats, Performance 6-Tile Grid, Seasonals Chart, & Technicals Gauge */}
-                <SymbolAnalyticsSections
+                <SymbolAnalyticsLiveSection
                   symbol={currentSymbol}
-                  ticker={curTicker}
                   candles={candles}
                   technicalsRef={technicalsRef}
                 />
@@ -2080,14 +2176,11 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
                   </div>
 
                   {/* Spread Strip */}
-                  <div className="px-3 py-2 border-y border-[var(--border)] bg-[var(--bg-elevated)] flex items-center justify-between shrink-0">
-                    <span className="font-mono-num text-sm font-bold text-[var(--text-main)]">
-                      {curTicker ? fmtPrice(curTicker.last) : '-'}
-                    </span>
-                    <span className="text-[11px] font-mono-num text-[var(--text-muted)]">
-                      Spread {fmtPrice(spread)} ({spreadPct.toFixed(3)}%)
-                    </span>
-                  </div>
+                  <OrderBookSpreadStrip
+                    symbol={currentSymbol}
+                    spread={spread}
+                    spreadPct={spreadPct}
+                  />
 
                   {/* Bids */}
                   <div className="flex-1 overflow-y-auto py-1">
@@ -2956,4 +3049,4 @@ export const RightSidebar: React.FC<RightSidebarProps> = ({
         })()}
     </div>
   );
-};
+});

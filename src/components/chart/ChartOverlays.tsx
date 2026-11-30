@@ -1,0 +1,298 @@
+import React from 'react';
+import { Pause, Play, Rewind, SkipForward, X } from 'lucide-react';
+import {
+  NavResetViewIcon,
+  NavScrollChevronIcon,
+  NavZoomInIcon,
+  NavZoomOutIcon,
+} from '../TradingViewIcons';
+import { fmtPrice } from '../../utils/binance';
+import { useTicker } from '../../utils/tickerStore';
+
+export interface ScaleBadgeItem {
+  id: string;
+  kind: 'price' | 'indicator';
+  text: string;
+  subText?: string;
+  bgColor: string;
+  top: number;
+  height: number;
+}
+
+export const ScaleBadgesLayer: React.FC<{
+  badges: ScaleBadgeItem[];
+  scalesPlacement: 'left' | 'right';
+  rightScaleWidth: number;
+  scaleFontSize: number;
+}> = React.memo(({ badges, scalesPlacement, rightScaleWidth, scaleFontSize }) => {
+  if (!badges.length) return null;
+  const widthPx = `${Math.max(64, rightScaleWidth - 1)}px`;
+  const sideClass = scalesPlacement === 'left' ? 'left-0' : 'right-0';
+
+  return (
+    <>
+      {badges.map((badge) => (
+        <div
+          key={badge.id}
+          className={`absolute ${sideClass} z-[9] pointer-events-none text-white select-none rounded-none flex flex-col justify-center overflow-hidden`}
+          style={{
+            top: `${badge.top}px`,
+            height: `${badge.height}px`,
+            width: widthPx,
+            backgroundColor: badge.bgColor,
+            paddingLeft: '7px',
+            paddingRight: '3px',
+            fontSize: `${scaleFontSize || 11}px`,
+            fontFamily:
+              '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif',
+            fontVariantNumeric: 'tabular-nums',
+          }}
+        >
+          <span className="font-semibold leading-[14px] whitespace-nowrap tracking-[-0.01em]">
+            {badge.text}
+          </span>
+          {badge.subText && (
+            <span className="font-medium leading-[14px] whitespace-nowrap tracking-[-0.01em] opacity-95">
+              {badge.subText}
+            </span>
+          )}
+        </div>
+      ))}
+    </>
+  );
+});
+
+export const ChartStatusTickerDelta: React.FC<{
+  symbol: string;
+  visible: boolean;
+}> = React.memo(({ symbol, visible }) => {
+  const ticker = useTicker(symbol);
+  if (!visible || !ticker) return null;
+  return (
+    <span
+      className={`font-mono-num text-[12px] font-medium ${
+        ticker.pct >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'
+      }`}
+    >
+      {ticker.chg >= 0 ? '+' : '\u2212'}
+      {fmtPrice(Math.abs(ticker.chg))} ({ticker.pct >= 0 ? '+' : '\u2212'}
+      {Math.abs(ticker.pct).toFixed(2)}%)
+    </span>
+  );
+});
+
+export const ChartQuickOrderButtons: React.FC<{
+  symbol: string;
+  fallbackPrice: number;
+  visible: boolean;
+  oneClickTrading: boolean;
+  onQuickOrder: (side: 'BUY' | 'SELL') => void;
+}> = React.memo(({ symbol, fallbackPrice, visible, oneClickTrading, onQuickOrder }) => {
+  const ticker = useTicker(symbol);
+  if (!visible) return null;
+  const livePrice = fallbackPrice || ticker?.last || 0;
+  if (livePrice <= 0) return null;
+
+  return (
+    <div className="pointer-events-auto flex items-center gap-1.5 mt-0.5">
+      <button
+        type="button"
+        onClick={() => onQuickOrder('SELL')}
+        className="h-7 px-2.5 rounded border border-[var(--down)] bg-[var(--down)]/95 hover:bg-[var(--down)] text-white text-[11px] font-mono-num font-bold shadow-sm flex flex-col justify-center leading-none cursor-pointer"
+        title={oneClickTrading ? 'One-click Market Sell' : 'Open Sell Order'}
+      >
+        <span>{fmtPrice(livePrice * 0.9999)}</span>
+        <span className="text-[8px] opacity-85 uppercase tracking-wider">Sell</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => onQuickOrder('BUY')}
+        className="h-7 px-2.5 rounded border border-[var(--accent)] bg-[var(--accent)]/95 hover:bg-[var(--accent)] text-white text-[11px] font-mono-num font-bold shadow-sm flex flex-col justify-center leading-none cursor-pointer"
+        title={oneClickTrading ? 'One-click Market Buy' : 'Open Buy Order'}
+      >
+        <span>{fmtPrice(livePrice * 1.0001)}</span>
+        <span className="text-[8px] opacity-85 uppercase tracking-wider">Buy</span>
+      </button>
+    </div>
+  );
+});
+
+export const ChartBottomNav: React.FC<{
+  visible: boolean;
+  scalesPlacement: 'left' | 'right';
+  rightScaleWidth: number;
+  onZoomOut: () => void;
+  onZoomIn: () => void;
+  onScrollLeft: () => void;
+  onScrollRight: () => void;
+  onResetView: () => void;
+}> = React.memo(
+  ({
+    visible,
+    scalesPlacement,
+    rightScaleWidth,
+    onZoomOut,
+    onZoomIn,
+    onScrollLeft,
+    onScrollRight,
+    onResetView,
+  }) => {
+    return (
+      <div
+        data-ui-overlay="true"
+        style={{
+          left:
+            scalesPlacement === 'left'
+              ? `calc(50% + ${Math.max(58, rightScaleWidth) / 2}px)`
+              : `calc(50% - ${Math.max(58, rightScaleWidth) / 2}px)`,
+        }}
+        className={`absolute bottom-[46px] -translate-x-1/2 z-20 transition-opacity duration-150 flex items-center gap-[6px] ${
+          visible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        <div className="flex items-center gap-[2px]">
+          <button
+            type="button"
+            onClick={onZoomOut}
+            title="Zoom out"
+            aria-label="Zoom out"
+            className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <NavZoomOutIcon className="w-[16px] h-[16px]" />
+          </button>
+          <button
+            type="button"
+            onClick={onZoomIn}
+            title="Zoom in"
+            aria-label="Zoom in"
+            className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <NavZoomInIcon className="w-[16px] h-[16px]" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-[2px]">
+          <button
+            type="button"
+            onClick={onScrollLeft}
+            title="Scroll to the left"
+            aria-label="Scroll to the left"
+            className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <NavScrollChevronIcon className="w-[16px] h-[16px] rotate-180" />
+          </button>
+          <button
+            type="button"
+            onClick={onScrollRight}
+            title="Scroll to the right"
+            aria-label="Scroll to the right"
+            className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+          >
+            <NavScrollChevronIcon className="w-[16px] h-[16px]" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={onResetView}
+          title="Reset chart view"
+          aria-label="Reset chart view"
+          className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+        >
+          <NavResetViewIcon className="w-[16px] h-[16px]" />
+        </button>
+      </div>
+    );
+  }
+);
+
+export const ChartReplayBar: React.FC<{
+  replayIndex: number;
+  totalBars: number;
+  isReplayPlaying: boolean;
+  replaySpeed: number;
+  onReplayIndexChange: (idx: number) => void;
+  onToggleReplayPlay: () => void;
+  onReplayStep: () => void;
+  onReplaySpeedChange: (speed: number) => void;
+  onExitReplay: () => void;
+}> = React.memo(
+  ({
+    replayIndex,
+    totalBars,
+    isReplayPlaying,
+    replaySpeed,
+    onReplayIndexChange,
+    onToggleReplayPlay,
+    onReplayStep,
+    onReplaySpeedChange,
+    onExitReplay,
+  }) => {
+    return (
+      <div
+        data-ui-overlay="true"
+        className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-xl px-3 py-2 flex items-center gap-2.5 text-xs"
+      >
+        <div className="flex items-center gap-1 text-[var(--accent)] font-bold">
+          <Rewind className="w-3.5 h-3.5" />
+          <span>Replay</span>
+        </div>
+
+        <button
+          onClick={onToggleReplayPlay}
+          className="w-7 h-7 rounded bg-[var(--accent)] text-white inline-flex items-center justify-center hover:opacity-90 cursor-pointer"
+          title={isReplayPlaying ? 'Pause Replay' : 'Play Replay'}
+        >
+          {isReplayPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+        </button>
+
+        <button
+          onClick={onReplayStep}
+          className="h-7 px-2 rounded border border-[var(--border)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1 font-medium cursor-pointer"
+          title="Step Forward 1 Bar"
+        >
+          <SkipForward className="w-3.5 h-3.5" />
+          <span>+1</span>
+        </button>
+
+        <input
+          type="range"
+          min={25}
+          max={totalBars}
+          value={replayIndex}
+          onChange={(e) => onReplayIndexChange(parseInt(e.target.value, 10))}
+          className="w-28 sm:w-40 accent-[var(--accent)] cursor-pointer"
+          title="Scrub Replay Bar"
+        />
+
+        <span className="font-mono-num text-[11px] text-[var(--text-muted)] whitespace-nowrap">
+          {replayIndex}/{totalBars}
+        </span>
+
+        <div className="flex items-center gap-0.5 border border-[var(--border)] rounded overflow-hidden">
+          {[1, 2, 5].map((sp) => (
+            <button
+              key={sp}
+              onClick={() => onReplaySpeedChange(sp)}
+              className={`px-1.5 py-0.5 text-[10px] font-mono-num font-bold cursor-pointer ${
+                replaySpeed === sp
+                  ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                  : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
+              }`}
+            >
+              {sp}x
+            </button>
+          ))}
+        </div>
+
+        <button
+          onClick={onExitReplay}
+          className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--down)] cursor-pointer"
+          title="Exit Bar Replay"
+        >
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+    );
+  }
+);

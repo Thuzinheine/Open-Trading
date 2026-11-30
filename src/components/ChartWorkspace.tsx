@@ -22,13 +22,8 @@ import {
   UTCTimestamp,
 } from 'lightweight-charts';
 import {
-  Play,
-  Pause,
-  SkipForward,
-  Rewind,
   ChevronDown,
   ChevronUp,
-  ChevronsRight,
   X,
   Copy,
   Trash2,
@@ -57,11 +52,7 @@ import {
   GoToDateTvIcon,
   HexSettingsIcon,
   MoreDotsTvIcon,
-  NavResetViewIcon,
-  NavScrollChevronIcon,
   NavScrollRecentIcon,
-  NavZoomInIcon,
-  NavZoomOutIcon,
   TvChevronDownIcon,
 } from './TradingViewIcons';
 import {
@@ -83,7 +74,6 @@ import {
   PriceAlert,
   SavedZoomState,
   ScaleMode,
-  TickerData,
   Timeframe,
   VolumeBar,
   WatchlistItem,
@@ -91,7 +81,7 @@ import {
 import {
   computeBollingerBands,
   computeEMA,
-  computeRSI,
+  computeRSIWithState,
   computeSMA,
   computeVolumeSMA,
   fmtCompact,
@@ -99,8 +89,14 @@ import {
   getBinanceServerNow,
   getPrecision,
   INTERVAL_SECONDS,
+  RSIState,
   syncBinanceServerTime,
   toHeikinAshi,
+  updateIncrementalBB,
+  updateIncrementalEMA,
+  updateIncrementalRSI,
+  updateIncrementalSMA,
+  updateIncrementalVolumeSMA,
 } from '../utils/binance';
 import {
   DEFAULT_VISIBILITY,
@@ -116,12 +112,21 @@ import {
   createDefaultFibProps,
   HandleHit,
   hitTestDrawings,
+  isDrawingInViewport,
   renderDrawingObject,
 } from '../utils/drawingRenderer';
 import { ALL_TOOLS_MAP } from '../utils/drawingToolsCatalog';
 import { SettingsTab } from './DrawingSettingsModal';
 import { ColorPalettePopover } from './ColorPalettePopover';
 import { CoinLogo, FlagRibbon } from './CoinLogo';
+import {
+  ChartBottomNav,
+  ChartQuickOrderButtons,
+  ChartReplayBar,
+  ChartStatusTickerDelta,
+  ScaleBadgeItem,
+  ScaleBadgesLayer,
+} from './chart/ChartOverlays';
 
 export interface SnapshotCaptureResult {
   blob: Blob;
@@ -143,7 +148,6 @@ export interface ChartWorkspaceHandle {
 interface ChartWorkspaceProps {
   symbol: string;
   symbolMeta: WatchlistItem;
-  tickerData?: TickerData;
   interval: Timeframe;
   chartType: ChartType;
   isDarkMode: boolean;
@@ -229,17 +233,17 @@ function isCursorTool(t: DrawingTool): boolean {
   return t === 'cursor' || t === 'dot' || t === 'arrow';
 }
 
-export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspaceProps>(
-  (
-    {
-      symbol,
-      symbolMeta,
-      tickerData,
-      interval,
-      chartType,
-      isDarkMode,
-      chartSettings,
-      onUpdateChartSettings,
+export const ChartWorkspace = React.memo(
+  forwardRef<ChartWorkspaceHandle, ChartWorkspaceProps>(
+    (
+      {
+        symbol,
+        symbolMeta,
+        interval,
+        chartType,
+        isDarkMode,
+        chartSettings,
+        onUpdateChartSettings,
       onOpenChartSettings,
       onQuickOrder,
       onQuickLimitOrder,
@@ -329,6 +333,50 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     const ema2Ref = useRef<LinePoint[]>([]);
     const displayCandlesRef = useRef<CandleBar[]>([]);
     const displayVolumesRef = useRef<VolumeBar[]>([]);
+    const timeToIdxMapRef = useRef<Map<number, number>>(new Map());
+    const indCacheRef = useRef<{
+      sma1: LinePoint[];
+      sma2: LinePoint[];
+      sma3: LinePoint[];
+      ema1: LinePoint[];
+      ema2: LinePoint[];
+      ema3: LinePoint[];
+      volMa: LinePoint[];
+      bb: { upper: LinePoint[]; middle: LinePoint[]; lower: LinePoint[] };
+      rsiState: RSIState;
+      sma1Map: Map<number, number>;
+      sma2Map: Map<number, number>;
+      sma3Map: Map<number, number>;
+      ema1Map: Map<number, number>;
+      ema2Map: Map<number, number>;
+      ema3Map: Map<number, number>;
+      volMaMap: Map<number, number>;
+      bbUpMap: Map<number, number>;
+      bbMidMap: Map<number, number>;
+      bbLoMap: Map<number, number>;
+      rsiMap: Map<number, number>;
+    }>({
+      sma1: [],
+      sma2: [],
+      sma3: [],
+      ema1: [],
+      ema2: [],
+      ema3: [],
+      volMa: [],
+      bb: { upper: [], middle: [], lower: [] },
+      rsiState: { points: [], prevAvgGain: 0, prevAvgLoss: 0, lastTime: 0 },
+      sma1Map: new Map(),
+      sma2Map: new Map(),
+      sma3Map: new Map(),
+      ema1Map: new Map(),
+      ema2Map: new Map(),
+      ema3Map: new Map(),
+      volMaMap: new Map(),
+      bbUpMap: new Map(),
+      bbMidMap: new Map(),
+      bbLoMap: new Map(),
+      rsiMap: new Map(),
+    });
     const prevSymIntervalRef = useRef<string>('');
     const prevFirstCandleTimeRef = useRef<number | null>(null);
     const prevSeriesStateRef = useRef<{
@@ -423,7 +471,6 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     );
     const [activeDateRange, setActiveDateRange] = useState<string>('');
     const [indExpanded, setIndExpanded] = useState(false);
-    const [hoverBar, setHoverBar] = useState<CandleBar | null>(null);
     const hoverCursorRef = useRef<'' | 'move' | 'pointer' | 'ns-resize'>('');
     const dragOverrideRef = useRef<DrawingObject | null>(null);
     const prevLiveBarRef = useRef<CandleBar | null>(null);
@@ -449,6 +496,14 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       targetRightOffset: number;
       startTs: number;
       durationMs: number;
+    } | null>(null);
+    const wheelZoomAnimRef = useRef<{
+      curFrom: number;
+      curTo: number;
+      targetFrom: number;
+      targetTo: number;
+      lastTs: number;
+      active: boolean;
     } | null>(null);
     const dirtyRef = useRef({
       overlay: false,
@@ -573,19 +628,6 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     const copiedDrawingRef = useRef<DrawingObject | null>(null);
     const ctxMenuRef = useRef<HTMLDivElement>(null);
 
-    const [indValues, setIndValues] = useState<{
-      sma1?: number;
-      sma2?: number;
-      sma3?: number;
-      ema1?: number;
-      ema2?: number;
-      ema3?: number;
-      bbUpper?: number;
-      bbMid?: number;
-      bbLower?: number;
-      volMa?: number;
-      rsi?: number;
-    }>({});
     const indValuesRef = useRef<{
       sma1?: number;
       sma2?: number;
@@ -599,22 +641,25 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       volMa?: number;
       rsi?: number;
     }>({});
+    // Zero-React imperative DOM refs for OHLC status line & indicator legends
+    const ohlcOpenElRef = useRef<HTMLSpanElement>(null);
+    const ohlcHighElRef = useRef<HTMLSpanElement>(null);
+    const ohlcLowElRef = useRef<HTMLSpanElement>(null);
+    const ohlcCloseElRef = useRef<HTMLSpanElement>(null);
+    const ohlcDiffElRef = useRef<HTMLSpanElement>(null);
+    const ohlcVolElRef = useRef<HTMLElement>(null);
+    const volLegendValElRef = useRef<HTMLSpanElement>(null);
+    const volMaLegendValElRef = useRef<HTMLSpanElement>(null);
+    const maLegendValRefs = useRef<Array<HTMLSpanElement | null>>([]);
+    const rsiLegendValElRef = useRef<HTMLSpanElement>(null);
+    const rsiPaneValElRef = useRef<HTMLSpanElement>(null);
+
     const [clockStr, setClockStr] = useState('--:--:--');
     const clockStrRef = useRef('--:--:--');
     const [countdownStr, setCountdownStr] = useState('');
     const countdownStrRef = useRef('');
     countdownStrRef.current = countdownStr;
-    const [scaleBadges, setScaleBadges] = useState<
-      Array<{
-        id: string;
-        kind: 'price' | 'indicator';
-        text: string;
-        subText?: string;
-        bgColor: string;
-        top: number;
-        height: number;
-      }>
-    >([]);
+    const [scaleBadges, setScaleBadges] = useState<ScaleBadgeItem[]>([]);
     const scaleBadgesRef = useRef(scaleBadges);
     scaleBadgesRef.current = scaleBadges;
     const scaleBadgesSigRef = useRef('');
@@ -623,6 +668,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     const [rightScaleWidth, setRightScaleWidth] = useState(70);
     const rightScaleWidthRef = useRef(70);
     const hoverBarTimeRef = useRef<number | null>(null);
+    const hoverBarIdxRef = useRef<number | null>(null);
     const crosshairLiveRef = useRef<{ y: number; price: number } | null>(null);
     const crosshairTagElRef = useRef<HTMLDivElement>(null);
     const crosshairPriceTextElRef = useRef<HTMLSpanElement>(null);
@@ -649,6 +695,128 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
     displayCandlesRef.current = effectiveCandles;
     displayVolumesRef.current = effectiveVolumes;
+
+    const syncLegendDom = useCallback(() => {
+      const arr = displayCandlesRef.current;
+      const vols = displayVolumesRef.current;
+      if (!arr.length) return;
+
+      const hoverIdx = hoverBarIdxRef.current;
+      const idx =
+        hoverIdx !== null && hoverIdx >= 0 && hoverIdx < arr.length ? hoverIdx : arr.length - 1;
+      const bar = arr[idx];
+      const vol = vols[idx]?.value;
+      if (!bar) return;
+
+      const csCfg = chartSettingsRef.current;
+      const ind = indicatorsRef.current;
+      const diff = bar.close - bar.open;
+      const pct = bar.open ? (diff / bar.open) * 100 : 0;
+
+      const rawOhlcColor =
+        diff >= 0
+          ? csCfg.symbol.bordersEnabled
+            ? csCfg.symbol.borderUpColor
+            : csCfg.symbol.upColor
+          : csCfg.symbol.bordersEnabled
+          ? csCfg.symbol.borderDownColor
+          : csCfg.symbol.downColor;
+      const ohlcValColor =
+        isDarkModeRef.current &&
+        (rawOhlcColor.toLowerCase() === '#000000' || rawOhlcColor.toLowerCase() === '#131722')
+          ? 'var(--text-main)'
+          : rawOhlcColor;
+
+      if (ohlcOpenElRef.current) {
+        ohlcOpenElRef.current.textContent = fmtPrice(bar.open);
+        ohlcOpenElRef.current.style.color = ohlcValColor;
+      }
+      if (ohlcHighElRef.current) {
+        ohlcHighElRef.current.textContent = fmtPrice(bar.high);
+        ohlcHighElRef.current.style.color = ohlcValColor;
+      }
+      if (ohlcLowElRef.current) {
+        ohlcLowElRef.current.textContent = fmtPrice(bar.low);
+        ohlcLowElRef.current.style.color = ohlcValColor;
+      }
+      if (ohlcCloseElRef.current) {
+        ohlcCloseElRef.current.textContent = fmtPrice(bar.close);
+        ohlcCloseElRef.current.style.color = ohlcValColor;
+      }
+      if (ohlcDiffElRef.current) {
+        const sign = diff >= 0 ? '+' : '\u2212';
+        ohlcDiffElRef.current.textContent = `${sign}${fmtPrice(Math.abs(diff))} (${sign}${Math.abs(
+          pct
+        ).toFixed(2)}%)`;
+        ohlcDiffElRef.current.style.color = ohlcValColor;
+      }
+      if (ohlcVolElRef.current) {
+        ohlcVolElRef.current.textContent = vol !== undefined ? fmtCompact(vol) : '-';
+      }
+
+      const volCfg = ind.volume;
+      const fmtVolLegend = (v: number) =>
+        volCfg.precision === 'default'
+          ? fmtCompact(v)
+          : v.toLocaleString('en-US', {
+              minimumFractionDigits: parseInt(volCfg.precision, 10),
+              maximumFractionDigits: parseInt(volCfg.precision, 10),
+            });
+
+      const t = bar.time;
+      const cache = indCacheRef.current;
+
+      if (volLegendValElRef.current) {
+        volLegendValElRef.current.textContent = vol !== undefined ? fmtVolLegend(vol) : '';
+      }
+      if (volMaLegendValElRef.current) {
+        const vma = cache.volMaMap.get(t);
+        volMaLegendValElRef.current.textContent = vma !== undefined ? fmtVolLegend(vma) : '';
+      }
+
+      const seCfg = ind.smaEma;
+      const sePrec = seCfg.precision === 'default' ? undefined : parseInt(seCfg.precision, 10);
+      const maSlots = [
+        { enabled: seCfg.sma1.enabled, map: cache.sma1Map },
+        { enabled: seCfg.sma2.enabled, map: cache.sma2Map },
+        { enabled: seCfg.sma3.enabled, map: cache.sma3Map },
+        { enabled: seCfg.ema1.enabled, map: cache.ema1Map },
+        { enabled: seCfg.ema2.enabled, map: cache.ema2Map },
+        { enabled: seCfg.ema3.enabled, map: cache.ema3Map },
+      ];
+      let slotIdx = 0;
+      for (const slot of maSlots) {
+        if (!slot.enabled) continue;
+        const el = maLegendValRefs.current[slotIdx];
+        if (el) {
+          const val = slot.map.get(t);
+          el.textContent = fmtPrice(val, sePrec);
+        }
+        slotIdx++;
+      }
+
+      const rsiVal = cache.rsiMap.get(t);
+      if (rsiLegendValElRef.current) {
+        rsiLegendValElRef.current.textContent = rsiVal !== undefined ? rsiVal.toFixed(2) : '';
+      }
+      if (rsiPaneValElRef.current) {
+        rsiPaneValElRef.current.textContent = rsiVal !== undefined ? rsiVal.toFixed(2) : '-';
+      }
+    }, []);
+
+    useEffect(() => {
+      syncLegendDom();
+    }, [
+      effectiveCandles.length,
+      chartSettings.statusLine,
+      chartSettings.symbol,
+      indicators,
+      indExpanded,
+      isDarkMode,
+      symbol,
+      interval,
+      syncLegendDom,
+    ]);
 
     // Clear in-progress drawing when switching tools
     useEffect(() => {
@@ -757,6 +925,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       const clampedOffset = Math.max(-5000, Math.min(5000, offset));
 
       scrollAnimRef.current = null;
+      wheelZoomAnimRef.current = null;
       savedZoomRef.current = { visibleBars: clampedBars, rightOffset: clampedOffset };
       saveZoomState(savedZoomRef.current);
 
@@ -782,14 +951,75 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     }, [activeTool, syncContainerCursorClass]);
 
     // Unified self-suspending requestAnimationFrame engine:
-    // - Smoothly interpolates live candle ticks at native refresh rate (60/120fps)
+    // - Physics-damped smooth wheel zoom & quartic ease-out scroll glides at native refresh rate (60/120fps)
+    // - Smoothly interpolates live candle ticks
     // - Coalesces pointer hover, draft preview, drawing/alert drag, and viewport redraws to 1 paint per vsync
     const runAnimationFrame = useCallback((now: number) => {
       rafIdRef.current = null;
       const dirty = dirtyRef.current;
 
-      // 1. Smooth viewport glide animation (Scroll to the most recent bar) & live candle interpolation
+      // 1. Smooth viewport glide & physics-damped wheel zoom + live candle interpolation
       let keepAnimating = false;
+
+      const wAnim = wheelZoomAnimRef.current;
+      if (wAnim && wAnim.active) {
+        const chart = chartRef.current;
+        const arr = displayCandlesRef.current;
+        if (!chart || arr.length < 2) {
+          wheelZoomAnimRef.current = null;
+          isApplyingZoomRef.current = false;
+        } else {
+          const dt = Math.min(48, Math.max(1, now - wAnim.lastTs));
+          wAnim.lastTs = now;
+          const alpha = 1 - Math.exp(-dt / 42);
+          const df = wAnim.targetFrom - wAnim.curFrom;
+          const dt2 = wAnim.targetTo - wAnim.curTo;
+
+          if (Math.abs(df) <= 0.015 && Math.abs(dt2) <= 0.015) {
+            wAnim.curFrom = wAnim.targetFrom;
+            wAnim.curTo = wAnim.targetTo;
+            wAnim.active = false;
+          } else {
+            wAnim.curFrom += df * alpha;
+            wAnim.curTo += dt2 * alpha;
+            keepAnimating = true;
+          }
+
+          isApplyingZoomRef.current = true;
+          chart.timeScale().setVisibleLogicalRange({ from: wAnim.curFrom, to: wAnim.curTo });
+          if (rsiChartRef.current) {
+            rsiChartRef.current
+              .timeScale()
+              .setVisibleLogicalRange({ from: wAnim.curFrom, to: wAnim.curTo });
+          }
+          dirty.cloud = true;
+          dirty.overlay = true;
+          dirty.badges = true;
+
+          if (!wAnim.active) {
+            const lastIdx = arr.length - 1;
+            const span = Math.max(4, Math.min(5000, wAnim.curTo - wAnim.curFrom));
+            const currentRightOffset = wAnim.curTo - lastIdx;
+            const clampedToIdx = Math.max(0, Math.min(lastIdx, Math.round(wAnim.curTo)));
+            const toTime = wAnim.curTo <= lastIdx ? arr[clampedToIdx]?.time : undefined;
+            const curKey = `${symbolRef.current}_${intervalRef.current}`;
+            const nextSharedZoom: SavedZoomState = {
+              visibleBars: span,
+              rightOffset: currentRightOffset,
+              ...(toTime !== undefined ? { toTime } : {}),
+            };
+            symbolViewportsRef.current[curKey] = nextSharedZoom;
+            savedZoomRef.current = nextSharedZoom;
+            saveZoomState(nextSharedZoom);
+            saveSymbolViewport(curKey, nextSharedZoom);
+            wheelZoomAnimRef.current = null;
+            requestAnimationFrame(() => {
+              isApplyingZoomRef.current = false;
+            });
+          }
+        }
+      }
+
       const sAnim = scrollAnimRef.current;
       if (sAnim) {
         const chart = chartRef.current;
@@ -817,11 +1047,20 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             keepAnimating = true;
           } else {
             scrollAnimRef.current = null;
-            savedZoomRef.current = {
+            const arr = displayCandlesRef.current;
+            const lastIdx = Math.max(0, arr.length - 1);
+            const clampedToIdx = Math.max(0, Math.min(lastIdx, Math.round(sAnim.targetTo)));
+            const toTime = sAnim.targetTo <= lastIdx ? arr[clampedToIdx]?.time : undefined;
+            const curKey = `${symbolRef.current}_${intervalRef.current}`;
+            const nextSharedZoom: SavedZoomState = {
               visibleBars: sAnim.targetVisibleBars,
               rightOffset: sAnim.targetRightOffset,
+              ...(toTime !== undefined ? { toTime } : {}),
             };
+            symbolViewportsRef.current[curKey] = nextSharedZoom;
+            savedZoomRef.current = nextSharedZoom;
             saveZoomState(savedZoomRef.current);
+            saveSymbolViewport(curKey, nextSharedZoom);
             requestAnimationFrame(() => {
               isApplyingZoomRef.current = false;
             });
@@ -1061,38 +1300,58 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
       const startIdx = Math.max(0, Math.floor(range.from) - 1);
       const endIdx = Math.min(fast.length - 1, slow.length - 1, Math.ceil(range.to) + 1);
+      if (endIdx <= startIdx) return;
 
-      for (let i = startIdx; i < endIdx; i++) {
-        const x1 = ts.timeToCoordinate(fast[i].time as UTCTimestamp);
-        const x2 = ts.timeToCoordinate(fast[i + 1].time as UTCTimestamp);
-        const yf1 = series.priceToCoordinate(fast[i].value);
-        const yf2 = series.priceToCoordinate(fast[i + 1].value);
-        const ys1 = series.priceToCoordinate(slow[i].value);
-        const ys2 = series.priceToCoordinate(slow[i + 1].value);
+      const bullColor = se.bgColor0 || 'rgba(41, 98, 255, 0.14)';
+      const bearColor = se.bgColor1 || 'rgba(242, 54, 69, 0.14)';
 
-        if (
-          x1 === null ||
-          x2 === null ||
-          yf1 === null ||
-          yf2 === null ||
-          ys1 === null ||
-          ys2 === null
-        ) {
-          continue;
+      let runBull: boolean | null = null;
+      let runPts: { x: number; yf: number; ys: number }[] = [];
+
+      const flushRun = () => {
+        if (runPts.length < 2 || runBull === null) {
+          runPts = [];
+          return;
         }
-
-        const isBull = fast[i].value >= slow[i].value;
-        ctx.fillStyle = isBull
-          ? se.bgColor0 || 'rgba(41, 98, 255, 0.14)'
-          : se.bgColor1 || 'rgba(242, 54, 69, 0.14)';
+        ctx.fillStyle = runBull ? bullColor : bearColor;
         ctx.beginPath();
-        ctx.moveTo(x1, yf1);
-        ctx.lineTo(x2, yf2);
-        ctx.lineTo(x2, ys2);
-        ctx.lineTo(x1, ys1);
+        ctx.moveTo(runPts[0].x, runPts[0].yf);
+        for (let k = 1; k < runPts.length; k++) {
+          ctx.lineTo(runPts[k].x, runPts[k].yf);
+        }
+        for (let k = runPts.length - 1; k >= 0; k--) {
+          ctx.lineTo(runPts[k].x, runPts[k].ys);
+        }
         ctx.closePath();
         ctx.fill();
+        runPts = [];
+      };
+
+      for (let i = startIdx; i <= endIdx; i++) {
+        const x = ts.timeToCoordinate(fast[i].time as UTCTimestamp);
+        const yf = series.priceToCoordinate(fast[i].value);
+        const ys = series.priceToCoordinate(slow[i].value);
+        if (x === null || yf === null || ys === null) {
+          flushRun();
+          runBull = null;
+          continue;
+        }
+        const pt = { x: Number(x), yf: Number(yf), ys: Number(ys) };
+        const isBull = fast[i].value >= slow[i].value;
+        if (runPts.length === 0) {
+          runBull = isBull;
+          runPts.push(pt);
+        } else if (isBull === runBull) {
+          runPts.push(pt);
+        } else {
+          // Include transition bridge point so adjacent bull/bear polygons meet seamlessly
+          runPts.push(pt);
+          flushRun();
+          runBull = isBull;
+          runPts.push(pt);
+        }
       }
+      flushRun();
     }, []);
 
     // Redraw Drawing Canvases (invoked by unified RAF loop):
@@ -1159,6 +1418,10 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           const isSelected = d.id === selectedIdRef.current;
           const isHovered = d.id === hoveredDrawingIdRef.current;
           const isDragging = dragEditRef.current?.drawingId === d.id;
+          // Early-out viewport culling for idle offscreen drawings
+          if (!isSelected && !isHovered && !isDragging && !isDrawingInViewport(d, bridge)) {
+            return;
+          }
           // Appear on top of candles ONLY while actively hovered, dragged, or explicitly brought to front.
           // Once finished and mouse is in free space, render cleanly behind candles!
           const renderOnTop = isHovered || isDragging || d.zOrder === 'front' || !underCtx;
@@ -1858,6 +2121,16 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           barSpacing: 8,
           minBarSpacing: 1.2,
         },
+        kineticScroll: {
+          mouse: true,
+          touch: true,
+        },
+        handleScale: {
+          mouseWheel: true,
+          pinch: true,
+          axisPressedMouseMove: true,
+          axisDoubleClickReset: true,
+        },
       });
 
       const candleSeries = chart.addCandlestickSeries({
@@ -2042,17 +2315,21 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         }
 
         if (!param.time) {
-          if (hoverBarTimeRef.current !== null) {
+          if (hoverBarTimeRef.current !== null || hoverBarIdxRef.current !== null) {
             hoverBarTimeRef.current = null;
-            setHoverBar(null);
+            hoverBarIdxRef.current = null;
+            syncLegendDom();
           }
           return;
         }
         const t = Number(param.time);
         if (hoverBarTimeRef.current !== t) {
           hoverBarTimeRef.current = t;
-          const found = displayCandlesRef.current.find((c) => c.time === t);
-          if (found) setHoverBar(found);
+          const idx = timeToIdxMapRef.current.get(t);
+          if (idx !== undefined) {
+            hoverBarIdxRef.current = idx;
+            syncLegendDom();
+          }
         }
       });
 
@@ -2167,10 +2444,11 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       };
       bindDprListener();
 
-      // Cancel any smooth scroll-to-recent glide immediately when user interacts directly
+      // Cancel any smooth scroll-to-recent or wheel-zoom glide immediately when user drags/clicks
       const cancelScrollGlide = () => {
-        if (scrollAnimRef.current) {
+        if (scrollAnimRef.current || wheelZoomAnimRef.current) {
           scrollAnimRef.current = null;
+          wheelZoomAnimRef.current = null;
           isApplyingZoomRef.current = false;
         }
       };
@@ -2178,6 +2456,71 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       const scheduleScaleSync = () => {
         scheduleFrame({ cloud: true, overlay: true, badges: true });
       };
+
+      // Physics-damped smooth wheel zoom on plot area (60/120fps exponential decay, anchored to cursor or right edge)
+      const handlePlotWheelCapture = (e: WheelEvent) => {
+        if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('input, select, textarea, .overflow-y-auto')) return;
+        const rect = chartContainerRef.current?.getBoundingClientRect();
+        const arr = displayCandlesRef.current;
+        if (!rect || rect.width <= 0 || arr.length < 2) return;
+
+        const placement = chartSettingsRef.current.scales.scalesPlacement;
+        const scaleW = chart.priceScale(placement).width() || rightScaleWidthRef.current || 66;
+        const relX = e.clientX - rect.left;
+        const relY = e.clientY - rect.top;
+        const plotLeft = placement === 'left' ? scaleW : 0;
+        const plotWidth = Math.max(1, rect.width - scaleW);
+        const plotHeight = Math.max(1, rect.height - 26);
+
+        const inPlotX = placement === 'left' ? relX >= scaleW : relX < rect.width - scaleW;
+        if (!inPlotX || relY < 0 || relY > plotHeight) return;
+
+        if (e.cancelable) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        scrollAnimRef.current = null;
+
+        const normDelta =
+          e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 120 : e.deltaY;
+        const clampedDelta = Math.max(-220, Math.min(220, normDelta));
+        const zoomFactor = Math.exp(clampedDelta * 0.00145);
+
+        const activeAnim = wheelZoomAnimRef.current;
+        const curRange = chart.timeScale().getVisibleLogicalRange();
+        if (!curRange && !activeAnim?.active) return;
+
+        const baseFrom = activeAnim?.active ? activeAnim.targetFrom : curRange!.from;
+        const baseTo = activeAnim?.active ? activeAnim.targetTo : curRange!.to;
+        const baseSpan = Math.max(4, baseTo - baseFrom);
+        const nextSpan = Math.max(4, Math.min(5000, baseSpan * zoomFactor));
+
+        const lastIdx = arr.length - 1;
+        const anchorFrac = Math.max(0, Math.min(1, (relX - plotLeft) / plotWidth));
+        let targetFrom: number;
+        let targetTo: number;
+        if (baseTo >= lastIdx - 0.5 && anchorFrac >= 0.72) {
+          targetTo = baseTo;
+          targetFrom = targetTo - nextSpan;
+        } else {
+          const anchorLogical = baseFrom + anchorFrac * baseSpan;
+          targetFrom = anchorLogical - anchorFrac * nextSpan;
+          targetTo = targetFrom + nextSpan;
+        }
+
+        wheelZoomAnimRef.current = {
+          curFrom: activeAnim?.active ? activeAnim.curFrom : curRange!.from,
+          curTo: activeAnim?.active ? activeAnim.curTo : curRange!.to,
+          targetFrom,
+          targetTo,
+          lastTs: performance.now(),
+          active: true,
+        };
+        scheduleFrame({ cloud: true, overlay: true, badges: true });
+      };
+
       const onWheelInteract = () => {
         cancelScrollGlide();
         scheduleScaleSync();
@@ -2186,6 +2529,11 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         if (e.buttons !== 0) scheduleScaleSync();
       };
       const wrapEl = wrapperRef.current;
+      const containerEl = chartContainerRef.current;
+      containerEl?.addEventListener('wheel', handlePlotWheelCapture, {
+        passive: false,
+        capture: true,
+      });
       wrapEl?.addEventListener('pointerdown', cancelScrollGlide, { passive: true });
       wrapEl?.addEventListener('pointermove', onPointerDrag, { passive: true });
       wrapEl?.addEventListener('wheel', onWheelInteract, { passive: true });
@@ -2193,6 +2541,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
       return () => {
         if (dprMql) dprMql.removeEventListener('change', handleDprChange);
+        containerEl?.removeEventListener('wheel', handlePlotWheelCapture, { capture: true });
         wrapEl?.removeEventListener('pointerdown', cancelScrollGlide);
         wrapEl?.removeEventListener('pointermove', onPointerDrag);
         wrapEl?.removeEventListener('wheel', onWheelInteract);
@@ -2259,6 +2608,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           rightOffset: savedZoomRef.current.rightOffset,
           rightBarStaysOnScroll: true,
         },
+        kineticScroll: { mouse: true, touch: true },
         crosshair: { mode: CrosshairMode.Normal },
       });
 
@@ -2736,93 +3086,119 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           }
           if (lastStyledVol) vs.update(lastStyledVol as never);
 
-          const sma1 = seCfg.sma1.enabled ? computeSMA(effectiveCandles, seCfg.sma1.period, seCfg.sma1.source) : [];
-          const sma2 = seCfg.sma2.enabled ? computeSMA(effectiveCandles, seCfg.sma2.period, seCfg.sma2.source) : [];
-          const sma3 = seCfg.sma3.enabled ? computeSMA(effectiveCandles, seCfg.sma3.period, seCfg.sma3.source) : [];
-          const ema1 = seCfg.ema1.enabled ? computeEMA(effectiveCandles, seCfg.ema1.period, seCfg.ema1.source) : [];
-          const ema2 = seCfg.ema2.enabled ? computeEMA(effectiveCandles, seCfg.ema2.period, seCfg.ema2.source) : [];
-          const ema3 = seCfg.ema3.enabled ? computeEMA(effectiveCandles, seCfg.ema3.period, seCfg.ema3.source) : [];
-          const volMa = computeVolumeSMA(effectiveVolumes, volCfg.maPeriod);
-          const bb = indicators.bb.enabled
-            ? computeBollingerBands(effectiveCandles, indicators.bb.period, indicators.bb.stdDev)
-            : { upper: [], middle: [], lower: [] };
-          const rsiData =
+          const cache = indCacheRef.current;
+          const canIncremental =
+            (!seCfg.sma1.enabled || cache.sma1.length > 0 || effectiveCandles.length < seCfg.sma1.period) &&
+            (!seCfg.sma2.enabled || cache.sma2.length > 0 || effectiveCandles.length < seCfg.sma2.period) &&
+            (!seCfg.sma3.enabled || cache.sma3.length > 0 || effectiveCandles.length < seCfg.sma3.period) &&
+            (!seCfg.ema1.enabled || cache.ema1.length > 0) &&
+            (!seCfg.ema2.enabled || cache.ema2.length > 0) &&
+            (!seCfg.ema3.enabled || cache.ema3.length > 0) &&
+            (!indicators.bb.enabled || cache.bb.middle.length > 0 || effectiveCandles.length < indicators.bb.period) &&
+            (!indicators.rsi.enabled ||
+              indicators.rsi.hidden ||
+              cache.rsiState.points.length > 0 ||
+              effectiveCandles.length <= indicators.rsi.period);
+
+          if (!canIncremental) {
+            throw new Error('Indicator cache unseeded');
+          }
+
+          timeToIdxMapRef.current.set(lastRawCandle.time, lastIdx);
+
+          const pSma1 = seCfg.sma1.enabled
+            ? updateIncrementalSMA(cache.sma1, effectiveCandles, seCfg.sma1.period, seCfg.sma1.source)
+            : null;
+          const pSma2 = seCfg.sma2.enabled
+            ? updateIncrementalSMA(cache.sma2, effectiveCandles, seCfg.sma2.period, seCfg.sma2.source)
+            : null;
+          const pSma3 = seCfg.sma3.enabled
+            ? updateIncrementalSMA(cache.sma3, effectiveCandles, seCfg.sma3.period, seCfg.sma3.source)
+            : null;
+          const pEma1 = seCfg.ema1.enabled
+            ? updateIncrementalEMA(cache.ema1, effectiveCandles, seCfg.ema1.period, seCfg.ema1.source)
+            : null;
+          const pEma2 = seCfg.ema2.enabled
+            ? updateIncrementalEMA(cache.ema2, effectiveCandles, seCfg.ema2.period, seCfg.ema2.source)
+            : null;
+          const pEma3 = seCfg.ema3.enabled
+            ? updateIncrementalEMA(cache.ema3, effectiveCandles, seCfg.ema3.period, seCfg.ema3.source)
+            : null;
+          const pVolMa = updateIncrementalVolumeSMA(cache.volMa, effectiveVolumes, volCfg.maPeriod);
+          const pBb = indicators.bb.enabled
+            ? updateIncrementalBB(cache.bb, effectiveCandles, indicators.bb.period, indicators.bb.stdDev)
+            : null;
+          const pRsi =
             indicators.rsi.enabled && !indicators.rsi.hidden
-              ? computeRSI(effectiveCandles, indicators.rsi.period)
-              : [];
+              ? updateIncrementalRSI(cache.rsiState, effectiveCandles, indicators.rsi.period)
+              : null;
 
-          ema1Ref.current = ema1;
-          ema2Ref.current = ema2;
+          if (pSma1) cache.sma1Map.set(pSma1.time, pSma1.value);
+          if (pSma2) cache.sma2Map.set(pSma2.time, pSma2.value);
+          if (pSma3) cache.sma3Map.set(pSma3.time, pSma3.value);
+          if (pEma1) cache.ema1Map.set(pEma1.time, pEma1.value);
+          if (pEma2) cache.ema2Map.set(pEma2.time, pEma2.value);
+          if (pEma3) cache.ema3Map.set(pEma3.time, pEma3.value);
+          if (pVolMa) cache.volMaMap.set(pVolMa.time, pVolMa.value);
+          if (pBb) {
+            cache.bbUpMap.set(pBb.upper.time, pBb.upper.value);
+            cache.bbMidMap.set(pBb.middle.time, pBb.middle.value);
+            cache.bbLoMap.set(pBb.lower.time, pBb.lower.value);
+          }
+          if (pRsi) cache.rsiMap.set(pRsi.time, pRsi.value);
 
-          // Keep indicator snap map synced on live ticks
-          const snapMapLive = new Map<number, number[]>();
-          const pushSnapSeriesLive = (
-            enabled: boolean,
-            pts: { time: number; value: number }[]
-          ) => {
-            if (!enabled || !pts.length) return;
-            for (const pt of pts) {
-              const list = snapMapLive.get(pt.time);
-              if (list) list.push(pt.value);
-              else snapMapLive.set(pt.time, [pt.value]);
-            }
-          };
+          ema1Ref.current = cache.ema1;
+          ema2Ref.current = cache.ema2;
+
+          // Update indicator snap map for current bar in O(1)
           const bbOnLive = indicators.bb.enabled && !indicators.bb.hidden;
-          pushSnapSeriesLive(seActiveOnTf && seCfg.sma1.enabled, sma1);
-          pushSnapSeriesLive(seActiveOnTf && seCfg.sma2.enabled, sma2);
-          pushSnapSeriesLive(seActiveOnTf && seCfg.sma3.enabled, sma3);
-          pushSnapSeriesLive(seActiveOnTf && seCfg.ema1.enabled, ema1);
-          pushSnapSeriesLive(seActiveOnTf && seCfg.ema2.enabled, ema2);
-          pushSnapSeriesLive(seActiveOnTf && seCfg.ema3.enabled, ema3);
-          pushSnapSeriesLive(bbOnLive, bb.upper);
-          pushSnapSeriesLive(bbOnLive, bb.middle);
-          pushSnapSeriesLive(bbOnLive, bb.lower);
-          indicatorSnapMapRef.current = snapMapLive;
-
-          if (sma1.length) s1.update(sma1[sma1.length - 1] as never);
-          if (sma2.length) s2.update(sma2[sma2.length - 1] as never);
-          if (sma3.length) s3.update(sma3[sma3.length - 1] as never);
-          if (ema1.length) e1.update(ema1[ema1.length - 1] as never);
-          if (ema2.length) e2.update(ema2[ema2.length - 1] as never);
-          if (ema3.length) e3.update(ema3[ema3.length - 1] as never);
-          if (volMa.length) vms.update(volMa[volMa.length - 1] as never);
-          if (bb.upper.length) bbu.update(bb.upper[bb.upper.length - 1] as never);
-          if (bb.middle.length) bbm.update(bb.middle[bb.middle.length - 1] as never);
-          if (bb.lower.length) bbl.update(bb.lower[bb.lower.length - 1] as never);
-          if (rsiSeriesRef.current && indicators.rsi.enabled && !indicators.rsi.hidden && rsiData.length) {
-            rsiSeriesRef.current.update(rsiData[rsiData.length - 1] as never);
+          const lastBarSnaps: number[] = [];
+          if (seActiveOnTf && seCfg.sma1.enabled && pSma1) lastBarSnaps.push(pSma1.value);
+          if (seActiveOnTf && seCfg.sma2.enabled && pSma2) lastBarSnaps.push(pSma2.value);
+          if (seActiveOnTf && seCfg.sma3.enabled && pSma3) lastBarSnaps.push(pSma3.value);
+          if (seActiveOnTf && seCfg.ema1.enabled && pEma1) lastBarSnaps.push(pEma1.value);
+          if (seActiveOnTf && seCfg.ema2.enabled && pEma2) lastBarSnaps.push(pEma2.value);
+          if (seActiveOnTf && seCfg.ema3.enabled && pEma3) lastBarSnaps.push(pEma3.value);
+          if (bbOnLive && pBb) {
+            lastBarSnaps.push(pBb.upper.value, pBb.middle.value, pBb.lower.value);
+          }
+          if (lastBarSnaps.length) {
+            indicatorSnapMapRef.current.set(lastRawCandle.time, lastBarSnaps);
+          } else {
+            indicatorSnapMapRef.current.delete(lastRawCandle.time);
           }
 
-          const nextIndVals = {
-            sma1: sma1[sma1.length - 1]?.value,
-            sma2: sma2[sma2.length - 1]?.value,
-            sma3: sma3[sma3.length - 1]?.value,
-            ema1: ema1[ema1.length - 1]?.value,
-            ema2: ema2[ema2.length - 1]?.value,
-            ema3: ema3[ema3.length - 1]?.value,
-            bbUpper: bb.upper[bb.upper.length - 1]?.value,
-            bbMid: bb.middle[bb.middle.length - 1]?.value,
-            bbLower: bb.lower[bb.lower.length - 1]?.value,
-            volMa: volMa[volMa.length - 1]?.value,
-            rsi: rsiData[rsiData.length - 1]?.value,
+          if (pSma1) s1.update(pSma1 as never);
+          if (pSma2) s2.update(pSma2 as never);
+          if (pSma3) s3.update(pSma3 as never);
+          if (pEma1) e1.update(pEma1 as never);
+          if (pEma2) e2.update(pEma2 as never);
+          if (pEma3) e3.update(pEma3 as never);
+          if (pVolMa) vms.update(pVolMa as never);
+          if (pBb) {
+            bbu.update(pBb.upper as never);
+            bbm.update(pBb.middle as never);
+            bbl.update(pBb.lower as never);
+          }
+          if (rsiSeriesRef.current && indicators.rsi.enabled && !indicators.rsi.hidden && pRsi) {
+            rsiSeriesRef.current.update(pRsi as never);
+          }
+
+          indValuesRef.current = {
+            sma1: pSma1?.value ?? cache.sma1[cache.sma1.length - 1]?.value,
+            sma2: pSma2?.value ?? cache.sma2[cache.sma2.length - 1]?.value,
+            sma3: pSma3?.value ?? cache.sma3[cache.sma3.length - 1]?.value,
+            ema1: pEma1?.value ?? cache.ema1[cache.ema1.length - 1]?.value,
+            ema2: pEma2?.value ?? cache.ema2[cache.ema2.length - 1]?.value,
+            ema3: pEma3?.value ?? cache.ema3[cache.ema3.length - 1]?.value,
+            bbUpper: pBb?.upper.value ?? cache.bb.upper[cache.bb.upper.length - 1]?.value,
+            bbMid: pBb?.middle.value ?? cache.bb.middle[cache.bb.middle.length - 1]?.value,
+            bbLower: pBb?.lower.value ?? cache.bb.lower[cache.bb.lower.length - 1]?.value,
+            volMa: pVolMa?.value ?? cache.volMa[cache.volMa.length - 1]?.value,
+            rsi: pRsi?.value ?? cache.rsiState.points[cache.rsiState.points.length - 1]?.value,
           };
-          const prevInd = indValuesRef.current;
-          const indChanged =
-            prevInd.sma1 !== nextIndVals.sma1 ||
-            prevInd.sma2 !== nextIndVals.sma2 ||
-            prevInd.sma3 !== nextIndVals.sma3 ||
-            prevInd.ema1 !== nextIndVals.ema1 ||
-            prevInd.ema2 !== nextIndVals.ema2 ||
-            prevInd.ema3 !== nextIndVals.ema3 ||
-            prevInd.bbUpper !== nextIndVals.bbUpper ||
-            prevInd.bbMid !== nextIndVals.bbMid ||
-            prevInd.bbLower !== nextIndVals.bbLower ||
-            prevInd.volMa !== nextIndVals.volMa ||
-            prevInd.rsi !== nextIndVals.rsi;
-          indValuesRef.current = nextIndVals;
-          if (indChanged) {
-            setIndValues(nextIndVals);
-          }
+
+          syncLegendDom();
 
           prevSeriesStateRef.current = {
             ...prevSnap,
@@ -2912,6 +3288,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         timeVisible: !['1d', '1w'].includes(interval),
       });
 
+      const idxMap = new Map<number, number>();
+      for (let i = 0; i < effectiveCandles.length; i++) {
+        idxMap.set(effectiveCandles[i].time, i);
+      }
+      timeToIdxMapRef.current = idxMap;
+
       const baseCandles = chartType === 'heikin' ? toHeikinAshi(effectiveCandles) : effectiveCandles;
       const plottedCandles = chartSettings.symbol.colorBasedOnPrevClose
         ? baseCandles.map((c, idx) => {
@@ -2944,7 +3326,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       const styledVolumes = effectiveVolumes.map((_, idx) => buildVolBar(idx));
       vs.setData(styledVolumes as never);
 
-      // Compute Indicators
+      // Compute Indicators + seed incremental cache & O(1) lookup maps
       const sma1 = seCfg.sma1.enabled ? computeSMA(effectiveCandles, seCfg.sma1.period, seCfg.sma1.source) : [];
       const sma2 = seCfg.sma2.enabled ? computeSMA(effectiveCandles, seCfg.sma2.period, seCfg.sma2.source) : [];
       const sma3 = seCfg.sma3.enabled ? computeSMA(effectiveCandles, seCfg.sma3.period, seCfg.sma3.source) : [];
@@ -2955,10 +3337,39 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       const bb = indicators.bb.enabled
         ? computeBollingerBands(effectiveCandles, indicators.bb.period, indicators.bb.stdDev)
         : { upper: [], middle: [], lower: [] };
-      const rsiData =
+      const rsiState =
         indicators.rsi.enabled && !indicators.rsi.hidden
-          ? computeRSI(effectiveCandles, indicators.rsi.period)
-          : [];
+          ? computeRSIWithState(effectiveCandles, indicators.rsi.period)
+          : { points: [], prevAvgGain: 0, prevAvgLoss: 0, lastTime: 0 };
+      const rsiData = rsiState.points;
+
+      const toValMap = (pts: LinePoint[]) => {
+        const m = new Map<number, number>();
+        for (let i = 0; i < pts.length; i++) m.set(pts[i].time, pts[i].value);
+        return m;
+      };
+      indCacheRef.current = {
+        sma1,
+        sma2,
+        sma3,
+        ema1,
+        ema2,
+        ema3,
+        volMa,
+        bb,
+        rsiState,
+        sma1Map: toValMap(sma1),
+        sma2Map: toValMap(sma2),
+        sma3Map: toValMap(sma3),
+        ema1Map: toValMap(ema1),
+        ema2Map: toValMap(ema2),
+        ema3Map: toValMap(ema3),
+        volMaMap: toValMap(volMa),
+        bbUpMap: toValMap(bb.upper),
+        bbMidMap: toValMap(bb.middle),
+        bbLoMap: toValMap(bb.lower),
+        rsiMap: toValMap(rsiData),
+      };
 
       ema1Ref.current = ema1;
       ema2Ref.current = ema2;
@@ -3002,7 +3413,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         rsiSeriesRef.current.setData(rsiData as never);
       }
 
-      const nextIndVals = {
+      indValuesRef.current = {
         sma1: sma1[sma1.length - 1]?.value,
         sma2: sma2[sma2.length - 1]?.value,
         sma3: sma3[sma3.length - 1]?.value,
@@ -3015,8 +3426,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         volMa: volMa[volMa.length - 1]?.value,
         rsi: rsiData[rsiData.length - 1]?.value,
       };
-      indValuesRef.current = nextIndVals;
-      setIndValues(nextIndVals);
+      syncLegendDom();
 
       if (isSymbolOrTfSwitch) {
         const prevKey = prevSymIntervalRef.current;
@@ -3024,6 +3434,9 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         const isSameTimeframeCoinSwitch = prevTf === interval;
         prevSymIntervalRef.current = key;
         scrollAnimRef.current = null;
+        wheelZoomAnimRef.current = null;
+        hoverBarTimeRef.current = null;
+        hoverBarIdxRef.current = null;
         chart
           .priceScale(chartSettings.scales.scalesPlacement)
           .applyOptions({ autoScale: chartSettings.scales.autoScale });
@@ -3129,6 +3542,8 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       drawEmaCloud,
       redrawOverlay,
       updateCountdownPos,
+      scheduleFrame,
+      syncLegendDom,
     ]);
 
     // Sync Alerts, Positions (Entry/TP/SL), Limit Orders, High/Low, and Bid/Ask Price Lines
@@ -3473,6 +3888,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
       showScrollToRecentRef.current = false;
       setShowScrollToRecent(false);
+      wheelZoomAnimRef.current = null;
 
       if (!curRange || Math.abs(targetTo - curRange.to) < 0.25) {
         applyZoomRange(span, preferredRight);
@@ -3495,6 +3911,88 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       };
       scheduleFrame({ cloud: true, overlay: true, badges: true });
     }, [applyZoomRange, chartSettings.canvas.marginRightBars, scheduleFrame]);
+
+    const animateRangeTo = useCallback(
+      (targetFrom: number, targetTo: number, durationMs = 220) => {
+        const chart = chartRef.current;
+        const arr = displayCandlesRef.current;
+        if (!chart || arr.length < 2) return;
+        const curRange = chart.timeScale().getVisibleLogicalRange();
+        if (!curRange) return;
+        const lastIdx = arr.length - 1;
+        wheelZoomAnimRef.current = null;
+        scrollAnimRef.current = {
+          startFrom: curRange.from,
+          startTo: curRange.to,
+          targetFrom,
+          targetTo,
+          targetVisibleBars: Math.max(4, Math.min(5000, targetTo - targetFrom)),
+          targetRightOffset: targetTo - lastIdx,
+          startTs: performance.now(),
+          durationMs,
+        };
+        scheduleFrame({ cloud: true, overlay: true, badges: true });
+      },
+      [scheduleFrame]
+    );
+
+    const handleNavZoomOut = useCallback(() => {
+      const rng = chartRef.current?.timeScale().getVisibleLogicalRange();
+      if (!rng) {
+        applyZoomRange(savedZoomRef.current.visibleBars * 1.35);
+        return;
+      }
+      const span = rng.to - rng.from;
+      const nextSpan = Math.max(4, Math.min(5000, span * 1.35));
+      animateRangeTo(rng.to - nextSpan, rng.to, 210);
+    }, [animateRangeTo, applyZoomRange]);
+
+    const handleNavZoomIn = useCallback(() => {
+      const rng = chartRef.current?.timeScale().getVisibleLogicalRange();
+      if (!rng) {
+        applyZoomRange(Math.max(10, savedZoomRef.current.visibleBars * 0.72));
+        return;
+      }
+      const span = rng.to - rng.from;
+      const nextSpan = Math.max(10, Math.min(5000, span * 0.72));
+      animateRangeTo(rng.to - nextSpan, rng.to, 210);
+    }, [animateRangeTo, applyZoomRange]);
+
+    const handleNavScrollLeft = useCallback(() => {
+      const rng = chartRef.current?.timeScale().getVisibleLogicalRange();
+      if (!rng) return;
+      const step = Math.max(5, Math.round((rng.to - rng.from) * 0.22));
+      animateRangeTo(rng.from - step, rng.to - step, 220);
+    }, [animateRangeTo]);
+
+    const handleNavScrollRight = useCallback(() => {
+      const rng = chartRef.current?.timeScale().getVisibleLogicalRange();
+      if (!rng) return;
+      const step = Math.max(5, Math.round((rng.to - rng.from) * 0.22));
+      animateRangeTo(rng.from + step, rng.to + step, 220);
+    }, [animateRangeTo]);
+
+    const handleNavResetView = useCallback(() => {
+      const arr = displayCandlesRef.current;
+      onUpdateChartSettings({
+        ...chartSettingsRef.current,
+        scales: { ...chartSettingsRef.current.scales, autoScale: true },
+      });
+      const chart = chartRef.current;
+      if (chart) {
+        chart
+          .priceScale(chartSettingsRef.current.scales.scalesPlacement)
+          .applyOptions({ autoScale: true });
+      }
+      const marginRight = chartSettingsRef.current.canvas.marginRightBars ?? 10;
+      if (arr.length >= 2) {
+        const lastIdx = arr.length - 1;
+        const targetTo = lastIdx + marginRight;
+        animateRangeTo(targetTo - 110, targetTo, 280);
+      } else {
+        applyZoomRange(110, marginRight);
+      }
+    }, [animateRangeTo, applyZoomRange, onUpdateChartSettings]);
 
     const applyScaleMode = useCallback(
       (mode: ScaleMode) => {
@@ -3834,11 +4332,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           if (barCoord !== null && Number.isFinite(Number(barCoord))) {
             outSx = Number(barCoord);
           }
-          // Update OHLC legend hover bar while aiming with drawing tools
+          // Update OHLC legend hover bar while aiming with drawing tools (zero React re-render)
           const hoveredBar = arr[roundedIdx];
           if (hoveredBar && hoverBarTimeRef.current !== hoveredBar.time) {
             hoverBarTimeRef.current = hoveredBar.time;
-            setHoverBar(hoveredBar);
+            hoverBarIdxRef.current = roundedIdx;
+            syncLegendDom();
           }
         }
 
@@ -3895,7 +4394,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         if (time === null) return null;
         return { anchor: { time, price }, sx: outSx, sy: outSy, snapped };
       },
-      [logicalToTime]
+      [logicalToTime, syncLegendDom]
     );
 
     const screenToAnchor = useCallback(
@@ -5406,14 +5905,8 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
 
     const selectedDrawing = drawings.find((d) => d.id === selectedDrawingId) || null;
-    const legendBar = hoverBar || effectiveCandles[effectiveCandles.length - 1];
-    const legendVol = legendBar
-      ? effectiveVolumes.find((v) => v.time === legendBar.time)?.value
-      : effectiveVolumes[effectiveVolumes.length - 1]?.value;
-    const barDiff = legendBar ? legendBar.close - legendBar.open : 0;
-    const barPct = legendBar && legendBar.open ? (barDiff / legendBar.open) * 100 : 0;
-    const barColorClass = barDiff >= 0 ? 'text-[var(--accent)]' : 'text-[var(--down)]';
-    const lastPriceLive = effectiveCandles[effectiveCandles.length - 1]?.close || tickerData?.last || 0;
+    const hasBars = effectiveCandles.length > 0;
+    const lastPriceLive = effectiveCandles[effectiveCandles.length - 1]?.close || 0;
 
     const chartBgStyle = useMemo<React.CSSProperties>(() => {
       const cv = chartSettings.canvas;
@@ -5590,115 +6083,58 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                 </div>
               )}
 
-              {legendBar &&
+              {hasBars &&
                 (chartSettings.statusLine.ohlcValues ||
                   chartSettings.statusLine.barChangeValues ||
-                  chartSettings.statusLine.volume) && (() => {
-                  const rawOhlcColor =
-                    barDiff >= 0
-                      ? chartSettings.symbol.bordersEnabled
-                        ? chartSettings.symbol.borderUpColor
-                        : chartSettings.symbol.upColor
-                      : chartSettings.symbol.bordersEnabled
-                      ? chartSettings.symbol.borderDownColor
-                      : chartSettings.symbol.downColor;
-                  const ohlcValColor =
-                    isDarkMode &&
-                    (rawOhlcColor.toLowerCase() === '#000000' ||
-                      rawOhlcColor.toLowerCase() === '#131722')
-                      ? 'var(--text-main)'
-                      : rawOhlcColor;
-                  return (
-                    <div className="inline-flex items-center gap-[6px] font-mono-num text-[13px] leading-[18px] text-[var(--text-main)]">
-                      {chartSettings.statusLine.ohlcValues && (
-                        <>
-                          <span>
-                            <span className="font-normal">O</span>
-                            <span style={{ color: ohlcValColor }}>
-                              {fmtPrice(legendBar.open)}
-                            </span>
-                          </span>
-                          <span>
-                            <span className="font-normal">H</span>
-                            <span style={{ color: ohlcValColor }}>
-                              {fmtPrice(legendBar.high)}
-                            </span>
-                          </span>
-                          <span>
-                            <span className="font-normal">L</span>
-                            <span style={{ color: ohlcValColor }}>
-                              {fmtPrice(legendBar.low)}
-                            </span>
-                          </span>
-                          <span>
-                            <span className="font-normal">C</span>
-                            <span style={{ color: ohlcValColor }}>
-                              {fmtPrice(legendBar.close)}
-                            </span>
-                          </span>
-                        </>
-                      )}
-                      {chartSettings.statusLine.barChangeValues && (
-                        <span className="font-normal" style={{ color: ohlcValColor }}>
-                          {barDiff >= 0 ? '+' : '\u2212'}
-                          {fmtPrice(Math.abs(barDiff))} ({barDiff >= 0 ? '+' : '\u2212'}
-                          {Math.abs(barPct).toFixed(2)}%)
+                  chartSettings.statusLine.volume) && (
+                  <div className="inline-flex items-center gap-[6px] font-mono-num text-[13px] leading-[18px] text-[var(--text-main)]">
+                    {chartSettings.statusLine.ohlcValues && (
+                      <>
+                        <span>
+                          <span className="font-normal">O</span>
+                          <span ref={ohlcOpenElRef} />
                         </span>
-                      )}
-                      {chartSettings.statusLine.volume && legendVol !== undefined && (
-                        <span className="text-[var(--text-muted)]">
-                          Vol <b className="font-normal text-[var(--text-main)]">{fmtCompact(legendVol)}</b>
+                        <span>
+                          <span className="font-normal">H</span>
+                          <span ref={ohlcHighElRef} />
                         </span>
-                      )}
-                    </div>
-                  );
-                })()}
+                        <span>
+                          <span className="font-normal">L</span>
+                          <span ref={ohlcLowElRef} />
+                        </span>
+                        <span>
+                          <span className="font-normal">C</span>
+                          <span ref={ohlcCloseElRef} />
+                        </span>
+                      </>
+                    )}
+                    {chartSettings.statusLine.barChangeValues && (
+                      <span ref={ohlcDiffElRef} className="font-normal" />
+                    )}
+                    {chartSettings.statusLine.volume && (
+                      <span className="text-[var(--text-muted)]">
+                        Vol <b ref={ohlcVolElRef} className="font-normal text-[var(--text-main)]" />
+                      </span>
+                    )}
+                  </div>
+                )}
 
-              {chartSettings.statusLine.lastDayChangeValues && tickerData && (
-                <span
-                  className={`font-mono-num text-[12px] font-medium ${
-                    tickerData.pct >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'
-                  }`}
-                >
-                  {tickerData.chg >= 0 ? '+' : '\u2212'}
-                  {fmtPrice(Math.abs(tickerData.chg))} ({tickerData.pct >= 0 ? '+' : '\u2212'}
-                  {Math.abs(tickerData.pct).toFixed(2)}%)
-                </span>
-              )}
+              <ChartStatusTickerDelta
+                symbol={symbol}
+                visible={chartSettings.statusLine.lastDayChangeValues}
+              />
             </div>
 
             {/* On-Chart Quick Buy/Sell Buttons (Status line / Trading -> Buy/sell buttons) */}
-            {(chartSettings.statusLine.buySellButtons || chartSettings.trading.buySellButtons) &&
-              lastPriceLive > 0 && (
-                <div className="pointer-events-auto flex items-center gap-1.5 mt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => onQuickOrder('SELL')}
-                    className="h-7 px-2.5 rounded border border-[var(--down)] bg-[var(--down)]/95 hover:bg-[var(--down)] text-white text-[11px] font-mono-num font-bold shadow-sm flex flex-col justify-center leading-none cursor-pointer"
-                    title={
-                      chartSettings.trading.oneClickTrading
-                        ? 'One-click Market Sell'
-                        : 'Open Sell Order'
-                    }
-                  >
-                    <span>{fmtPrice(lastPriceLive * 0.9999)}</span>
-                    <span className="text-[8px] opacity-85 uppercase tracking-wider">Sell</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onQuickOrder('BUY')}
-                    className="h-7 px-2.5 rounded border border-[var(--accent)] bg-[var(--accent)]/95 hover:bg-[var(--accent)] text-white text-[11px] font-mono-num font-bold shadow-sm flex flex-col justify-center leading-none cursor-pointer"
-                    title={
-                      chartSettings.trading.oneClickTrading
-                        ? 'One-click Market Buy'
-                        : 'Open Buy Order'
-                    }
-                  >
-                    <span>{fmtPrice(lastPriceLive * 1.0001)}</span>
-                    <span className="text-[8px] opacity-85 uppercase tracking-wider">Buy</span>
-                  </button>
-                </div>
+            <ChartQuickOrderButtons
+              symbol={symbol}
+              fallbackPrice={lastPriceLive}
+              visible={Boolean(
+                chartSettings.statusLine.buySellButtons || chartSettings.trading.buySellButtons
               )}
+              oneClickTrading={chartSettings.trading.oneClickTrading}
+              onQuickOrder={onQuickOrder}
+            />
 
             {/* Collapsible TradingView Indicator Legend Stack */}
             {(chartSettings.statusLine.indTitles || chartSettings.statusLine.indValues) && (() => {
@@ -5726,27 +6162,14 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
               const bbHidden = Boolean(indicators.bb.hidden);
               const rsiHidden = Boolean(indicators.rsi.hidden);
 
-              const fmtVolLegend = (v: number) =>
-                volCfg.precision === 'default'
-                  ? fmtCompact(v)
-                  : v.toLocaleString('en-US', {
-                      minimumFractionDigits: parseInt(volCfg.precision, 10),
-                      maximumFractionDigits: parseInt(volCfg.precision, 10),
-                    });
-
-              const sePrec =
-                seCfg.precision === 'default' ? undefined : parseInt(seCfg.precision, 10);
-
-              const activeMaOutputs = (
-                [
-                  { cfg: seCfg.sma1, val: indValues.sma1 },
-                  { cfg: seCfg.sma2, val: indValues.sma2 },
-                  { cfg: seCfg.sma3, val: indValues.sma3 },
-                  { cfg: seCfg.ema1, val: indValues.ema1 },
-                  { cfg: seCfg.ema2, val: indValues.ema2 },
-                  { cfg: seCfg.ema3, val: indValues.ema3 },
-                ] as const
-              ).filter((x) => x.cfg.enabled);
+              const activeMaOutputs = [
+                seCfg.sma1,
+                seCfg.sma2,
+                seCfg.sma3,
+                seCfg.ema1,
+                seCfg.ema2,
+                seCfg.ema3,
+              ].filter((cfg) => cfg.enabled);
 
               return (
                 <div className="pointer-events-auto flex flex-col items-start gap-1">
@@ -5795,13 +6218,14 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                             chartSettings.statusLine.indValues &&
                             volCfg.valuesInStatusLine && (
                               <span className="font-mono-num text-[11.5px] inline-flex items-center gap-1.5 group-hover/ind:hidden">
-                                {volCfg.showVolume && legendVol !== undefined && (
-                                  <span className="text-[#089981]">{fmtVolLegend(legendVol)}</span>
+                                {volCfg.showVolume && (
+                                  <span ref={volLegendValElRef} className="text-[#089981]" />
                                 )}
-                                {volCfg.showMa && indValues.volMa !== undefined && (
-                                  <span style={{ color: volCfg.maColor || '#9c27b0' }}>
-                                    {fmtVolLegend(indValues.volMa)}
-                                  </span>
+                                {volCfg.showMa && (
+                                  <span
+                                    ref={volMaLegendValElRef}
+                                    style={{ color: volCfg.maColor || '#9c27b0' }}
+                                  />
                                 )}
                               </span>
                             )}
@@ -5893,7 +6317,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                               {chartSettings.statusLine.indInputs && seCfg.inputsInStatusLine && (
                                 <span className="text-[var(--text-muted)] ml-1">
                                   {activeMaOutputs
-                                    .map((x) => `${x.cfg.period} ${x.cfg.source}`)
+                                    .map((cfg) => `${cfg.period} ${cfg.source}`)
                                     .join(' ')}
                                 </span>
                               )}
@@ -5903,10 +6327,14 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                             chartSettings.statusLine.indValues &&
                             seCfg.valuesInStatusLine && (
                               <span className="font-mono-num text-[11.5px] inline-flex items-center gap-2 group-hover/ind:hidden">
-                                {activeMaOutputs.map((x, i) => (
-                                  <span key={i} style={{ color: x.cfg.color }}>
-                                    {fmtPrice(x.val, sePrec)}
-                                  </span>
+                                {activeMaOutputs.map((cfg, i) => (
+                                  <span
+                                    key={i}
+                                    ref={(el) => {
+                                      maLegendValRefs.current[i] = el;
+                                    }}
+                                    style={{ color: cfg.color }}
+                                  />
                                 ))}
                               </span>
                             )}
@@ -6055,10 +6483,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                             RSI
                             {chartSettings.statusLine.indInputs && ` ${indicators.rsi.period}`}
                           </span>
-                          {!rsiHidden && chartSettings.statusLine.indValues && indValues.rsi !== undefined && (
-                            <span className="font-mono-num text-[11.5px]" style={{ color: indicators.rsi.color }}>
-                              {indValues.rsi.toFixed(2)}
-                            </span>
+                          {!rsiHidden && chartSettings.statusLine.indValues && (
+                            <span
+                              ref={rsiLegendValElRef}
+                              className="font-mono-num text-[11.5px]"
+                              style={{ color: indicators.rsi.color }}
+                            />
                           )}
                           <span
                             className={`${
@@ -7413,35 +7843,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           )}
 
           {/* Unified Collision-Free Sharp-Corner TradingView Price Scale Badges */}
-          {scaleBadges.map((badge) => (
-            <div
-              key={badge.id}
-              className={`absolute ${
-                chartSettings.scales.scalesPlacement === 'left' ? 'left-0' : 'right-0'
-              } z-[9] pointer-events-none text-white select-none rounded-none flex flex-col justify-center overflow-hidden`}
-              style={{
-                top: `${badge.top}px`,
-                height: `${badge.height}px`,
-                width: `${Math.max(64, rightScaleWidth - 1)}px`,
-                backgroundColor: badge.bgColor,
-                paddingLeft: '7px',
-                paddingRight: '3px',
-                fontSize: `${chartSettings.canvas.scaleFontSize || 11}px`,
-                fontFamily:
-                  '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif',
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              <span className="font-semibold leading-[14px] whitespace-nowrap tracking-[-0.01em]">
-                {badge.text}
-              </span>
-              {badge.subText && (
-                <span className="font-medium leading-[14px] whitespace-nowrap tracking-[-0.01em] opacity-95">
-                  {badge.subText}
-                </span>
-              )}
-            </div>
-          ))}
+          <ScaleBadgesLayer
+            badges={scaleBadges}
+            scalesPlacement={chartSettings.scales.scalesPlacement}
+            rightScaleWidth={rightScaleWidth}
+            scaleFontSize={chartSettings.canvas.scaleFontSize || 11}
+          />
 
           {/* Hover-Only TradingView Alert Floating Pill (disappears immediately when mouse moves away) */}
           {alertHoverInfo && (
@@ -7774,94 +8181,16 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
           {/* Floating Bottom-Center Chart Navigation Bar — visible ONLY when cursor enters bottom-center zone */}
           {!isReplayMode && effectiveCandles.length > 2 && (
-            <div
-              data-ui-overlay="true"
-              style={{
-                left:
-                  chartSettings.scales.scalesPlacement === 'left'
-                    ? `calc(50% + ${Math.max(58, rightScaleWidth) / 2}px)`
-                    : `calc(50% - ${Math.max(58, rightScaleWidth) / 2}px)`,
-              }}
-              className={`absolute bottom-[46px] -translate-x-1/2 z-20 transition-opacity duration-150 flex items-center gap-[6px] ${
-                isHoveringBottomNavZone
-                  ? 'opacity-100 pointer-events-auto'
-                  : 'opacity-0 pointer-events-none'
-              }`}
-            >
-              {/* Zoom Out / Zoom In Pair */}
-              <div className="flex items-center gap-[2px]">
-                <button
-                  type="button"
-                  onClick={() => applyZoomRange(savedZoomRef.current.visibleBars * 1.35)}
-                  title="Zoom out"
-                  aria-label="Zoom out"
-                  className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  <NavZoomOutIcon className="w-[16px] h-[16px]" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => applyZoomRange(Math.max(10, savedZoomRef.current.visibleBars * 0.72))}
-                  title="Zoom in"
-                  aria-label="Zoom in"
-                  className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  <NavZoomInIcon className="w-[16px] h-[16px]" />
-                </button>
-              </div>
-
-              {/* Scroll Left / Scroll Right Pair */}
-              <div className="flex items-center gap-[2px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ts = chartRef.current?.timeScale();
-                    const rng = ts?.getVisibleLogicalRange();
-                    if (!ts || !rng) return;
-                    const step = Math.max(5, Math.round((rng.to - rng.from) * 0.22));
-                    ts.setVisibleLogicalRange({ from: rng.from - step, to: rng.to - step });
-                  }}
-                  title="Scroll to the left"
-                  aria-label="Scroll to the left"
-                  className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  <NavScrollChevronIcon className="w-[16px] h-[16px] rotate-180" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const ts = chartRef.current?.timeScale();
-                    const rng = ts?.getVisibleLogicalRange();
-                    if (!ts || !rng) return;
-                    const step = Math.max(5, Math.round((rng.to - rng.from) * 0.22));
-                    ts.setVisibleLogicalRange({ from: rng.from + step, to: rng.to + step });
-                  }}
-                  title="Scroll to the right"
-                  aria-label="Scroll to the right"
-                  className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
-                >
-                  <NavScrollChevronIcon className="w-[16px] h-[16px]" />
-                </button>
-              </div>
-
-              {/* Reset Chart View */}
-              <button
-                type="button"
-                onClick={() => {
-                  onUpdateChartSettings({
-                    ...chartSettings,
-                    scales: { ...chartSettings.scales, autoScale: true },
-                  });
-                  applyScaleMode('auto');
-                  applyZoomRange(110, chartSettings.canvas.marginRightBars ?? 10);
-                }}
-                title="Reset chart view"
-                aria-label="Reset chart view"
-                className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
-              >
-                <NavResetViewIcon className="w-[16px] h-[16px]" />
-              </button>
-            </div>
+            <ChartBottomNav
+              visible={isHoveringBottomNavZone}
+              scalesPlacement={chartSettings.scales.scalesPlacement}
+              rightScaleWidth={rightScaleWidth}
+              onZoomOut={handleNavZoomOut}
+              onZoomIn={handleNavZoomIn}
+              onScrollLeft={handleNavScrollLeft}
+              onScrollRight={handleNavScrollRight}
+              onResetView={handleNavResetView}
+            />
           )}
 
           {/* Floating "Scroll to the most recent bar" button (Official 18x18 SVG) */}
@@ -7885,74 +8214,17 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
           {/* Floating Bar Replay Controller */}
           {isReplayMode && candles.length > 10 && (
-            <div
-              data-ui-overlay="true"
-              className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-xl px-3 py-2 flex items-center gap-2.5 text-xs"
-            >
-              <div className="flex items-center gap-1 text-[var(--accent)] font-bold">
-                <Rewind className="w-3.5 h-3.5" />
-                <span>Replay</span>
-              </div>
-
-              <button
-                onClick={onToggleReplayPlay}
-                className="w-7 h-7 rounded bg-[var(--accent)] text-white inline-flex items-center justify-center hover:opacity-90 cursor-pointer"
-                title={isReplayPlaying ? 'Pause Replay' : 'Play Replay'}
-              >
-                {isReplayPlaying ? (
-                  <Pause className="w-3.5 h-3.5" />
-                ) : (
-                  <Play className="w-3.5 h-3.5" />
-                )}
-              </button>
-
-              <button
-                onClick={onReplayStep}
-                className="h-7 px-2 rounded border border-[var(--border)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1 font-medium cursor-pointer"
-                title="Step Forward 1 Bar"
-              >
-                <SkipForward className="w-3.5 h-3.5" />
-                <span>+1</span>
-              </button>
-
-              <input
-                type="range"
-                min={25}
-                max={candles.length}
-                value={replayIndex}
-                onChange={(e) => onReplayIndexChange(parseInt(e.target.value, 10))}
-                className="w-28 sm:w-40 accent-[var(--accent)] cursor-pointer"
-                title="Scrub Replay Bar"
-              />
-
-              <span className="font-mono-num text-[11px] text-[var(--text-muted)] whitespace-nowrap">
-                {replayIndex}/{candles.length}
-              </span>
-
-              <div className="flex items-center gap-0.5 border border-[var(--border)] rounded overflow-hidden">
-                {[1, 2, 5].map((sp) => (
-                  <button
-                    key={sp}
-                    onClick={() => onReplaySpeedChange(sp)}
-                    className={`px-1.5 py-0.5 text-[10px] font-mono-num font-bold cursor-pointer ${
-                      replaySpeed === sp
-                        ? 'bg-[var(--bg-active)] text-[var(--accent)]'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
-                    }`}
-                  >
-                    {sp}x
-                  </button>
-                ))}
-              </div>
-
-              <button
-                onClick={onExitReplay}
-                className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--down)] cursor-pointer"
-                title="Exit Bar Replay"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+            <ChartReplayBar
+              replayIndex={replayIndex}
+              totalBars={candles.length}
+              isReplayPlaying={isReplayPlaying}
+              replaySpeed={replaySpeed}
+              onReplayIndexChange={onReplayIndexChange}
+              onToggleReplayPlay={onToggleReplayPlay}
+              onReplayStep={onReplayStep}
+              onReplaySpeedChange={onReplaySpeedChange}
+              onExitReplay={onExitReplay}
+            />
           )}
           {/* Bottom-Right Price Scale Corner Hexagon Gear Icon (Exact Match to Screenshot 4 & Full-Screen) */}
           <div
@@ -8413,9 +8685,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
               <span className="font-semibold" style={{ color: indicators.rsi.color }}>
                 RSI({indicators.rsi.period})
               </span>
-              <span className="font-bold text-[var(--text-main)]">
-                {indValues.rsi !== undefined ? indValues.rsi.toFixed(2) : '-'}
-              </span>
+              <span ref={rsiPaneValElRef} className="font-bold text-[var(--text-main)]" />
               <span className="text-[10px] text-[var(--text-muted)]">OB 70 · OS 30</span>
             </div>
             <div ref={rsiContainerRef} className="w-full h-full" />
@@ -8578,7 +8848,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         </div>
       </div>
     );
-  }
+  })
 );
 
 ChartWorkspace.displayName = 'ChartWorkspace';

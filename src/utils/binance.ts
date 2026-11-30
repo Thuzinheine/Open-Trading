@@ -432,7 +432,23 @@ export function computeBollingerBands(
 }
 
 export function computeRSI(data: CandleBar[], period = 14): LinePoint[] {
-  if (data.length <= period) return [];
+  return computeRSIWithState(data, period).points;
+}
+
+export interface RSIState {
+  points: LinePoint[];
+  /** avgGain before the very last bar (index data.length - 1) */
+  prevAvgGain: number;
+  /** avgLoss before the very last bar (index data.length - 1) */
+  prevAvgLoss: number;
+  /** time of the bar whose state is stored in prevAvgGain/prevAvgLoss */
+  lastTime: number;
+}
+
+export function computeRSIWithState(data: CandleBar[], period = 14): RSIState {
+  if (data.length <= period) {
+    return { points: [], prevAvgGain: 0, prevAvgLoss: 0, lastTime: 0 };
+  }
   const res: LinePoint[] = [];
   let gains = 0;
   let losses = 0;
@@ -445,10 +461,15 @@ export function computeRSI(data: CandleBar[], period = 14): LinePoint[] {
 
   let avgGain = gains / period;
   let avgLoss = losses / period;
+  let prevAvgGain = avgGain;
+  let prevAvgLoss = avgLoss;
+
   const firstRsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
   res.push({ time: data[period].time, value: firstRsi });
 
   for (let i = period + 1; i < data.length; i++) {
+    prevAvgGain = avgGain;
+    prevAvgLoss = avgLoss;
     const change = data[i].close - data[i - 1].close;
     const gain = change > 0 ? change : 0;
     const loss = change < 0 ? -change : 0;
@@ -457,7 +478,167 @@ export function computeRSI(data: CandleBar[], period = 14): LinePoint[] {
     const rsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
     res.push({ time: data[i].time, value: rsi });
   }
-  return res;
+
+  return {
+    points: res,
+    prevAvgGain,
+    prevAvgLoss,
+    lastTime: data[data.length - 1].time,
+  };
+}
+
+export function updateIncrementalEMA(
+  series: LinePoint[],
+  candles: CandleBar[],
+  period: number,
+  source: PriceSource = 'close'
+): LinePoint | null {
+  if (!candles.length || period < 1) return null;
+  const lastIdx = candles.length - 1;
+  const lastBar = candles[lastIdx];
+  const val = getCandleSourceValue(lastBar, source);
+  const k = 2 / (period + 1);
+
+  if (!series.length) {
+    const pt = { time: lastBar.time, value: val };
+    series.push(pt);
+    return pt;
+  }
+
+  const lastPt = series[series.length - 1];
+  if (lastPt.time === lastBar.time) {
+    const prevEma = series.length > 1 ? series[series.length - 2].value : val;
+    const nextVal = series.length > 1 ? val * k + prevEma * (1 - k) : val;
+    const pt = { time: lastBar.time, value: nextVal };
+    series[series.length - 1] = pt;
+    return pt;
+  }
+
+  // New bar rolled over
+  const prevEma = lastPt.value;
+  const nextVal = val * k + prevEma * (1 - k);
+  const pt = { time: lastBar.time, value: nextVal };
+  series.push(pt);
+  return pt;
+}
+
+export function updateIncrementalSMA(
+  series: LinePoint[],
+  candles: CandleBar[],
+  period: number,
+  source: PriceSource = 'close'
+): LinePoint | null {
+  if (candles.length < period || period < 1) return null;
+  const lastIdx = candles.length - 1;
+  const lastTime = candles[lastIdx].time;
+  let sum = 0;
+  for (let i = lastIdx - period + 1; i <= lastIdx; i++) {
+    sum += getCandleSourceValue(candles[i], source);
+  }
+  const pt = { time: lastTime, value: sum / period };
+  if (series.length && series[series.length - 1].time === lastTime) {
+    series[series.length - 1] = pt;
+  } else {
+    series.push(pt);
+  }
+  return pt;
+}
+
+export function updateIncrementalVolumeSMA(
+  series: LinePoint[],
+  vols: VolumeBar[],
+  period: number
+): LinePoint | null {
+  if (!vols.length || period < 1) return null;
+  const lastIdx = vols.length - 1;
+  const start = Math.max(0, lastIdx - period + 1);
+  const count = lastIdx - start + 1;
+  let sum = 0;
+  for (let i = start; i <= lastIdx; i++) {
+    sum += vols[i].value;
+  }
+  const pt = { time: vols[lastIdx].time, value: sum / count };
+  if (series.length && series[series.length - 1].time === pt.time) {
+    series[series.length - 1] = pt;
+  } else {
+    series.push(pt);
+  }
+  return pt;
+}
+
+export function updateIncrementalBB(
+  bb: { upper: LinePoint[]; middle: LinePoint[]; lower: LinePoint[] },
+  candles: CandleBar[],
+  period: number,
+  stdDevMult: number
+): { upper: LinePoint; middle: LinePoint; lower: LinePoint } | null {
+  if (candles.length < period || period < 1) return null;
+  const lastIdx = candles.length - 1;
+  const t = candles[lastIdx].time;
+  let sum = 0;
+  for (let i = lastIdx - period + 1; i <= lastIdx; i++) {
+    sum += candles[i].close;
+  }
+  const mean = sum / period;
+  let sqDiff = 0;
+  for (let i = lastIdx - period + 1; i <= lastIdx; i++) {
+    const diff = candles[i].close - mean;
+    sqDiff += diff * diff;
+  }
+  const sd = Math.sqrt(sqDiff / period);
+  const midPt = { time: t, value: mean };
+  const upPt = { time: t, value: mean + stdDevMult * sd };
+  const loPt = { time: t, value: mean - stdDevMult * sd };
+
+  if (bb.middle.length && bb.middle[bb.middle.length - 1].time === t) {
+    bb.middle[bb.middle.length - 1] = midPt;
+    bb.upper[bb.upper.length - 1] = upPt;
+    bb.lower[bb.lower.length - 1] = loPt;
+  } else {
+    bb.middle.push(midPt);
+    bb.upper.push(upPt);
+    bb.lower.push(loPt);
+  }
+  return { upper: upPt, middle: midPt, lower: loPt };
+}
+
+export function updateIncrementalRSI(
+  state: RSIState,
+  candles: CandleBar[],
+  period = 14
+): LinePoint | null {
+  if (candles.length <= period || !state.points.length) return null;
+  const lastIdx = candles.length - 1;
+  const lastBar = candles[lastIdx];
+  const prevBar = candles[lastIdx - 1];
+  const change = lastBar.close - prevBar.close;
+  const gain = change > 0 ? change : 0;
+  const loss = change < 0 ? -change : 0;
+
+  if (state.lastTime !== lastBar.time) {
+    // New bar started: roll prevAvgGain/Loss forward from the previous bar's final values
+    const prevPrevBar = candles[lastIdx - 2];
+    if (prevPrevBar) {
+      const prevChange = prevBar.close - prevPrevBar.close;
+      const pGain = prevChange > 0 ? prevChange : 0;
+      const pLoss = prevChange < 0 ? -prevChange : 0;
+      state.prevAvgGain = (state.prevAvgGain * (period - 1) + pGain) / period;
+      state.prevAvgLoss = (state.prevAvgLoss * (period - 1) + pLoss) / period;
+    }
+    state.lastTime = lastBar.time;
+  }
+
+  const avgGain = (state.prevAvgGain * (period - 1) + gain) / period;
+  const avgLoss = (state.prevAvgLoss * (period - 1) + loss) / period;
+  const rsi = avgLoss === 0 ? 100 : 100 - 100 / (1 + avgGain / avgLoss);
+  const pt = { time: lastBar.time, value: rsi };
+
+  if (state.points[state.points.length - 1].time === lastBar.time) {
+    state.points[state.points.length - 1] = pt;
+  } else {
+    state.points.push(pt);
+  }
+  return pt;
 }
 
 export function playAlertChime(volume01 = 0.7) {

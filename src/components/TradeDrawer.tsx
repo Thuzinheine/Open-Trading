@@ -1,14 +1,14 @@
 import React, { useState } from 'react';
 import { RotateCcw, X } from 'lucide-react';
-import { PaperAccountState, TickerData } from '../types/trading';
+import { PaperAccountState } from '../types/trading';
 import { fmtPrice } from '../utils/binance';
+import { useTickerMap } from '../utils/tickerStore';
 
 interface TradeDrawerProps {
   open: boolean;
   onClose: () => void;
   currentSymbol: string;
   currentPrice: number;
-  tickerMap: Record<string, TickerData>;
   account: PaperAccountState;
   onPlaceOrder: (params: {
     side: 'BUY' | 'SELL';
@@ -23,12 +23,11 @@ interface TradeDrawerProps {
   onResetAccount: () => void;
 }
 
-export const TradeDrawer: React.FC<TradeDrawerProps> = ({
+export const TradeDrawer: React.FC<TradeDrawerProps> = React.memo(({
   open,
   onClose,
   currentSymbol,
   currentPrice,
-  tickerMap,
   account,
   onPlaceOrder,
   onClosePosition,
@@ -41,6 +40,7 @@ export const TradeDrawer: React.FC<TradeDrawerProps> = ({
   const [limitPriceStr, setLimitPriceStr] = useState('');
   const [tpStr, setTpStr] = useState('');
   const [slStr, setSlStr] = useState('');
+  const tickerMap = useTickerMap(open);
 
   if (!open) return null;
 
@@ -444,4 +444,4 @@ export const TradeDrawer: React.FC<TradeDrawerProps> = ({
       </div>
     </section>
   );
-};
+});

@@ -8,6 +8,7 @@ import {
 } from '../types/trading';
 import { fetchBinance, fmtCompact, fmtPrice } from '../utils/binance';
 import { DEFAULT_INDICATORS } from '../utils/storage';
+import { tickerStore } from '../utils/tickerStore';
 import { CoinLogo } from './CoinLogo';
 
 /* ==================== SYMBOL SEARCH MODAL ==================== */
@@ -15,7 +16,6 @@ interface SymbolSearchModalProps {
   open: boolean;
   onClose: () => void;
   watchlist: WatchlistItem[];
-  tickerMap: Record<string, TickerData>;
   onSelectSymbol: (sym: string) => void;
   onToggleWatchlist: (sym: string) => void;
 }
@@ -27,11 +27,10 @@ interface RawBinance24h {
   quoteVolume: string;
 }
 
-export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
+export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = React.memo(({
   open,
   onClose,
   watchlist,
-  tickerMap,
   onSelectSymbol,
   onToggleWatchlist,
 }) => {
@@ -63,6 +62,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
 
   if (!open) return null;
 
+  const tickerMap = tickerStore.getSnapshot();
   const q = query.trim().toUpperCase();
   const sourceList =
     allPairs.length > 0
@@ -179,7 +179,7 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = ({
       </div>
     </div>
   );
-};
+});
 
 /* ==================== INDICATORS CONFIG MODAL ==================== */
 interface IndicatorsModalProps {

@@ -89,7 +89,7 @@ const CHART_TYPES: { value: ChartType; label: string; icon: React.ReactNode }[] 
   { value: 'line', label: 'Line', icon: <LineChart className="w-[20px] h-[20px]" strokeWidth={1.4} /> },
 ];
 
-export const TopBar: React.FC<TopBarProps> = ({
+export const TopBar: React.FC<TopBarProps> = React.memo(({
   currentSymbol,
   interval,
   onIntervalChange,
@@ -660,4 +660,4 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
     </header>
   );
-};
+});
