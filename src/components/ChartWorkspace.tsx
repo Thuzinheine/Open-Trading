@@ -4082,6 +4082,16 @@ export const ChartWorkspace = React.memo(
       animateRangeTo(rng.from + step, rng.to + step, 220);
     }, [animateRangeTo]);
 
+    const getResetVisibleBars = useCallback(() => {
+      const rectW = chartContainerRef.current?.clientWidth || 1440;
+      const scaleW =
+        chartRef.current?.priceScale(chartSettingsRef.current.scales.scalesPlacement).width() ||
+        rightScaleWidthRef.current ||
+        66;
+      const plotW = Math.max(300, rectW - scaleW);
+      return Math.max(120, Math.min(340, Math.round(plotW / 5.5)));
+    }, []);
+
     const handleNavResetView = useCallback(() => {
       const arr = displayCandlesRef.current;
       const wasAuto = chartSettingsRef.current.scales.autoScale;
@@ -4097,12 +4107,13 @@ export const ChartWorkspace = React.memo(
         chart.priceScale(placement).applyOptions({ autoScale: true });
       }
       const marginRight = chartSettingsRef.current.canvas.marginRightBars ?? 10;
+      const resetBars = getResetVisibleBars();
       if (arr.length >= 2) {
         const lastIdx = arr.length - 1;
         const targetTo = lastIdx + marginRight;
-        animateRangeTo(targetTo - 110, targetTo, 280);
+        animateRangeTo(targetTo - resetBars, targetTo, 280);
       } else {
-        applyZoomRange(110, marginRight);
+        applyZoomRange(resetBars, marginRight);
       }
 
       if (!wasAuto && chart) {
@@ -4115,7 +4126,7 @@ export const ChartWorkspace = React.memo(
           }
         }, 310);
       }
-    }, [animateRangeTo, applyZoomRange]);
+    }, [animateRangeTo, applyZoomRange, getResetVisibleBars]);
 
     const applyScaleMode = useCallback(
       (mode: ScaleMode) => {
@@ -4169,7 +4180,8 @@ export const ChartWorkspace = React.memo(
 
     // Imperative handle
     useImperativeHandle(ref, () => ({
-      resetZoom: () => applyZoomRange(110, chartSettings.canvas.marginRightBars ?? 10),
+      resetZoom: () =>
+        applyZoomRange(getResetVisibleBars(), chartSettings.canvas.marginRightBars ?? 10),
       resetView: handleNavResetView,
       zoomOut: () => applyZoomRange(savedZoomRef.current.visibleBars * 1.35),
       setVisibleBars: (bars: number) => applyZoomRange(bars),
