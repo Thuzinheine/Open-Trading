@@ -506,14 +506,17 @@ export function savePaperAccount(state: PaperAccountState): void {
 export function loadSavedZoom(): SavedZoomState {
   const stored = safeRead<Partial<SavedZoomState>>(KEYS.ZOOM, DEFAULT_ZOOM);
   const visibleBars =
-    typeof stored.visibleBars === 'number' && stored.visibleBars >= 10 && stored.visibleBars <= 1500
+    typeof stored.visibleBars === 'number' && stored.visibleBars >= 4 && stored.visibleBars <= 5000
       ? stored.visibleBars
       : DEFAULT_ZOOM.visibleBars;
   const rightOffset =
-    typeof stored.rightOffset === 'number' && stored.rightOffset >= -50 && stored.rightOffset <= 120
+    typeof stored.rightOffset === 'number' &&
+    stored.rightOffset >= -5000 &&
+    stored.rightOffset <= 5000
       ? stored.rightOffset
       : DEFAULT_ZOOM.rightOffset;
-  return { visibleBars, rightOffset };
+  const toTime = typeof stored.toTime === 'number' && Number.isFinite(stored.toTime) ? stored.toTime : undefined;
+  return { visibleBars, rightOffset, ...(toTime !== undefined ? { toTime } : {}) };
 }
 
 export function saveZoomState(zoom: SavedZoomState): void {

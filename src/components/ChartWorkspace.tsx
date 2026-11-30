@@ -440,6 +440,16 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       lastFrameTs: number;
       active: boolean;
     } | null>(null);
+    const scrollAnimRef = useRef<{
+      startFrom: number;
+      startTo: number;
+      targetFrom: number;
+      targetTo: number;
+      targetVisibleBars: number;
+      targetRightOffset: number;
+      startTs: number;
+      durationMs: number;
+    } | null>(null);
     const dirtyRef = useRef({
       overlay: false,
       cloud: false,
@@ -742,10 +752,11 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       const arr = displayCandlesRef.current;
       if (!chart || arr.length < 2) return;
 
-      const clampedBars = Math.max(12, Math.min(1200, visibleBars));
+      const clampedBars = Math.max(4, Math.min(5000, visibleBars));
       const offset = rightOffset !== undefined ? rightOffset : savedZoomRef.current.rightOffset;
-      const clampedOffset = Math.max(-10, Math.min(80, offset));
+      const clampedOffset = Math.max(-5000, Math.min(5000, offset));
 
+      scrollAnimRef.current = null;
       savedZoomRef.current = { visibleBars: clampedBars, rightOffset: clampedOffset };
       saveZoomState(savedZoomRef.current);
 
@@ -777,8 +788,47 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       rafIdRef.current = null;
       const dirty = dirtyRef.current;
 
-      // 1. Live candle body & wick interpolation
+      // 1. Smooth viewport glide animation (Scroll to the most recent bar) & live candle interpolation
       let keepAnimating = false;
+      const sAnim = scrollAnimRef.current;
+      if (sAnim) {
+        const chart = chartRef.current;
+        if (!chart) {
+          scrollAnimRef.current = null;
+          isApplyingZoomRef.current = false;
+        } else {
+          const elapsed = Math.max(0, now - sAnim.startTs);
+          const t = Math.min(1, elapsed / sAnim.durationMs);
+          // Silky quartic ease-out curve matching TradingView / OpenMarket glide-to-latest feel
+          const ease = 1 - Math.pow(1 - t, 4);
+          const curFrom = sAnim.startFrom + (sAnim.targetFrom - sAnim.startFrom) * ease;
+          const curTo = sAnim.startTo + (sAnim.targetTo - sAnim.startTo) * ease;
+
+          isApplyingZoomRef.current = true;
+          chart.timeScale().setVisibleLogicalRange({ from: curFrom, to: curTo });
+          if (rsiChartRef.current) {
+            rsiChartRef.current.timeScale().setVisibleLogicalRange({ from: curFrom, to: curTo });
+          }
+          dirty.cloud = true;
+          dirty.overlay = true;
+          dirty.badges = true;
+
+          if (t < 1) {
+            keepAnimating = true;
+          } else {
+            scrollAnimRef.current = null;
+            savedZoomRef.current = {
+              visibleBars: sAnim.targetVisibleBars,
+              rightOffset: sAnim.targetRightOffset,
+            };
+            saveZoomState(savedZoomRef.current);
+            requestAnimationFrame(() => {
+              isApplyingZoomRef.current = false;
+            });
+          }
+        }
+      }
+
       const anim = candleAnimRef.current;
       if (anim && anim.active) {
         const cs = candleSeriesRef.current;
@@ -2032,31 +2082,24 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         }
         if (range && !isApplyingZoomRef.current && arr.length > 5) {
           const span = range.to - range.from;
-          if (span >= 8 && span <= 1500) {
+          if (span >= 4 && span <= 5000) {
             const lastIdx = arr.length - 1;
             const currentRightOffset = range.to - lastIdx;
             const clampedToIdx = Math.max(0, Math.min(lastIdx, Math.round(range.to)));
             const toTime = range.to <= lastIdx ? arr[clampedToIdx]?.time : undefined;
             const curKey = `${symbolRef.current}_${intervalRef.current}`;
-            const nextPerSymZoom: SavedZoomState = {
+            const nextSharedZoom: SavedZoomState = {
               visibleBars: span,
               rightOffset: currentRightOffset,
               ...(toTime !== undefined ? { toTime } : {}),
             };
-            symbolViewportsRef.current[curKey] = nextPerSymZoom;
+            symbolViewportsRef.current[curKey] = nextSharedZoom;
+            savedZoomRef.current = nextSharedZoom;
 
-            const nextGlobalZoom: SavedZoomState = {
-              visibleBars: span,
-              rightOffset:
-                currentRightOffset >= -10 && currentRightOffset <= 80
-                  ? currentRightOffset
-                  : savedZoomRef.current.rightOffset,
-            };
-            savedZoomRef.current = nextGlobalZoom;
             if (zoomSaveTimerRef.current) window.clearTimeout(zoomSaveTimerRef.current);
             zoomSaveTimerRef.current = window.setTimeout(() => {
               saveZoomState(savedZoomRef.current);
-              saveSymbolViewport(curKey, nextPerSymZoom);
+              saveSymbolViewport(curKey, nextSharedZoom);
             }, 140);
           }
         }
@@ -2124,22 +2167,35 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       };
       bindDprListener();
 
+      // Cancel any smooth scroll-to-recent glide immediately when user interacts directly
+      const cancelScrollGlide = () => {
+        if (scrollAnimRef.current) {
+          scrollAnimRef.current = null;
+          isApplyingZoomRef.current = false;
+        }
+      };
       // Keep custom price scale badges & overlays synced via unified RAF during Y-axis drag / wheel / double-click
       const scheduleScaleSync = () => {
         scheduleFrame({ cloud: true, overlay: true, badges: true });
+      };
+      const onWheelInteract = () => {
+        cancelScrollGlide();
+        scheduleScaleSync();
       };
       const onPointerDrag = (e: PointerEvent) => {
         if (e.buttons !== 0) scheduleScaleSync();
       };
       const wrapEl = wrapperRef.current;
+      wrapEl?.addEventListener('pointerdown', cancelScrollGlide, { passive: true });
       wrapEl?.addEventListener('pointermove', onPointerDrag, { passive: true });
-      wrapEl?.addEventListener('wheel', scheduleScaleSync, { passive: true });
+      wrapEl?.addEventListener('wheel', onWheelInteract, { passive: true });
       wrapEl?.addEventListener('dblclick', scheduleScaleSync, { passive: true });
 
       return () => {
         if (dprMql) dprMql.removeEventListener('change', handleDprChange);
+        wrapEl?.removeEventListener('pointerdown', cancelScrollGlide);
         wrapEl?.removeEventListener('pointermove', onPointerDrag);
-        wrapEl?.removeEventListener('wheel', scheduleScaleSync);
+        wrapEl?.removeEventListener('wheel', onWheelInteract);
         wrapEl?.removeEventListener('dblclick', scheduleScaleSync);
         if (zoomSaveTimerRef.current) window.clearTimeout(zoomSaveTimerRef.current);
         observer.disconnect();
@@ -2963,33 +3019,50 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       setIndValues(nextIndVals);
 
       if (isSymbolOrTfSwitch) {
+        const prevKey = prevSymIntervalRef.current;
+        const prevTf = prevKey.includes('_') ? prevKey.split('_').pop() : null;
+        const isSameTimeframeCoinSwitch = prevTf === interval;
         prevSymIntervalRef.current = key;
+        scrollAnimRef.current = null;
         chart
           .priceScale(chartSettings.scales.scalesPlacement)
           .applyOptions({ autoScale: chartSettings.scales.autoScale });
 
-        // Restore this coin+timeframe's exact saved position/zoom if available!
-        const perSymSaved = symbolViewportsRef.current[key];
-        const chosenZoom = perSymSaved || savedZoomRef.current;
-        const visibleBars = chosenZoom.visibleBars;
+        // Always carry over the exact current zoom density & horizontal candle position across EVERY coin!
+        const chosenZoom = savedZoomRef.current;
+        const visibleBars = Math.max(4, Math.min(5000, chosenZoom.visibleBars));
         let to = lastIdx + chosenZoom.rightOffset;
 
-        if (perSymSaved?.toTime !== undefined && effectiveCandles.length > 5) {
+        // When panned into historical bars on the same timeframe, align by exact timestamp + sub-bar fraction
+        if (
+          isSameTimeframeCoinSwitch &&
+          chosenZoom.rightOffset <= 0 &&
+          chosenZoom.toTime !== undefined &&
+          effectiveCandles.length > 5
+        ) {
           const firstT = effectiveCandles[0].time;
           const lastT = effectiveCandles[lastIdx].time;
-          if (perSymSaved.toTime >= firstT && perSymSaved.toTime <= lastT) {
+          if (chosenZoom.toTime >= firstT && chosenZoom.toTime <= lastT) {
             let bestIdx = lastIdx;
             let bestDiff = Infinity;
             for (let i = 0; i <= lastIdx; i++) {
-              const d = Math.abs(effectiveCandles[i].time - perSymSaved.toTime);
+              const d = Math.abs(effectiveCandles[i].time - chosenZoom.toTime);
               if (d < bestDiff) {
                 bestDiff = d;
                 bestIdx = i;
               }
             }
-            to = bestIdx;
+            const subBarFrac = chosenZoom.rightOffset - Math.round(chosenZoom.rightOffset);
+            to = bestIdx + subBarFrac;
           }
         }
+
+        // If the switched coin has fewer loaded bars than the target offset, request older history & keep bars visible
+        if (to < 4 && effectiveCandles.length > 5) {
+          onRequestOlderRef.current();
+          to = Math.min(lastIdx, Math.max(4, Math.min(visibleBars * 0.35, lastIdx)));
+        }
+
         const from = to - visibleBars;
 
         chart.timeScale().setVisibleLogicalRange({ from, to });
@@ -3385,14 +3458,43 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
     }, [chartSettings.canvas.marginRightBars, applyZoomRange]);
 
     const handleScrollToMostRecent = useCallback(() => {
-      const preferredRight =
-        savedZoomRef.current.rightOffset >= 0 && savedZoomRef.current.rightOffset <= 40
-          ? savedZoomRef.current.rightOffset
-          : chartSettings.canvas.marginRightBars ?? 10;
-      applyZoomRange(savedZoomRef.current.visibleBars, preferredRight);
+      const chart = chartRef.current;
+      const arr = displayCandlesRef.current;
+      if (!chart || arr.length < 2) return;
+
+      const lastIdx = arr.length - 1;
+      const curRange = chart.timeScale().getVisibleLogicalRange();
+      const span = curRange
+        ? Math.max(4, Math.min(5000, curRange.to - curRange.from))
+        : savedZoomRef.current.visibleBars;
+      const preferredRight = Math.max(2, chartSettings.canvas.marginRightBars ?? 10);
+      const targetTo = lastIdx + preferredRight;
+      const targetFrom = targetTo - span;
+
       showScrollToRecentRef.current = false;
       setShowScrollToRecent(false);
-    }, [applyZoomRange, chartSettings.canvas.marginRightBars]);
+
+      if (!curRange || Math.abs(targetTo - curRange.to) < 0.25) {
+        applyZoomRange(span, preferredRight);
+        return;
+      }
+
+      const distBars = Math.abs(targetTo - curRange.to);
+      // Adaptive smooth duration: snappy for short pans, effortlessly fluid for deep history jumps
+      const durationMs = Math.round(Math.min(680, Math.max(320, 260 + Math.log1p(distBars) * 65)));
+
+      scrollAnimRef.current = {
+        startFrom: curRange.from,
+        startTo: curRange.to,
+        targetFrom,
+        targetTo,
+        targetVisibleBars: span,
+        targetRightOffset: preferredRight,
+        startTs: performance.now(),
+        durationMs,
+      };
+      scheduleFrame({ cloud: true, overlay: true, badges: true });
+    }, [applyZoomRange, chartSettings.canvas.marginRightBars, scheduleFrame]);
 
     const applyScaleMode = useCallback(
       (mode: ScaleMode) => {
