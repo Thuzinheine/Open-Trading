@@ -28,9 +28,11 @@ import {
   createBinanceSocket,
   fetchBinance,
   fmtPrice,
+  getBinanceServerNow,
   ManagedBinanceSocket,
   parseKlines,
   playAlertChime,
+  syncBinanceServerTime,
 } from './utils/binance';
 import {
   DEFAULT_PAPER_ACCOUNT,
@@ -81,6 +83,7 @@ import { FLAG_COLORS } from './components/CoinLogo';
 
 interface RawTicker24h {
   symbol: string;
+  openPrice?: string;
   lastPrice: string;
   priceChange: string;
   priceChangePercent: string;
@@ -529,9 +532,12 @@ export default function App() {
             },
           };
         }
-        const open24h = cur.last - cur.chg;
-        const chg = open24h > 0 ? price - open24h : cur.chg;
-        const pct = open24h > 0 ? (chg / open24h) * 100 : cur.pct;
+        const dailyOpen =
+          dailyOpenMapRef.current[sym] ??
+          cur.dailyOpen ??
+          (cur.last - cur.chg > 0 ? cur.last - cur.chg : 0);
+        const chg = dailyOpen > 0 ? price - dailyOpen : cur.chg;
+        const pct = dailyOpen > 0 ? (chg / dailyOpen) * 100 : cur.pct;
         return {
           ...prev,
           [sym]: {
@@ -539,6 +545,7 @@ export default function App() {
             last: price,
             chg,
             pct,
+            dailyOpen: dailyOpen > 0 ? dailyOpen : cur.dailyOpen,
             high: cur.high > 0 ? Math.max(cur.high, price) : price,
             low: cur.low > 0 ? Math.min(cur.low, price) : price,
             prevLast: price !== cur.last ? cur.last : cur.prevLast,
@@ -1022,31 +1029,82 @@ export default function App() {
 
   const watchlistSymbolsKey = useMemo(() => allWatchlistSymbols.join(','), [allWatchlistSymbols]);
 
+  const dailyOpenMapRef = useRef<Record<string, number>>({});
+  const dailySessionUtcDayRef = useRef<string>('');
+
+  // Keep local clock synchronized with Binance server time (on mount + every 5 minutes)
+  useEffect(() => {
+    syncBinanceServerTime(true);
+    const id = window.setInterval(() => {
+      syncBinanceServerTime(true);
+    }, 300_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const fetchWatchlistTickers = useCallback(async () => {
     const syms = watchlistSymbolsKey.split(',').filter(Boolean);
     if (!syms.length || tickerPollBusyRef.current) return;
     tickerPollBusyRef.current = true;
     try {
-      const param = encodeURIComponent(JSON.stringify(syms));
-      const data = await fetchBinance<RawTicker24h[]>(`/ticker/24hr?symbols=${param}`, {
-        fresh: true,
-      });
-      if (Array.isArray(data)) {
+      // Binance /ticker/tradingDay?timeZone=0 matches TradingView's exact UTC 00:00 daily open Chg & Chg%
+      const chunks: string[][] = [];
+      for (let i = 0; i < syms.length; i += 100) {
+        chunks.push(syms.slice(i, i + 100));
+      }
+
+      const fetchChunk = async (batch: string[]): Promise<RawTicker24h[]> => {
+        const param = encodeURIComponent(JSON.stringify(batch));
+        try {
+          const tradingDayData = await fetchBinance<RawTicker24h[]>(
+            `/ticker/tradingDay?symbols=${param}&timeZone=0&type=FULL`,
+            { fresh: true }
+          );
+          if (Array.isArray(tradingDayData) && tradingDayData.length > 0) {
+            return tradingDayData;
+          }
+        } catch {
+          // Fallback to /ticker/24hr if a mirror doesn't serve /ticker/tradingDay
+        }
+        const fallback = await fetchBinance<RawTicker24h[]>(`/ticker/24hr?symbols=${param}`, {
+          fresh: true,
+        });
+        return Array.isArray(fallback) ? fallback : [];
+      };
+
+      const chunkResults = await Promise.all(chunks.map(fetchChunk));
+      const data = chunkResults.flat();
+
+      if (data.length > 0) {
+        const serverNow = getBinanceServerNow();
         lastWatchlistTickMsRef.current = Date.now();
+        dailySessionUtcDayRef.current = new Date(serverNow).toISOString().slice(0, 10);
         setTickerMap((prev) => {
           const next = { ...prev };
           data.forEach((t) => {
             const last = parseFloat(t.lastPrice);
+            if (!Number.isFinite(last)) return;
+            const openVal = t.openPrice !== undefined ? parseFloat(t.openPrice) : NaN;
+            const dailyOpen = Number.isFinite(openVal) && openVal > 0 ? openVal : undefined;
+            if (dailyOpen !== undefined) {
+              dailyOpenMapRef.current[t.symbol] = dailyOpen;
+            }
+            const chg =
+              dailyOpen !== undefined ? last - dailyOpen : parseFloat(t.priceChange);
+            const pct =
+              dailyOpen !== undefined && dailyOpen > 0
+                ? (chg / dailyOpen) * 100
+                : parseFloat(t.priceChangePercent);
             const old = prev[t.symbol];
             next[t.symbol] = {
               symbol: t.symbol,
               last,
-              chg: parseFloat(t.priceChange),
-              pct: parseFloat(t.priceChangePercent),
+              chg,
+              pct,
               high: parseFloat(t.highPrice),
               low: parseFloat(t.lowPrice),
               vol: parseFloat(t.quoteVolume),
               baseVol: parseFloat(t.volume),
+              dailyOpen: dailyOpen ?? old?.dailyOpen,
               prevLast: old && old.last !== last ? old.last : old?.prevLast,
             };
           });
@@ -1083,17 +1141,27 @@ export default function App() {
 
           setTickerMap((prev) => {
             const old = prev[d.s];
+            const dailyOpen = dailyOpenMapRef.current[d.s] ?? old?.dailyOpen;
+            const chg =
+              dailyOpen !== undefined && dailyOpen > 0
+                ? last - dailyOpen
+                : parseFloat(d.p);
+            const pct =
+              dailyOpen !== undefined && dailyOpen > 0
+                ? (chg / dailyOpen) * 100
+                : parseFloat(d.P);
             return {
               ...prev,
               [d.s]: {
                 symbol: d.s,
                 last,
-                chg: parseFloat(d.p),
-                pct: parseFloat(d.P),
+                chg,
+                pct,
                 high: parseFloat(d.h),
                 low: parseFloat(d.l),
                 vol: parseFloat(d.q),
                 baseVol: parseFloat(d.v),
+                dailyOpen,
                 prevLast: old && old.last !== last ? old.last : old?.prevLast,
               },
             };
@@ -1123,9 +1191,10 @@ export default function App() {
     const id = window.setInterval(async () => {
       if (document.hidden) return;
       const now = Date.now();
+      const serverNow = getBinanceServerNow();
 
-      // 1. Active chart live candle heartbeat if WS hasn't pushed in >1.6s or bar just rolled over
-      const barRolledOver = candleCloseMsRef.current > 0 && now >= candleCloseMsRef.current + 350;
+      // 1. Active chart live candle heartbeat if WS hasn't pushed in >1.6s or bar just rolled over on Binance server clock
+      const barRolledOver = candleCloseMsRef.current > 0 && serverNow >= candleCloseMsRef.current + 150;
       if (
         !isChartLoadingRef.current &&
         loadedChartRef.current &&
@@ -1155,8 +1224,11 @@ export default function App() {
         }
       }
 
-      // 2. Watchlist live price heartbeat if ticker WS hasn't pushed in >2.0s
-      if (now - lastWatchlistTickMsRef.current > 2000) {
+      // 2. Refresh UTC 00:00 daily open on UTC midnight rollover or if ticker WS hasn't pushed in >2.0s
+      const curUtcDay = new Date(serverNow).toISOString().slice(0, 10);
+      const utcDayRolledOver =
+        Boolean(dailySessionUtcDayRef.current) && dailySessionUtcDayRef.current !== curUtcDay;
+      if (utcDayRolledOver || now - lastWatchlistTickMsRef.current > 2000) {
         fetchWatchlistTickers();
       }
     }, 1000);

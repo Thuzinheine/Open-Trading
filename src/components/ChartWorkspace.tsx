@@ -17,6 +17,8 @@ import {
   LineStyle,
   Logical,
   PriceScaleMode,
+  TickMarkType,
+  Time,
   UTCTimestamp,
 } from 'lightweight-charts';
 import {
@@ -94,8 +96,10 @@ import {
   computeVolumeSMA,
   fmtCompact,
   fmtPrice,
+  getBinanceServerNow,
   getPrecision,
   INTERVAL_SECONDS,
+  syncBinanceServerTime,
   toHeikinAshi,
 } from '../utils/binance';
 import {
@@ -586,6 +590,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
       rsi?: number;
     }>({});
     const [clockStr, setClockStr] = useState('--:--:--');
+    const clockStrRef = useRef('--:--:--');
     const [countdownStr, setCountdownStr] = useState('');
     const countdownStrRef = useRef('');
     countdownStrRef.current = countdownStr;
@@ -1799,6 +1804,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           timeVisible: true,
           secondsVisible: false,
           rightOffset: savedZoomRef.current.rightOffset,
+          rightBarStaysOnScroll: true,
           barSpacing: 8,
           minBarSpacing: 1.2,
         },
@@ -2195,6 +2201,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
         timeScale: {
           visible: false,
           rightOffset: savedZoomRef.current.rightOffset,
+          rightBarStaysOnScroll: true,
         },
         crosshair: { mode: CrosshairMode.Normal },
       });
@@ -2336,7 +2343,85 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           mode: priceMode,
           scaleMargins: { top: marginTop, bottom: marginBottom },
         },
-        timeScale: { borderColor: borderCol },
+        timeScale: {
+          borderColor: borderCol,
+          rightBarStaysOnScroll: true,
+          tickMarkFormatter: (time: Time, tickMarkType: TickMarkType) => {
+            const sec = typeof time === 'number' ? time : Number(time);
+            if (!Number.isFinite(sec)) return '';
+            const d = new Date(sec * 1000);
+            const isDailyOrHigher = interval === '1d' || interval === '1w';
+            const tzSetting = chartSettings.symbol.timezone || 'local';
+            const timeZone = isDailyOrHigher
+              ? 'UTC'
+              : tzSetting === 'local'
+              ? undefined
+              : tzSetting;
+            const hour12 = chartSettings.scales.timeHoursFormat === '12';
+            try {
+              if (tickMarkType === TickMarkType.Year) {
+                return new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone }).format(d);
+              }
+              if (tickMarkType === TickMarkType.Month) {
+                return new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone }).format(d);
+              }
+              if (tickMarkType === TickMarkType.DayOfMonth) {
+                return new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone }).format(d);
+              }
+              if (tickMarkType === TickMarkType.TimeWithSeconds) {
+                return new Intl.DateTimeFormat('en-GB', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit',
+                  hour12,
+                  timeZone,
+                }).format(d);
+              }
+              return new Intl.DateTimeFormat('en-GB', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12,
+                timeZone,
+              }).format(d);
+            } catch {
+              return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12 });
+            }
+          },
+        },
+        localization: {
+          timeFormatter: (time: Time) => {
+            const sec = typeof time === 'number' ? time : Number(time);
+            if (!Number.isFinite(sec)) return '';
+            const d = new Date(sec * 1000);
+            const isDailyOrHigher = interval === '1d' || interval === '1w';
+            const tzSetting = chartSettings.symbol.timezone || 'local';
+            const timeZone = isDailyOrHigher
+              ? 'UTC'
+              : tzSetting === 'local'
+              ? undefined
+              : tzSetting;
+            const hour12 = chartSettings.scales.timeHoursFormat === '12';
+            try {
+              const datePart = new Intl.DateTimeFormat('en-GB', {
+                weekday: 'short',
+                day: '2-digit',
+                month: 'short',
+                year: '2-digit',
+                timeZone,
+              }).format(d);
+              if (isDailyOrHigher) return datePart;
+              const timePart = new Intl.DateTimeFormat('en-GB', {
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12,
+                timeZone,
+              }).format(d);
+              return `${datePart} ${timePart}`;
+            } catch {
+              return d.toLocaleString('en-GB', { hour12 });
+            }
+          },
+        },
         watermark: {
           visible: showWatermark,
           fontSize: 42,
@@ -2356,6 +2441,7 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           },
           rightPriceScale: { visible: !isLeftScale, borderColor: borderCol },
           leftPriceScale: { visible: isLeftScale, borderColor: borderCol },
+          timeScale: { rightBarStaysOnScroll: true },
         });
       }
 
@@ -3228,12 +3314,14 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
 
     // Live Clock (with Timezone & 12h/24h format) + Candle Countdown
     useEffect(() => {
+      syncBinanceServerTime();
       const tick = () => {
-        const now = Date.now();
-        const d = new Date();
+        const now = getBinanceServerNow();
+        const d = new Date(now);
         const tzSetting = chartSettings.symbol.timezone || 'local';
         const hour12 = chartSettings.scales.timeHoursFormat === '12';
 
+        let nextClock = '';
         try {
           if (tzSetting === 'local') {
             const offsetMin = -d.getTimezoneOffset();
@@ -3241,24 +3329,27 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             const oh = Math.floor(Math.abs(offsetMin) / 60);
             const om = Math.abs(offsetMin) % 60;
             const tz = `UTC${sign}${oh}${om ? ':' + String(om).padStart(2, '0') : ''}`;
-            setClockStr(
-              `${d.toLocaleTimeString('en-GB', { hour12 })} ${tz}`
-            );
+            nextClock = `${d.toLocaleTimeString('en-GB', { hour12 })} ${tz}`;
           } else {
             const formatted = d.toLocaleTimeString('en-GB', {
               timeZone: tzSetting,
               hour12,
             });
             const shortTz = tzSetting === 'UTC' ? 'UTC' : tzSetting.split('/')[1]?.replace('_', ' ') || tzSetting;
-            setClockStr(`${formatted} (${shortTz})`);
+            nextClock = `${formatted} (${shortTz})`;
           }
         } catch {
-          setClockStr(d.toLocaleTimeString('en-GB', { hour12 }));
+          nextClock = d.toLocaleTimeString('en-GB', { hour12 });
+        }
+        if (nextClock !== clockStrRef.current) {
+          clockStrRef.current = nextClock;
+          setClockStr(nextClock);
         }
 
-        if (candleCloseMs > now && !isReplayMode && chartSettings.scales.countdownToBarClose) {
-          const secLeft = Math.max(0, Math.floor((candleCloseMs - now) / 1000));
-          let nextCd = '';
+        const remainingMs = candleCloseMs + 1 - now;
+        let nextCd = '';
+        if (candleCloseMs > 0 && remainingMs > -1000 && !isReplayMode && chartSettings.scales.countdownToBarClose) {
+          const secLeft = Math.max(0, Math.floor(remainingMs / 1000));
           if (secLeft >= 86400) {
             const days = Math.floor(secLeft / 86400);
             const hrs = String(Math.floor((secLeft % 86400) / 3600)).padStart(2, '0');
@@ -3273,16 +3364,16 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             const s = String(secLeft % 60).padStart(2, '0');
             nextCd = `${m}:${s}`;
           }
+        }
+
+        if (nextCd !== countdownStrRef.current) {
           countdownStrRef.current = nextCd;
           setCountdownStr(nextCd);
-        } else {
-          countdownStrRef.current = '';
-          setCountdownStr('');
+          updateCountdownPos();
         }
-        updateCountdownPos();
       };
       tick();
-      const id = setInterval(tick, 1000);
+      const id = setInterval(tick, 250);
       return () => clearInterval(id);
     }, [
       candleCloseMs,
@@ -5476,8 +5567,9 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
                     tickerData.pct >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'
                   }`}
                 >
-                  24h: {tickerData.pct >= 0 ? '+' : '\u2212'}
-                  {Math.abs(tickerData.pct).toFixed(2)}%
+                  {tickerData.chg >= 0 ? '+' : '\u2212'}
+                  {fmtPrice(Math.abs(tickerData.chg))} ({tickerData.pct >= 0 ? '+' : '\u2212'}
+                  {Math.abs(tickerData.pct).toFixed(2)}%)
                 </span>
               )}
             </div>

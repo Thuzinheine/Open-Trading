@@ -223,6 +223,46 @@ export async function fetchBinance<T = unknown>(
   throw lastErr instanceof Error ? lastErr : new Error('All Binance mirrors unavailable');
 }
 
+// Synchronized Binance server clock offset (ms) so candle countdown & rollover never lag behind exchange time
+let binanceServerOffsetMs = 0;
+let binanceTimeLastSyncMs = 0;
+let binanceTimeSyncInFlight: Promise<number> | null = null;
+
+export function getBinanceServerNow(): number {
+  return Date.now() + binanceServerOffsetMs;
+}
+
+export async function syncBinanceServerTime(force = false): Promise<number> {
+  const now = Date.now();
+  if (!force && binanceTimeLastSyncMs > 0 && now - binanceTimeLastSyncMs < 180_000) {
+    return binanceServerOffsetMs;
+  }
+  if (binanceTimeSyncInFlight) return binanceTimeSyncInFlight;
+
+  binanceTimeSyncInFlight = (async () => {
+    try {
+      const t0 = Date.now();
+      const res = await fetchBinance<{ serverTime: number }>('/time', {
+        fresh: true,
+        timeoutMs: 3500,
+      });
+      const t1 = Date.now();
+      if (res && typeof res.serverTime === 'number' && Number.isFinite(res.serverTime)) {
+        const halfRtt = Math.round((t1 - t0) / 2);
+        binanceServerOffsetMs = res.serverTime + halfRtt - t1;
+        binanceTimeLastSyncMs = t1;
+      }
+    } catch {
+      // Keep previous offset (or 0) if /time temporarily fails
+    } finally {
+      binanceTimeSyncInFlight = null;
+    }
+    return binanceServerOffsetMs;
+  })();
+
+  return binanceTimeSyncInFlight;
+}
+
 export function getPrecision(price: number): number {
   const abs = Math.abs(price);
   if (abs === 0) return 2;

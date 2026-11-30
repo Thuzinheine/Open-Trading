@@ -135,6 +135,7 @@ export interface TickerData {
   vol: number;
   baseVol?: number;
   prevLast?: number;
+  dailyOpen?: number;
 }
 
 export type PriceSource = 'close' | 'open' | 'high' | 'low' | 'hl2' | 'hlc3' | 'ohlc4';
