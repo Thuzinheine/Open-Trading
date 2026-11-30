@@ -1817,6 +1817,11 @@ export default function App() {
           setAlertModalOpen(true);
           return;
         }
+        if (k === 'r') {
+          e.preventDefault();
+          chartWorkspaceRef.current?.resetView();
+          return;
+        }
         if (k === 's') {
           e.preventDefault();
           void handleSnapshotAction('copy_link');
@@ -2632,6 +2637,7 @@ export default function App() {
         onLiveChange={setChartSettings}
         onSaveTemplate={handleSaveChartTemplate}
         onDeleteTemplate={handleDeleteChartTemplate}
+        onResetChartView={() => chartWorkspaceRef.current?.resetView()}
       />
 
       {/* Non-blocking Toast Notifications */}

@@ -195,8 +195,8 @@ export const ChartBottomNav: React.FC<{
         <button
           type="button"
           onClick={onResetView}
-          title="Reset chart view"
-          aria-label="Reset chart view"
+          title="Reset chart view (Alt + R)"
+          aria-label="Reset chart view (Alt + R)"
           className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
         >
           <NavResetViewIcon className="w-[16px] h-[16px]" />

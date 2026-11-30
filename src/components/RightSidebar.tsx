@@ -2854,6 +2854,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                 ['Invert Scale', 'Alt + I'],
                 ['Percent Scale', 'Alt + P'],
                 ['Logarithmic Scale', 'Alt + L'],
+                ['Reset Chart View', 'Alt + R'],
                 ['Undo / Redo', 'Ctrl + Z / Y'],
                 ['Delete Selected Drawing', 'Del / Backspace'],
               ].map(([label, key]) => (

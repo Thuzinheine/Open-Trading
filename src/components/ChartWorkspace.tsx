@@ -47,6 +47,7 @@ import {
   Layers,
   ChevronRight,
   PaintBucket,
+  RotateCcw,
 } from 'lucide-react';
 import {
   GoToDateTvIcon,
@@ -136,6 +137,7 @@ export interface SnapshotCaptureResult {
 
 export interface ChartWorkspaceHandle {
   resetZoom: () => void;
+  resetView: () => void;
   zoomOut: () => void;
   setVisibleBars: (bars: number) => void;
   fitContent: () => void;
@@ -439,6 +441,10 @@ export const ChartWorkspace = React.memo(
     indicatorsRef.current = indicators;
     const chartSettingsRef = useRef(chartSettings);
     chartSettingsRef.current = chartSettings;
+    const onUpdateChartSettingsRef = useRef(onUpdateChartSettings);
+    onUpdateChartSettingsRef.current = onUpdateChartSettings;
+    const resetAutoRestoreTimerRef = useRef<number | null>(null);
+    const draggingPriceScaleRef = useRef(false);
     const intervalRef = useRef(interval);
     intervalRef.current = interval;
     const activeToolRef = useRef(activeTool);
@@ -625,6 +631,8 @@ export const ChartWorkspace = React.memo(
       'none'
     );
     const [objectTreeOpen, setObjectTreeOpen] = useState(false);
+    const [chartContextMenu, setChartContextMenu] = useState<{ x: number; y: number } | null>(null);
+    const chartCtxMenuRef = useRef<HTMLDivElement>(null);
     const copiedDrawingRef = useRef<DrawingObject | null>(null);
     const ctxMenuRef = useRef<HTMLDivElement>(null);
 
@@ -2555,6 +2563,49 @@ export const ChartWorkspace = React.memo(
         scheduleFrame({ cloud: true, overlay: true, badges: true });
       };
 
+      const syncPriceScaleAutoFromChart = () => {
+        const placement = chartSettingsRef.current.scales.scalesPlacement;
+        const liveAuto = chart.priceScale(placement).options().autoScale;
+        if (typeof liveAuto === 'boolean' && liveAuto !== chartSettingsRef.current.scales.autoScale) {
+          onUpdateChartSettingsRef.current({
+            ...chartSettingsRef.current,
+            scales: { ...chartSettingsRef.current.scales, autoScale: liveAuto },
+          });
+        }
+      };
+      const onPointerDownWrap = (e: PointerEvent) => {
+        cancelScrollGlide();
+        const rect = chartContainerRef.current?.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return;
+        const placement = chartSettingsRef.current.scales.scalesPlacement;
+        const scaleW = chart.priceScale(placement).width() || rightScaleWidthRef.current || 66;
+        const relX = e.clientX - rect.left;
+        const relY = e.clientY - rect.top;
+        const inPriceScale = placement === 'left' ? relX >= 0 && relX < scaleW : relX >= rect.width - scaleW && relX <= rect.width;
+        if (inPriceScale && relY >= 0 && relY <= Math.max(1, rect.height - 26)) {
+          draggingPriceScaleRef.current = true;
+        }
+      };
+      const onWindowPointerUp = () => {
+        if (!draggingPriceScaleRef.current) return;
+        draggingPriceScaleRef.current = false;
+        requestAnimationFrame(() => {
+          syncPriceScaleAutoFromChart();
+          scheduleScaleSync();
+        });
+      };
+      const onDblClickWrap = (e: MouseEvent) => {
+        scheduleScaleSync();
+        const rect = chartContainerRef.current?.getBoundingClientRect();
+        if (!rect || rect.width <= 0) return;
+        const placement = chartSettingsRef.current.scales.scalesPlacement;
+        const scaleW = chart.priceScale(placement).width() || rightScaleWidthRef.current || 66;
+        const relX = e.clientX - rect.left;
+        const inPriceScale = placement === 'left' ? relX >= 0 && relX < scaleW : relX >= rect.width - scaleW && relX <= rect.width;
+        if (inPriceScale) {
+          requestAnimationFrame(syncPriceScaleAutoFromChart);
+        }
+      };
       const onWheelInteract = () => {
         cancelScrollGlide();
         scheduleScaleSync();
@@ -2568,18 +2619,26 @@ export const ChartWorkspace = React.memo(
         passive: false,
         capture: true,
       });
-      wrapEl?.addEventListener('pointerdown', cancelScrollGlide, { passive: true });
+      wrapEl?.addEventListener('pointerdown', onPointerDownWrap, { passive: true });
+      window.addEventListener('pointerup', onWindowPointerUp, { passive: true });
+      window.addEventListener('pointercancel', onWindowPointerUp, { passive: true });
       wrapEl?.addEventListener('pointermove', onPointerDrag, { passive: true });
       wrapEl?.addEventListener('wheel', onWheelInteract, { passive: true });
-      wrapEl?.addEventListener('dblclick', scheduleScaleSync, { passive: true });
+      wrapEl?.addEventListener('dblclick', onDblClickWrap, { passive: true });
 
       return () => {
         if (dprMql) dprMql.removeEventListener('change', handleDprChange);
+        if (resetAutoRestoreTimerRef.current) {
+          window.clearTimeout(resetAutoRestoreTimerRef.current);
+          resetAutoRestoreTimerRef.current = null;
+        }
         containerEl?.removeEventListener('wheel', handlePlotWheelCapture, { capture: true });
-        wrapEl?.removeEventListener('pointerdown', cancelScrollGlide);
+        wrapEl?.removeEventListener('pointerdown', onPointerDownWrap);
+        window.removeEventListener('pointerup', onWindowPointerUp);
+        window.removeEventListener('pointercancel', onWindowPointerUp);
         wrapEl?.removeEventListener('pointermove', onPointerDrag);
         wrapEl?.removeEventListener('wheel', onWheelInteract);
-        wrapEl?.removeEventListener('dblclick', scheduleScaleSync);
+        wrapEl?.removeEventListener('dblclick', onDblClickWrap);
         if (zoomSaveTimerRef.current) window.clearTimeout(zoomSaveTimerRef.current);
         observer.disconnect();
         chart.remove();
@@ -4025,15 +4084,17 @@ export const ChartWorkspace = React.memo(
 
     const handleNavResetView = useCallback(() => {
       const arr = displayCandlesRef.current;
-      onUpdateChartSettings({
-        ...chartSettingsRef.current,
-        scales: { ...chartSettingsRef.current.scales, autoScale: true },
-      });
+      const wasAuto = chartSettingsRef.current.scales.autoScale;
+      const placement = chartSettingsRef.current.scales.scalesPlacement;
+      if (resetAutoRestoreTimerRef.current) {
+        window.clearTimeout(resetAutoRestoreTimerRef.current);
+        resetAutoRestoreTimerRef.current = null;
+      }
+
       const chart = chartRef.current;
       if (chart) {
-        chart
-          .priceScale(chartSettingsRef.current.scales.scalesPlacement)
-          .applyOptions({ autoScale: true });
+        // Fit candles cleanly in view once; if Auto was turned OFF, keep Auto OFF afterwards
+        chart.priceScale(placement).applyOptions({ autoScale: true });
       }
       const marginRight = chartSettingsRef.current.canvas.marginRightBars ?? 10;
       if (arr.length >= 2) {
@@ -4043,7 +4104,18 @@ export const ChartWorkspace = React.memo(
       } else {
         applyZoomRange(110, marginRight);
       }
-    }, [animateRangeTo, applyZoomRange, onUpdateChartSettings]);
+
+      if (!wasAuto && chart) {
+        resetAutoRestoreTimerRef.current = window.setTimeout(() => {
+          resetAutoRestoreTimerRef.current = null;
+          if (!chartSettingsRef.current.scales.autoScale) {
+            chartRef.current
+              ?.priceScale(chartSettingsRef.current.scales.scalesPlacement)
+              .applyOptions({ autoScale: false });
+          }
+        }, 310);
+      }
+    }, [animateRangeTo, applyZoomRange]);
 
     const applyScaleMode = useCallback(
       (mode: ScaleMode) => {
@@ -4098,6 +4170,7 @@ export const ChartWorkspace = React.memo(
     // Imperative handle
     useImperativeHandle(ref, () => ({
       resetZoom: () => applyZoomRange(110, chartSettings.canvas.marginRightBars ?? 10),
+      resetView: handleNavResetView,
       zoomOut: () => applyZoomRange(savedZoomRef.current.visibleBars * 1.35),
       setVisibleBars: (bars: number) => applyZoomRange(bars),
       setScaleMode: (mode: ScaleMode) => applyScaleMode(mode),
@@ -5015,18 +5088,24 @@ export const ChartWorkspace = React.memo(
       updateDraftPreviewAt,
     ]);
 
-    // Close right-click drawing context menu on outside mousedown
+    // Close right-click drawing & chart context menus on outside mousedown
     useEffect(() => {
-      if (!drawingContextMenu) return;
+      if (!drawingContextMenu && !chartContextMenu) return;
       const onDown = (e: MouseEvent) => {
-        if (ctxMenuRef.current && !ctxMenuRef.current.contains(e.target as Node)) {
+        const target = e.target as Node;
+        const inDraw = ctxMenuRef.current?.contains(target);
+        const inChart = chartCtxMenuRef.current?.contains(target);
+        if (!inDraw) {
           setDrawingContextMenu(null);
           setCtxSubmenu('none');
+        }
+        if (!inChart) {
+          setChartContextMenu(null);
         }
       };
       document.addEventListener('mousedown', onDown);
       return () => document.removeEventListener('mousedown', onDown);
-    }, [drawingContextMenu]);
+    }, [drawingContextMenu, chartContextMenu]);
 
     // Canvas Drawing Mouse Handlers (exact TradingView Click-Move-Click + Shift 45°/90°/180° Snap!)
     const handleDrawMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -5643,7 +5722,7 @@ export const ChartWorkspace = React.memo(
       }
     };
 
-    // Right-click any drawing -> open TradingView Drawing Context Menu
+    // Right-click drawing or empty chart -> open TradingView Context Menu
     const handleWrapperContextMenuCapture = (e: React.MouseEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement;
       if (target.closest('[data-ui-overlay="true"]')) return;
@@ -5652,28 +5731,49 @@ export const ChartWorkspace = React.memo(
         cancelPendingDrawing();
         return;
       }
-      if (!isCursorTool(activeToolRef.current) || drawingsHiddenRef.current) return;
 
-      const bridge = buildCoordBridge();
       const canvas = drawCanvasRef.current;
-      if (!bridge || !canvas) return;
+      if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
       const sx = e.clientX - rect.left;
       const sy = e.clientY - rect.top;
 
-      const visible = drawingsRef.current.filter((d) =>
-        isDrawingVisibleOnTimeframe(d, intervalRef.current)
-      );
-      const hit = hitTestDrawings(visible, sx, sy, bridge, selectedIdRef.current);
-      if (hit) {
+      if (isCursorTool(activeToolRef.current) && !drawingsHiddenRef.current) {
+        const bridge = buildCoordBridge();
+        if (bridge) {
+          const visible = drawingsRef.current.filter((d) =>
+            isDrawingVisibleOnTimeframe(d, intervalRef.current)
+          );
+          const hit = hitTestDrawings(visible, sx, sy, bridge, selectedIdRef.current);
+          if (hit) {
+            e.preventDefault();
+            e.stopPropagation();
+            onSelectDrawingId(hit.drawingId);
+            setToolbarMenu('none');
+            setCtxSubmenu('none');
+            setChartContextMenu(null);
+            setDrawingContextMenu({ drawingId: hit.drawingId, x: sx, y: sy });
+            return;
+          }
+        }
+      }
+
+      // Empty chart plot area right-click -> TradingView Chart Context Menu
+      const placement = chartSettingsRef.current.scales.scalesPlacement;
+      const scaleW = chartRef.current?.priceScale(placement).width() || rightScaleWidthRef.current || 66;
+      const inPlotX = placement === 'left' ? sx >= scaleW : sx < rect.width - scaleW;
+      const inPlotY = sy >= 0 && sy <= Math.max(1, rect.height - 26);
+      if (inPlotX && inPlotY) {
         e.preventDefault();
         e.stopPropagation();
-        onSelectDrawingId(hit.drawingId);
-        setToolbarMenu('none');
+        setDrawingContextMenu(null);
         setCtxSubmenu('none');
-        setDrawingContextMenu({ drawingId: hit.drawingId, x: sx, y: sy });
+        setToolbarMenu('none');
+        setScaleMenuOpen(false);
+        setChartContextMenu({ x: sx, y: sy });
       } else {
         setDrawingContextMenu(null);
+        setChartContextMenu(null);
         setCtxSubmenu('none');
       }
     };
@@ -7737,6 +7837,160 @@ export const ChartWorkspace = React.memo(
               );
             })()}
 
+          {/* TradingView Empty Chart Right-Click Context Menu */}
+          {chartContextMenu &&
+            (() => {
+              const wrapW = wrapperRef.current?.clientWidth || 900;
+              const wrapH = wrapperRef.current?.clientHeight || 560;
+              const menuW = 248;
+              const menuH = 264;
+              const leftPos = Math.max(8, Math.min(chartContextMenu.x, wrapW - menuW - 8));
+              const topPos = Math.max(8, Math.min(chartContextMenu.y, wrapH - menuH - 8));
+
+              return (
+                <div
+                  ref={chartCtxMenuRef}
+                  data-ui-overlay="true"
+                  onContextMenu={(e) => e.preventDefault()}
+                  style={{ left: `${leftPos}px`, top: `${topPos}px`, width: `${menuW}px` }}
+                  className="absolute z-50 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1.5 text-[13px] text-[var(--text-main)] select-none"
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleNavResetView();
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      <RotateCcw className="w-[14px] h-[14px] text-[var(--text-main)]" strokeWidth={1.7} />
+                    </span>
+                    <span className="flex-1 truncate">Reset chart view</span>
+                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                      Alt + R
+                    </span>
+                  </button>
+
+                  <div className="h-px bg-[var(--border)] my-1" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !chartSettings.scales.autoScale;
+                      onUpdateChartSettings({
+                        ...chartSettings,
+                        scales: { ...chartSettings.scales, autoScale: next },
+                      });
+                      if (next) applyScaleMode('auto');
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      {chartSettings.scales.autoScale && (
+                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      )}
+                    </span>
+                    <span className="flex-1 truncate">Auto (fits data to screen)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyScaleMode(scaleMode === 'log' ? 'regular' : 'log');
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      {scaleMode === 'log' && (
+                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      )}
+                    </span>
+                    <span className="flex-1 truncate">Logarithmic</span>
+                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                      Alt + L
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      applyScaleMode(scaleMode === 'pct' ? 'regular' : 'pct');
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      {scaleMode === 'pct' && (
+                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      )}
+                    </span>
+                    <span className="flex-1 truncate">Percent</span>
+                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                      Alt + P
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdateChartSettings({
+                        ...chartSettings,
+                        scales: {
+                          ...chartSettings.scales,
+                          invertScale: !chartSettings.scales.invertScale,
+                        },
+                      });
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      {chartSettings.scales.invertScale && (
+                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      )}
+                    </span>
+                    <span className="flex-1 truncate">Invert scale</span>
+                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                      Alt + I
+                    </span>
+                  </button>
+
+                  <div className="h-px bg-[var(--border)] my-1" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setObjectTreeOpen((v) => !v);
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      <Layers className="w-[14px] h-[14px] text-[var(--text-main)]" strokeWidth={1.7} />
+                    </span>
+                    <span className="flex-1 truncate">Object tree...</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChartContextMenu(null);
+                      onOpenChartSettings('scales');
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      <HexSettingsIcon className="w-[17px] h-[17px]" />
+                    </span>
+                    <span className="flex-1 truncate">Settings...</span>
+                  </button>
+                </div>
+              );
+            })()}
+
           {/* Floating Object Tree Panel (opened from right-click context menu) */}
           {objectTreeOpen && (
             <div
@@ -8396,6 +8650,24 @@ export const ChartWorkspace = React.memo(
                   <span className="flex-1 truncate">Invert scale</span>
                   <span className="text-[12px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
                     Alt + I
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onMouseEnter={() => setScaleSubmenu('none')}
+                  onClick={() => {
+                    handleNavResetView();
+                    setScaleMenuOpen(false);
+                  }}
+                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                >
+                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                    <RotateCcw className="w-[14px] h-[14px]" strokeWidth={1.7} />
+                  </span>
+                  <span className="flex-1 truncate">Reset chart view</span>
+                  <span className="text-[12px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                    Alt + R
                   </span>
                 </button>
 

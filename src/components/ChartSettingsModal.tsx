@@ -13,6 +13,7 @@ import {
   Trash2,
   Volume2,
   VolumeX,
+  RotateCcw,
 } from 'lucide-react';
 import {
   ChartSettings,
@@ -35,6 +36,7 @@ interface ChartSettingsModalProps {
   onLiveChange: (next: ChartSettings) => void;
   onSaveTemplate: (tpl: ChartSettingsTemplate) => void;
   onDeleteTemplate: (id: string) => void;
+  onResetChartView?: () => void;
 }
 
 const NAV_TABS: { id: ChartSettingsTab; label: string; icon: React.ReactNode }[] = [
@@ -167,6 +169,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
   onLiveChange,
   onSaveTemplate,
   onDeleteTemplate,
+  onResetChartView,
 }) => {
   const [activeTab, setActiveTab] = useState<ChartSettingsTab>(initialTab);
   const [snapshot, setSnapshot] = useState<ChartSettings | null>(null);
@@ -697,6 +700,33 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
                   />
                   <span>Auto (fits data to screen)</span>
                 </label>
+
+                {onResetChartView && (
+                  <div className="space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => onResetChartView()}
+                      className={`w-full h-[32px] px-2.5 rounded-[6px] border text-[13px] flex items-center justify-between transition-colors cursor-pointer ${
+                        !settings.scales.autoScale
+                          ? 'border-[var(--accent)]/45 bg-[var(--accent)]/8 text-[var(--text-main)] hover:bg-[var(--accent)]/14'
+                          : 'border-[var(--border)] bg-[var(--bg-elevated)]/60 text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2 font-medium">
+                        <RotateCcw className="w-3.5 h-3.5 text-[var(--accent)]" strokeWidth={1.8} />
+                        <span>Reset chart view</span>
+                      </span>
+                      <kbd className="px-1.5 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border)] font-mono-num text-[11px] text-[var(--text-muted)]">
+                        Alt + R
+                      </kbd>
+                    </button>
+                    {!settings.scales.autoScale && (
+                      <p className="text-[11px] text-[var(--text-muted)] leading-snug pl-0.5">
+                        Auto scale is off — resize candles freely, or click Reset chart view without locking Auto back on.
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <label className="flex items-center gap-2.5 cursor-pointer">
                   <input
