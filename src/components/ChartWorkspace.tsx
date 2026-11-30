@@ -2302,6 +2302,48 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
           ? `${symbol} · REPLAY`
           : `${symbol}, ${interval.toUpperCase()}`;
 
+      const isDailyOrHigher = interval === '1d' || interval === '1w';
+      const tzSetting = chartSettings.symbol.timezone || 'local';
+      const resolvedTimeZone = isDailyOrHigher
+        ? 'UTC'
+        : tzSetting === 'local'
+        ? undefined
+        : tzSetting;
+      const hour12Fmt = chartSettings.scales.timeHoursFormat === '12';
+      let fmtYear: Intl.DateTimeFormat | null = null;
+      let fmtMonth: Intl.DateTimeFormat | null = null;
+      let fmtDay: Intl.DateTimeFormat | null = null;
+      let fmtTimeHm: Intl.DateTimeFormat | null = null;
+      let fmtTimeHms: Intl.DateTimeFormat | null = null;
+      let fmtCrossDate: Intl.DateTimeFormat | null = null;
+      try {
+        fmtYear = new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone: resolvedTimeZone });
+        fmtMonth = new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone: resolvedTimeZone });
+        fmtDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone: resolvedTimeZone });
+        fmtTimeHm = new Intl.DateTimeFormat('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: hour12Fmt,
+          timeZone: resolvedTimeZone,
+        });
+        fmtTimeHms = new Intl.DateTimeFormat('en-GB', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: hour12Fmt,
+          timeZone: resolvedTimeZone,
+        });
+        fmtCrossDate = new Intl.DateTimeFormat('en-GB', {
+          weekday: 'short',
+          day: '2-digit',
+          month: 'short',
+          year: '2-digit',
+          timeZone: resolvedTimeZone,
+        });
+      } catch {
+        // Fallback to local formatting if an invalid timezone string is ever saved
+      }
+
       chart.applyOptions({
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
@@ -2350,42 +2392,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             const sec = typeof time === 'number' ? time : Number(time);
             if (!Number.isFinite(sec)) return '';
             const d = new Date(sec * 1000);
-            const isDailyOrHigher = interval === '1d' || interval === '1w';
-            const tzSetting = chartSettings.symbol.timezone || 'local';
-            const timeZone = isDailyOrHigher
-              ? 'UTC'
-              : tzSetting === 'local'
-              ? undefined
-              : tzSetting;
-            const hour12 = chartSettings.scales.timeHoursFormat === '12';
-            try {
-              if (tickMarkType === TickMarkType.Year) {
-                return new Intl.DateTimeFormat('en-GB', { year: 'numeric', timeZone }).format(d);
-              }
-              if (tickMarkType === TickMarkType.Month) {
-                return new Intl.DateTimeFormat('en-GB', { month: 'short', timeZone }).format(d);
-              }
-              if (tickMarkType === TickMarkType.DayOfMonth) {
-                return new Intl.DateTimeFormat('en-GB', { day: 'numeric', timeZone }).format(d);
-              }
-              if (tickMarkType === TickMarkType.TimeWithSeconds) {
-                return new Intl.DateTimeFormat('en-GB', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                  hour12,
-                  timeZone,
-                }).format(d);
-              }
-              return new Intl.DateTimeFormat('en-GB', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12,
-                timeZone,
-              }).format(d);
-            } catch {
-              return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12 });
-            }
+            if (tickMarkType === TickMarkType.Year && fmtYear) return fmtYear.format(d);
+            if (tickMarkType === TickMarkType.Month && fmtMonth) return fmtMonth.format(d);
+            if (tickMarkType === TickMarkType.DayOfMonth && fmtDay) return fmtDay.format(d);
+            if (tickMarkType === TickMarkType.TimeWithSeconds && fmtTimeHms) return fmtTimeHms.format(d);
+            if (fmtTimeHm) return fmtTimeHm.format(d);
+            return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: hour12Fmt });
           },
         },
         localization: {
@@ -2393,33 +2405,12 @@ export const ChartWorkspace = forwardRef<ChartWorkspaceHandle, ChartWorkspacePro
             const sec = typeof time === 'number' ? time : Number(time);
             if (!Number.isFinite(sec)) return '';
             const d = new Date(sec * 1000);
-            const isDailyOrHigher = interval === '1d' || interval === '1w';
-            const tzSetting = chartSettings.symbol.timezone || 'local';
-            const timeZone = isDailyOrHigher
-              ? 'UTC'
-              : tzSetting === 'local'
-              ? undefined
-              : tzSetting;
-            const hour12 = chartSettings.scales.timeHoursFormat === '12';
-            try {
-              const datePart = new Intl.DateTimeFormat('en-GB', {
-                weekday: 'short',
-                day: '2-digit',
-                month: 'short',
-                year: '2-digit',
-                timeZone,
-              }).format(d);
-              if (isDailyOrHigher) return datePart;
-              const timePart = new Intl.DateTimeFormat('en-GB', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12,
-                timeZone,
-              }).format(d);
-              return `${datePart} ${timePart}`;
-            } catch {
-              return d.toLocaleString('en-GB', { hour12 });
+            if (fmtCrossDate && fmtTimeHm) {
+              return isDailyOrHigher
+                ? fmtCrossDate.format(d)
+                : `${fmtCrossDate.format(d)} ${fmtTimeHm.format(d)}`;
             }
+            return d.toLocaleString('en-GB', { hour12: hour12Fmt });
           },
         },
         watermark: {
