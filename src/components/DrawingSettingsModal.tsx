@@ -831,14 +831,13 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
                     title="Stop zone color & opacity"
                     className="w-[34px] h-[34px] rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] hover:border-[var(--text-muted)] p-[4px] flex items-center justify-center cursor-pointer"
                   >
-                    <span
-                      className="w-full h-full rounded-[4px] border border-black/10 relative overflow-hidden block"
-                      style={CHECKERBOARD_BG}
-                    >
+                    <span className="w-full h-full rounded-[4px] relative overflow-hidden block">
+                      <span className="absolute inset-0" style={CHECKERBOARD_BG} />
                       <span
                         className="absolute inset-0"
                         style={{ backgroundColor: drawing.stopColor || 'rgba(242, 54, 69, 0.2)' }}
                       />
+                      <span className="absolute inset-0 rounded-[4px] border border-black/10 dark:border-white/10 pointer-events-none" />
                     </span>
                   </button>
                   {activePopover === 'stopColor' && (
@@ -865,14 +864,13 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
                     title="Target zone color & opacity"
                     className="w-[34px] h-[34px] rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] hover:border-[var(--text-muted)] p-[4px] flex items-center justify-center cursor-pointer"
                   >
-                    <span
-                      className="w-full h-full rounded-[4px] border border-black/10 relative overflow-hidden block"
-                      style={CHECKERBOARD_BG}
-                    >
+                    <span className="w-full h-full rounded-[4px] relative overflow-hidden block">
+                      <span className="absolute inset-0" style={CHECKERBOARD_BG} />
                       <span
                         className="absolute inset-0"
                         style={{ backgroundColor: drawing.targetColor || 'rgba(8, 153, 129, 0.2)' }}
                       />
+                      <span className="absolute inset-0 rounded-[4px] border border-black/10 dark:border-white/10 pointer-events-none" />
                     </span>
                   </button>
                   {activePopover === 'targetColor' && (

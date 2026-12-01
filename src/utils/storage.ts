@@ -32,7 +32,8 @@ const KEYS = {
   ALERTS: 'tp_alerts_v1',
   PAPER: 'tp_paper_account_v1',
   ZOOM: 'tp_chart_zoom_v1',
-  FAVORITE_TOOLS: 'tp_fav_tools_v1',
+  FAVORITE_TOOLS: 'tp_fav_tools_v2',
+  FAVORITE_TOOLS_LEGACY: 'tp_fav_tools_v1',
   TOOL_PREFS: 'tp_tool_prefs_v1',
   TEMPLATES: 'tp_drawing_templates_v1',
   CHART_SETTINGS: 'tp_chart_settings_v2',
@@ -555,8 +556,30 @@ export function saveLastChartState(state: { symbol: string; interval: Timeframe 
 }
 
 export function loadFavoriteTools(): DrawingTool[] {
-  const list = safeRead<DrawingTool[]>(KEYS.FAVORITE_TOOLS, ['trendline', 'hline', 'fib', 'rect']);
-  return Array.isArray(list) ? list : ['trendline', 'hline', 'fib', 'rect'];
+  try {
+    const rawV2 = localStorage.getItem(KEYS.FAVORITE_TOOLS);
+    if (rawV2 !== null) {
+      const parsed = JSON.parse(rawV2);
+      return Array.isArray(parsed) ? (parsed as DrawingTool[]) : [];
+    }
+    const rawLegacy = localStorage.getItem(KEYS.FAVORITE_TOOLS_LEGACY);
+    if (rawLegacy) {
+      const parsedLegacy = JSON.parse(rawLegacy);
+      const oldDefault = ['trendline', 'hline', 'fib', 'rect'];
+      const isOldHardcodedDefault =
+        Array.isArray(parsedLegacy) &&
+        parsedLegacy.length === oldDefault.length &&
+        parsedLegacy.every((t, i) => t === oldDefault[i]);
+      if (Array.isArray(parsedLegacy) && !isOldHardcodedDefault) {
+        safeWrite(KEYS.FAVORITE_TOOLS, parsedLegacy);
+        return parsedLegacy as DrawingTool[];
+      }
+    }
+    safeWrite(KEYS.FAVORITE_TOOLS, []);
+  } catch {
+    // Ignore storage errors
+  }
+  return [];
 }
 
 export function saveFavoriteTools(tools: DrawingTool[]): void {
@@ -592,11 +615,11 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
     upColor: '#2962ff',
     downColor: '#f23645',
     bordersEnabled: true,
-    borderUpColor: '#2962ff',
-    borderDownColor: '#f23645',
+    borderUpColor: '#000000',
+    borderDownColor: '#000000',
     wickEnabled: true,
-    wickUpColor: '#2962ff',
-    wickDownColor: '#f23645',
+    wickUpColor: '#000000',
+    wickDownColor: '#000000',
     precision: 'default',
     timezone: 'local',
   },
@@ -619,13 +642,19 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   scales: {
     autoScale: true,
     lockPriceToBarRatio: false,
+    lockPriceToBarRatioValue: '',
     invertScale: false,
+    currencyAndUnitVisibility: 'hover',
+    scaleModesVisibility: 'hover',
     scalesPlacement: 'right',
     noOverlappingLabels: true,
     plusButton: true,
     countdownToBarClose: true,
     symbolLabel: 'value_line',
+    symbolShowName: false,
+    symbolValueMode: 'scale',
     indicatorsLabel: 'value',
+    indicatorsShowName: false,
     highLowLines: 'hidden',
     highLowColor: '#089981',
     bidAskLines: 'hidden',
@@ -634,6 +663,8 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
     dayOfWeekOnLabels: true,
     dateFormat: 'short',
     timeHoursFormat: '24',
+    saveLeftEdgeOnIntervalChange: false,
+    allowExtendedZoomOut: false,
   },
   canvas: {
     backgroundType: 'solid',
@@ -641,8 +672,10 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
     backgroundColor2: '#f0f3fa',
     vertGridEnabled: false,
     vertGridColor: '',
+    vertGridStyle: 'solid',
     horzGridEnabled: false,
     horzGridColor: '',
+    horzGridStyle: 'solid',
     crosshairColor: '#9598a1',
     crosshairStyle: 'dashed',
     watermarkMode: 'replay',
@@ -650,6 +683,8 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
     scaleTextColor: '',
     scaleFontSize: 11,
     scaleLineColor: '',
+    navigationButtons: 'hover',
+    paneButtons: 'hover',
     marginTop: 6,
     marginBottom: 7,
     marginRightBars: 8,
@@ -659,15 +694,20 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
     oneClickTrading: false,
     executionSound: true,
     executionSoundVolume: 65,
+    executionSoundName: 'alarm',
     onlyRejectionNotifications: false,
     positionsAndOrders: true,
     reversePositionButton: true,
+    tradingControlsVisibility: 'hover',
+    projectOrderForMarketOrders: true,
     pnlValueEnabled: true,
     pnlPositionMode: 'money',
     pnlBracketMode: 'money',
     executionMarks: true,
     executionLabels: false,
     extendedPriceLines: true,
+    orderAndPositionAlignment: 'right',
+    showOrdersInSnapshots: false,
   },
   alerts: {
     alertLines: true,
@@ -684,6 +724,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
     onlyFutureEvents: true,
     sessionBreaks: false,
     sessionBreaksColor: '#787b86',
+    sessionBreaksStyle: 'dashed',
     latestNews: false,
     newsNotification: false,
   },
@@ -713,6 +754,21 @@ export function loadChartSettings(): ChartSettings {
       merged.canvas.marginTop = 6;
       merged.canvas.marginBottom = 7;
       localStorage.setItem('tp_chart_margins_tv_v1', '1');
+    }
+    if (!localStorage.getItem('tp_candle_default_v3')) {
+      const s = merged.symbol;
+      if (
+        s.borderUpColor === '#2962ff' &&
+        s.borderDownColor === '#f23645' &&
+        s.wickUpColor === '#2962ff' &&
+        s.wickDownColor === '#f23645'
+      ) {
+        merged.symbol.borderUpColor = '#000000';
+        merged.symbol.borderDownColor = '#000000';
+        merged.symbol.wickUpColor = '#000000';
+        merged.symbol.wickDownColor = '#000000';
+      }
+      localStorage.setItem('tp_candle_default_v3', '1');
     }
   } catch {}
   return merged;

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 
 interface ColorPalettePopoverProps {
@@ -7,6 +7,9 @@ interface ColorPalettePopoverProps {
   onClose?: () => void;
   align?: 'left' | 'right';
   inline?: boolean;
+  hideOpacity?: boolean;
+  thickness?: number;
+  onChangeThickness?: (w: number) => void;
   extraAction?: {
     label: string;
     onClick: () => void;
@@ -53,12 +56,18 @@ const SHADE_ROWS: string[][] = [
   ['#801922', '#e65100', '#f57f17', '#1b5e20', '#00332a', '#006064', '#0c3299', '#311b92', '#4a148c', '#880e4f'],
 ];
 
-function parseColor(input: string): { hex: string; alpha: number } {
-  if (!input) return { hex: '#2962ff', alpha: 1 };
+export function parseColor(input: string, fallbackHex = '#2962ff'): { hex: string; alpha: number } {
+  if (!input) return { hex: fallbackHex, alpha: 1 };
   const trimmed = input.trim();
+  if (trimmed === 'transparent') return { hex: fallbackHex, alpha: 0 };
   if (trimmed.startsWith('#')) {
     const clean = trimmed.slice(1);
     if (clean.length === 6) return { hex: `#${clean.toLowerCase()}`, alpha: 1 };
+    if (clean.length === 8) {
+      const hexPart = clean.slice(0, 6).toLowerCase();
+      const a = parseInt(clean.slice(6, 8), 16) / 255;
+      return { hex: `#${hexPart}`, alpha: Math.max(0, Math.min(1, a)) };
+    }
     if (clean.length === 3) {
       const expanded = clean
         .split('')
@@ -78,10 +87,10 @@ function parseColor(input: string): { hex: string; alpha: number } {
     const hex = `#${[r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
     return { hex, alpha: a };
   }
-  return { hex: '#2962ff', alpha: 1 };
+  return { hex: fallbackHex, alpha: 1 };
 }
 
-function buildColorString(hex: string, alpha: number): string {
+export function buildColorString(hex: string, alpha: number): string {
   const clean = hex.replace('#', '');
   const a = Math.max(0, Math.min(1, alpha));
   if (a >= 0.995) return `#${clean.toLowerCase()}`;
@@ -114,32 +123,78 @@ function saveCustomColors(colors: string[]) {
 export const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
   value,
   onChange,
-  onClose,
   align = 'left',
   inline = false,
+  hideOpacity = false,
+  thickness,
+  onChangeThickness,
   extraAction,
 }) => {
-  const { hex: activeHex, alpha } = parseColor(value);
+  const lastHexRef = useRef<string>('#2962ff');
+  const parsed = parseColor(value, lastHexRef.current);
+  lastHexRef.current = parsed.hex;
+  const activeHex = parsed.hex;
+  const alpha = parsed.alpha;
   const opacityPct = Math.round(alpha * 100);
-  const [customColors, setCustomColors] = useState<string[]>(() => loadCustomColors());
-  const colorInputRef = useRef<HTMLInputElement>(null);
 
-  const selectHex = (hex: string, closeAfter = true) => {
-    onChange(buildColorString(hex, alpha));
-    if (closeAfter && onClose) onClose();
+  const [customColors, setCustomColors] = useState<string[]>(() => loadCustomColors());
+  const [inputDraft, setInputDraft] = useState<string>(`${opacityPct}%`);
+  const [isInputFocused, setIsInputFocused] = useState(false);
+
+  const colorInputRef = useRef<HTMLInputElement>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const isDraggingRef = useRef(false);
+
+  useEffect(() => {
+    if (!isInputFocused) {
+      setInputDraft(`${opacityPct}%`);
+    }
+  }, [opacityPct, isInputFocused]);
+
+  const selectHex = (hex: string) => {
+    const normalized = hex.toLowerCase();
+    lastHexRef.current = normalized;
+    // If opacity was 0%, automatically restore 100% when picking a color swatch so it's visible
+    const nextAlpha = alpha <= 0.01 ? 1 : alpha;
+    onChange(buildColorString(normalized, nextAlpha));
   };
 
   const handleOpacityChange = (pct: number) => {
-    const clamped = Math.max(0, Math.min(100, pct));
-    onChange(buildColorString(activeHex, clamped / 100));
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    onChange(buildColorString(lastHexRef.current, clamped / 100));
+  };
+
+  const updateOpacityFromClientX = (clientX: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const ratio = (clientX - rect.left) / rect.width;
+    const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+    handleOpacityChange(pct);
+    if (!isInputFocused) {
+      setInputDraft(`${pct}%`);
+    }
   };
 
   const handleAddCustomColor = (hex: string) => {
     const normalized = hex.toLowerCase();
+    lastHexRef.current = normalized;
     const next = [normalized, ...customColors.filter((c) => c !== normalized)].slice(0, 9);
     setCustomColors(next);
     saveCustomColors(next);
-    onChange(buildColorString(normalized, alpha));
+    onChange(buildColorString(normalized, alpha <= 0.01 ? 1 : alpha));
+  };
+
+  const commitDraftValue = (raw: string) => {
+    const numeric = parseInt(raw.replace(/[^0-9]/g, ''), 10);
+    if (Number.isNaN(numeric)) {
+      setInputDraft(`${opacityPct}%`);
+      return;
+    }
+    const clamped = Math.max(0, Math.min(100, numeric));
+    handleOpacityChange(clamped);
+    setInputDraft(`${clamped}%`);
   };
 
   const renderSwatch = (hex: string) => {
@@ -151,15 +206,19 @@ export const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
         type="button"
         onClick={() => selectHex(hex)}
         title={hex}
-        className={`w-[20px] h-[20px] rounded-[4px] shrink-0 cursor-pointer transition-transform hover:scale-110 ${
+        className={`relative w-[19px] h-[19px] rounded-[4px] shrink-0 cursor-pointer transition-transform duration-100 hover:scale-110 flex items-center justify-center ${
           isSelected
-            ? 'ring-2 ring-[var(--text-main)] ring-offset-1 ring-offset-[var(--bg-surface)] z-10'
+            ? 'ring-2 ring-[#131722] dark:ring-white z-10'
             : isWhite
-            ? 'border border-[var(--border)]'
+            ? 'border border-[#d1d4dc] dark:border-[#434651]'
             : 'border border-black/10 dark:border-white/10'
         }`}
         style={{ backgroundColor: hex }}
-      />
+      >
+        {isSelected && (
+          <span className="pointer-events-none w-[15px] h-[15px] rounded-[2.5px] border-[1.5px] border-white dark:border-[#131722] block" />
+        )}
+      </button>
     );
   };
 
@@ -169,26 +228,26 @@ export const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
       onClick={(e) => e.stopPropagation()}
       className={
         inline
-          ? 'w-full select-none'
+          ? 'w-[235px] select-none'
           : `absolute ${
               align === 'right' ? 'right-0' : 'left-0'
-            } top-9 w-[262px] p-3 rounded-xl bg-[var(--bg-surface)] border border-[var(--border)] shadow-2xl z-50 select-none`
+            } top-9 w-[261px] p-[13px] rounded-[10px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] shadow-[0_8px_32px_rgba(0,0,0,0.22)] z-50 select-none`
       }
     >
       {/* Row 1: Grayscale */}
-      <div className="grid grid-cols-10 gap-[4px] mb-[5px]">
+      <div className="grid grid-cols-10 gap-[5px] mb-[6px]">
         {GRAYSCALE_ROW.map(renderSwatch)}
       </div>
 
       {/* Row 2: Vivid Primaries */}
-      <div className="grid grid-cols-10 gap-[4px] mb-2.5">
+      <div className="grid grid-cols-10 gap-[5px] mb-[10px]">
         {PRIMARY_ROW.map(renderSwatch)}
       </div>
 
       {/* Rows 3-8: Shade Matrix */}
-      <div className="space-y-[4px] mb-3">
+      <div className="space-y-[5px] mb-3">
         {SHADE_ROWS.map((row, idx) => (
-          <div key={idx} className="grid grid-cols-10 gap-[4px]">
+          <div key={idx} className="grid grid-cols-10 gap-[5px]">
             {row.map(renderSwatch)}
           </div>
         ))}
@@ -198,14 +257,14 @@ export const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
       <div className="border-t border-[var(--border)] my-2.5" />
 
       {/* Custom Colors Row + Plus Button */}
-      <div className="flex items-center gap-[5px] mb-3 flex-wrap">
+      <div className="flex items-center gap-[5px] flex-wrap">
         <button
           type="button"
           onClick={() => colorInputRef.current?.click()}
           title="Add custom color"
-          className="w-[22px] h-[22px] rounded-[4px] border border-[var(--border)] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer shrink-0"
+          className="w-[19px] h-[19px] rounded-[4px] border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer shrink-0 transition-colors"
         >
-          <Plus className="w-3.5 h-3.5" />
+          <Plus className="w-[15px] h-[15px]" strokeWidth={1.7} />
         </button>
         <input
           ref={colorInputRef}
@@ -217,50 +276,138 @@ export const ColorPalettePopover: React.FC<ColorPalettePopoverProps> = ({
         {customColors.map((hex) => renderSwatch(hex))}
       </div>
 
-      {/* Opacity Slider (TradingView Checkerboard Style) */}
-      <div>
-        <div className="text-[11px] text-[var(--text-muted)] font-medium mb-1.5">Opacity</div>
-        <div className="flex items-center gap-2.5">
-          <div className="relative flex-1 h-3 rounded-full overflow-hidden border border-[var(--border)]">
-            {/* Checkerboard backdrop */}
+      {/* Opacity Slider (TradingView Checkerboard Style with 60fps Pointer Capture + Editable Input) */}
+      {!hideOpacity && (
+        <div className="mt-2.5">
+          <div className="text-[11.5px] text-[var(--text-muted)] font-normal mb-1.5">Opacity</div>
+          <div className="flex items-center gap-3">
             <div
-              className="absolute inset-0"
-              style={{
-                backgroundImage:
-                  'linear-gradient(45deg, #d1d4dc 25%, transparent 25%), linear-gradient(-45deg, #d1d4dc 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d1d4dc 75%), linear-gradient(-45deg, transparent 75%, #d1d4dc 75%)',
-                backgroundSize: '8px 8px',
-                backgroundPosition: '0 0, 0 4px, 4px -4px, -4px 0',
-                backgroundColor: '#ffffff',
+              ref={trackRef}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                isDraggingRef.current = true;
+                updateOpacityFromClientX(e.clientX);
               }}
-            />
-            {/* Color gradient from transparent to solid activeHex */}
-            <div
-              className="absolute inset-0"
-              style={{
-                background: `linear-gradient(to right, transparent, ${activeHex})`,
+              onPointerMove={(e) => {
+                if (!isDraggingRef.current) return;
+                updateOpacityFromClientX(e.clientX);
               }}
-            />
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={opacityPct}
-              onChange={(e) => handleOpacityChange(parseInt(e.target.value, 10))}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+              onPointerUp={(e) => {
+                if (!isDraggingRef.current) return;
+                isDraggingRef.current = false;
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+              }}
+              onPointerCancel={() => {
+                isDraggingRef.current = false;
+              }}
+              className="relative flex-1 h-[22px] flex items-center cursor-pointer touch-none"
               title={`Opacity ${opacityPct}%`}
-            />
-            {/* Thumb indicator */}
-            <div
-              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white border-2 border-[#131722] shadow pointer-events-none"
-              style={{ left: `${opacityPct}%` }}
-            />
-          </div>
+            >
+              {/* Track Pill (10px tall, exact 5px checkerboard, border layered on top to prevent edge bleed) */}
+              <div className="relative w-full h-[10px] rounded-full overflow-hidden">
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    backgroundImage:
+                      'repeating-conic-gradient(#c8ccd4 0% 25%, #ffffff 0% 50%)',
+                    backgroundSize: '10px 10px',
+                  }}
+                />
+                <div
+                  className="absolute inset-0"
+                  style={{
+                    background: `linear-gradient(to right, rgba(0,0,0,0), ${activeHex})`,
+                  }}
+                />
+                <div className="absolute inset-0 rounded-full border border-black/12 dark:border-white/15 pointer-events-none" />
+              </div>
 
-          <div className="w-12 h-7 px-1.5 rounded border border-[var(--border)] bg-[var(--bg-app)] flex items-center justify-center font-mono-num text-[11px] text-[var(--text-main)] shrink-0">
-            {opacityPct}%
+              {/* Crisp circular thumb */}
+              <div
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[15px] h-[15px] rounded-full bg-white border-[2.5px] border-[#131722] shadow-[0_1px_3px_rgba(0,0,0,0.3)] pointer-events-none"
+                style={{
+                  left: `calc(7px + (100% - 14px) * ${opacityPct / 100})`,
+                }}
+              />
+            </div>
+
+            {/* Editable Percentage Input Box (unlocked!) */}
+            <input
+              type="text"
+              inputMode="numeric"
+              value={inputDraft}
+              onFocus={(e) => {
+                setIsInputFocused(true);
+                setInputDraft(String(opacityPct));
+                requestAnimationFrame(() => e.target.select());
+              }}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^0-9]/g, '');
+                setInputDraft(raw);
+                if (raw !== '') {
+                  const num = Math.max(0, Math.min(100, parseInt(raw, 10)));
+                  handleOpacityChange(num);
+                }
+              }}
+              onBlur={() => {
+                setIsInputFocused(false);
+                commitDraftValue(inputDraft);
+              }}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.key === 'Enter') {
+                  commitDraftValue(inputDraft);
+                  (e.target as HTMLInputElement).blur();
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  const next = Math.min(100, opacityPct + 1);
+                  handleOpacityChange(next);
+                  setInputDraft(String(next));
+                } else if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  const next = Math.max(0, opacityPct - 1);
+                  handleOpacityChange(next);
+                  setInputDraft(String(next));
+                }
+              }}
+              className="w-[54px] h-[28px] px-1.5 rounded-[6px] border border-[var(--border-control)] focus:border-[#131722] dark:focus:border-[#d1d4dc] bg-[var(--bg-surface)] text-right font-mono-num text-[12.5px] text-[var(--text-main)] outline-none shrink-0 transition-colors"
+            />
           </div>
         </div>
-      </div>
+      )}
+
+      {/* Optional Line Thickness Selector (TradingView 1px..4px bar selector) */}
+      {onChangeThickness && (
+        <div className="mt-3 pt-2.5 border-t border-[var(--border)]">
+          <div className="text-[11.5px] text-[var(--text-muted)] font-normal mb-1.5">Thickness</div>
+          <div className="grid grid-cols-4 rounded-[6px] border border-[var(--border-control)] overflow-hidden divide-x divide-[var(--border-control)]">
+            {[1, 2, 3, 4].map((w) => {
+              const active = (thickness ?? 1) === w;
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => onChangeThickness(w)}
+                  className={`h-[30px] flex items-center justify-center cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[#131722] dark:bg-[#f2f2f2] text-white dark:text-[#131722]'
+                      : 'bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)]'
+                  }`}
+                  title={`${w}px`}
+                >
+                  <span
+                    className="w-[22px] rounded-full bg-current block"
+                    style={{ height: `${w}px` }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {extraAction && (
         <div className="mt-3 pt-2.5 border-t border-[var(--border)]">

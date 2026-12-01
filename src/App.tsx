@@ -2462,10 +2462,13 @@ export default function App() {
             isDarkMode={isDarkMode}
             chartSettings={chartSettings}
             onUpdateChartSettings={setChartSettings}
+            chartTemplates={chartTemplates}
+            onSaveChartTemplate={handleSaveChartTemplate}
             onOpenChartSettings={handleOpenChartSettings}
             onQuickOrder={handleQuickOrder}
             onQuickLimitOrder={handleQuickLimitOrder}
             onOpenAlertAtPrice={handleOpenAlertAtPrice}
+            onOpenTradeDrawer={() => setIsTradeOpen(true)}
             onToggleSymbolFlag={handleToggleCurrentSymbolFlag}
             onUpdateIndicators={handleChangeIndicators}
             onOpenIndicators={handleOpenIndicators}

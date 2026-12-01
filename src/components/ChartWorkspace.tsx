@@ -61,6 +61,7 @@ import {
   CandleBar,
   ChartSettings,
   ChartSettingsTab,
+  ChartSettingsTemplate,
   ChartType,
   DrawingLineStyle,
   DrawingObject,
@@ -100,6 +101,7 @@ import {
   updateIncrementalVolumeSMA,
 } from '../utils/binance';
 import {
+  DEFAULT_CHART_SETTINGS,
   DEFAULT_VISIBILITY,
   isDrawingVisibleOnTimeframe,
   isVisibilityActiveOnTimeframe,
@@ -155,10 +157,13 @@ interface ChartWorkspaceProps {
   isDarkMode: boolean;
   chartSettings: ChartSettings;
   onUpdateChartSettings: (next: ChartSettings) => void;
+  chartTemplates?: ChartSettingsTemplate[];
+  onSaveChartTemplate?: (tpl: ChartSettingsTemplate) => void;
   onOpenChartSettings: (tab?: ChartSettingsTab) => void;
   onQuickOrder: (side: 'BUY' | 'SELL') => void;
   onQuickLimitOrder?: (side: 'BUY' | 'SELL', price: number) => void;
   onOpenAlertAtPrice?: (price: number) => void;
+  onOpenTradeDrawer?: () => void;
   onToggleSymbolFlag?: () => void;
   onUpdateIndicators?: (updater: (prev: IndicatorConfig) => IndicatorConfig) => void;
   onOpenIndicators?: () => void;
@@ -246,10 +251,13 @@ export const ChartWorkspace = React.memo(
         isDarkMode,
         chartSettings,
         onUpdateChartSettings,
+        chartTemplates = [],
+        onSaveChartTemplate,
       onOpenChartSettings,
       onQuickOrder,
       onQuickLimitOrder,
       onOpenAlertAtPrice,
+      onOpenTradeDrawer,
       onToggleSymbolFlag,
       onUpdateIndicators,
       onOpenIndicators,
@@ -629,8 +637,18 @@ export const ChartWorkspace = React.memo(
     const [ctxSubmenu, setCtxSubmenu] = useState<'none' | 'template' | 'order' | 'visibility'>(
       'none'
     );
+    const [chartCtxSubmenu, setChartCtxSubmenu] = useState<'none' | 'template'>('none');
     const [objectTreeOpen, setObjectTreeOpen] = useState(false);
-    const [chartContextMenu, setChartContextMenu] = useState<{ x: number; y: number } | null>(null);
+    const [tableViewOpen, setTableViewOpen] = useState(false);
+    const [lockedCursorTime, setLockedCursorTime] = useState<number | null>(null);
+    const lockedCursorTimeRef = useRef<number | null>(null);
+    lockedCursorTimeRef.current = lockedCursorTime;
+    const [chartContextMenu, setChartContextMenu] = useState<{
+      x: number;
+      y: number;
+      price: number;
+      time: number;
+    } | null>(null);
     const chartCtxMenuRef = useRef<HTMLDivElement>(null);
     const copiedDrawingRef = useRef<DrawingObject | null>(null);
     const ctxMenuRef = useRef<HTMLDivElement>(null);
@@ -1705,6 +1723,67 @@ export const ChartWorkspace = React.memo(
         }
       }
 
+      // Locked vertical cursor line by time (from main chart right-click menu)
+      const lockedTs = lockedCursorTimeRef.current;
+      if (lockedTs !== null) {
+        const lxRaw = bridge.timeToX(lockedTs);
+        if (lxRaw !== null && Number.isFinite(lxRaw)) {
+          const lx = Math.round(lxRaw) + 0.5;
+          if (lx >= plotLeft && lx <= plotLeft + plotWidth) {
+            ctx.save();
+            ctx.strokeStyle = isDarkModeRef.current ? '#787b86' : '#5d606b';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            ctx.moveTo(lx, 0);
+            ctx.lineTo(lx, plotHeight);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.restore();
+
+            const timeBarH = Math.max(0, cssH - plotHeight);
+            if (timeBarH > 10) {
+              const dt = new Date(lockedTs * 1000);
+              const months = [
+                'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+              ];
+              const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+              const isDaily = intervalRef.current === '1d' || intervalRef.current === '1w';
+              const dd = String(dt.getUTCDate()).padStart(2, '0');
+              const mon = months[dt.getUTCMonth()];
+              const yr = String(dt.getUTCFullYear()).slice(-2);
+              const hh = String(dt.getUTCHours()).padStart(2, '0');
+              const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+              const label = isDaily
+                ? `${days[dt.getUTCDay()]} ${dd} ${mon} '${yr}`
+                : `${dd} ${mon} '${yr} ${hh}:${mm}`;
+
+              ctx.save();
+              ctx.font =
+                '500 11px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+              const tw = ctx.measureText(label).width;
+              const pillW = Math.ceil(tw + 14);
+              const pillH = 20;
+              const pillX = Math.max(
+                plotLeft + 2,
+                Math.min(plotLeft + plotWidth - pillW - 2, Math.round(lx - pillW / 2))
+              );
+              const pillY = plotHeight + 3;
+              ctx.fillStyle = isDarkModeRef.current ? '#363a45' : '#131722';
+              ctx.beginPath();
+              ctx.roundRect(pillX, pillY, pillW, pillH, 3);
+              ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(label, pillX + pillW / 2, pillY + pillH / 2 + 0.5);
+              ctx.restore();
+            }
+          }
+        }
+      }
+
       // Draw TradingView Alert Lines (grey dashed line; blue circle dot ONLY when hovered or dragging!)
       const csAlertsCfg = chartSettingsRef.current.alerts;
       const series = candleSeriesRef.current;
@@ -2104,6 +2183,10 @@ export const ChartWorkspace = React.memo(
       scheduleFrame({ overlay: true });
     }, [scheduleFrame]);
 
+    useEffect(() => {
+      redrawOverlay();
+    }, [lockedCursorTime, redrawOverlay]);
+
     const updateCountdownPos = useCallback(() => {
       scheduleFrame({ badges: true });
     }, [scheduleFrame]);
@@ -2159,11 +2242,11 @@ export const ChartWorkspace = React.memo(
       const candleSeries = chart.addCandlestickSeries({
         upColor: '#2962ff',
         downColor: '#f23645',
-        borderUpColor: '#2962ff',
-        borderDownColor: '#f23645',
-        wickUpColor: '#2962ff',
-        wickDownColor: '#f23645',
-        borderVisible: false,
+        borderUpColor: '#000000',
+        borderDownColor: '#000000',
+        wickUpColor: '#000000',
+        wickDownColor: '#000000',
+        borderVisible: true,
         lastValueVisible: false,
       });
 
@@ -2852,6 +2935,9 @@ export const ChartWorkspace = React.memo(
       const includeRightMode = curRightOpts.mode !== priceMode || (sc.autoScale && !curRightOpts.autoScale);
       const includeLeftMode = curLeftOpts.mode !== priceMode || (sc.autoScale && !curLeftOpts.autoScale);
 
+      const toGridLwStyle = (st?: DrawingLineStyle): LineStyle =>
+        st === 'dashed' ? LineStyle.Dashed : st === 'dotted' ? LineStyle.Dotted : LineStyle.Solid;
+
       chart.applyOptions({
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
@@ -2860,8 +2946,16 @@ export const ChartWorkspace = React.memo(
           fontSize: cv.scaleFontSize || 11,
         },
         grid: {
-          vertLines: { visible: cv.vertGridEnabled, color: vGridCol },
-          horzLines: { visible: cv.horzGridEnabled, color: hGridCol },
+          vertLines: {
+            visible: cv.vertGridEnabled,
+            color: vGridCol,
+            style: toGridLwStyle(cv.vertGridStyle),
+          },
+          horzLines: {
+            visible: cv.horzGridEnabled,
+            color: hGridCol,
+            style: toGridLwStyle(cv.horzGridStyle),
+          },
         },
         crosshair:
           activeTool === 'arrow'
@@ -2896,6 +2990,7 @@ export const ChartWorkspace = React.memo(
         timeScale: {
           borderColor: borderCol,
           rightBarStaysOnScroll: true,
+          minBarSpacing: sc.allowExtendedZoomOut ? 0.35 : 1.0,
           tickMarkFormatter: (time: Time, tickMarkType: TickMarkType) => {
             const sec = typeof time === 'number' ? time : Number(time);
             if (!Number.isFinite(sec)) return '';
@@ -2935,8 +3030,16 @@ export const ChartWorkspace = React.memo(
         rsiChartRef.current.applyOptions({
           layout: { textColor: txtCol },
           grid: {
-            vertLines: { visible: cv.vertGridEnabled, color: vGridCol },
-            horzLines: { visible: cv.horzGridEnabled, color: hGridCol },
+            vertLines: {
+              visible: cv.vertGridEnabled,
+              color: vGridCol,
+              style: toGridLwStyle(cv.vertGridStyle),
+            },
+            horzLines: {
+              visible: cv.horzGridEnabled,
+              color: hGridCol,
+              style: toGridLwStyle(cv.horzGridStyle),
+            },
           },
           rightPriceScale: { visible: !isLeftScale, borderColor: borderCol },
           leftPriceScale: { visible: isLeftScale, borderColor: borderCol },
@@ -2946,6 +3049,9 @@ export const ChartWorkspace = React.memo(
 
       const showCandle = chartType === 'candles' || chartType === 'hollow' || chartType === 'heikin';
       const showSymLine = sc.symbolLabel === 'value_line';
+      const isDarkDefaultCanvas = isDarkMode && !cv.backgroundColor;
+      const resolveOutlineColor = (c: string) =>
+        isDarkDefaultCanvas && c.toLowerCase() === '#000000' ? '#b2b5be' : c;
 
       cs.applyOptions({
         priceScaleId: targetScaleId,
@@ -2954,11 +3060,11 @@ export const ChartWorkspace = React.memo(
           !symCfg.bodyEnabled || chartType === 'hollow' ? 'transparent' : symCfg.upColor,
         downColor: !symCfg.bodyEnabled ? 'transparent' : symCfg.downColor,
         borderVisible: chartType === 'hollow' || symCfg.bordersEnabled,
-        borderUpColor: symCfg.borderUpColor,
-        borderDownColor: symCfg.borderDownColor,
+        borderUpColor: resolveOutlineColor(symCfg.borderUpColor),
+        borderDownColor: resolveOutlineColor(symCfg.borderDownColor),
         wickVisible: symCfg.wickEnabled,
-        wickUpColor: symCfg.wickUpColor,
-        wickDownColor: symCfg.wickDownColor,
+        wickUpColor: resolveOutlineColor(symCfg.wickUpColor),
+        wickDownColor: resolveOutlineColor(symCfg.wickDownColor),
         lastValueVisible: false,
         priceLineVisible: showSymLine,
       });
@@ -5120,6 +5226,7 @@ export const ChartWorkspace = React.memo(
         }
         if (!inChart) {
           setChartContextMenu(null);
+          setChartCtxSubmenu('none');
         }
       };
       document.addEventListener('mousedown', onDown);
@@ -5787,12 +5894,26 @@ export const ChartWorkspace = React.memo(
         e.stopPropagation();
         setDrawingContextMenu(null);
         setCtxSubmenu('none');
+        setChartCtxSubmenu('none');
         setToolbarMenu('none');
         setScaleMenuOpen(false);
-        setChartContextMenu({ x: sx, y: sy });
+        const arr = displayCandlesRef.current;
+        const lastBar = arr.length ? arr[arr.length - 1] : null;
+        const rawPrice = candleSeriesRef.current?.coordinateToPrice(sy);
+        const clickPrice =
+          rawPrice !== null && rawPrice !== undefined && Number.isFinite(Number(rawPrice))
+            ? Number(rawPrice)
+            : lastBar?.close ?? 0;
+        const rawTime = chartRef.current?.timeScale().coordinateToTime(sx);
+        const clickTime =
+          rawTime !== null && rawTime !== undefined && Number.isFinite(Number(rawTime))
+            ? Number(rawTime)
+            : lastBar?.time ?? Math.floor(Date.now() / 1000);
+        setChartContextMenu({ x: sx, y: sy, price: clickPrice, time: clickTime });
       } else {
         setDrawingContextMenu(null);
         setChartContextMenu(null);
+        setChartCtxSubmenu('none');
         setCtxSubmenu('none');
       }
     };
@@ -6141,14 +6262,16 @@ export const ChartWorkspace = React.memo(
 
           {/* Chart Legend (Exact TradingView Status Line: zero idle gap, bordered hover card with Flag & More, rectangular Open badge, 13px OHLC) */}
           <div
-            data-ui-overlay="true"
             className={`absolute top-[6px] ${
               chartSettings.scales.scalesPlacement === 'left' ? 'left-16' : 'left-[10px]'
-            } z-10 pointer-events-none flex flex-col gap-[3px] max-w-[calc(100%-96px)]`}
+            } z-10 pointer-events-none flex flex-col items-start gap-[3px] max-w-[calc(100%-96px)]`}
           >
-            <div className="pointer-events-auto inline-flex items-center flex-wrap gap-x-[6px] gap-y-0.5">
+            <div className="pointer-events-none inline-flex items-center flex-wrap gap-x-[6px] gap-y-0.5">
               {(chartSettings.statusLine.logo || chartSettings.statusLine.title) && (
-                <div className="group/title inline-flex items-center h-[26px] pl-[4px] pr-[4px] -ml-[4px] rounded-[6px] border border-transparent hover:border-[var(--border-control)] hover:bg-[var(--bg-surface)] transition-colors">
+                <div
+                  data-ui-overlay="true"
+                  className="pointer-events-auto group/title inline-flex items-center h-[26px] pl-[4px] pr-[4px] -ml-[4px] rounded-[6px] border border-transparent hover:border-[var(--border-control)] hover:bg-[var(--bg-surface)] transition-colors"
+                >
                   <span className="font-normal text-[16px] leading-[22px] text-[var(--text-main)] inline-flex items-center gap-[6px]">
                     {chartSettings.statusLine.logo && (
                       <CoinLogo
@@ -6199,7 +6322,7 @@ export const ChartWorkspace = React.memo(
               )}
 
               {chartSettings.statusLine.openMarketStatus && (
-                <div className="inline-flex items-center gap-[2px] rounded-full overflow-hidden select-none">
+                <div className="pointer-events-none inline-flex items-center gap-[2px] rounded-full overflow-hidden select-none">
                   <span
                     className={`inline-flex items-center h-[18px] pl-[2px] pr-[6px] rounded-[2px] text-[12px] leading-[16px] font-normal whitespace-nowrap ${
                       isReplayMode
@@ -6231,9 +6354,10 @@ export const ChartWorkspace = React.memo(
 
                   <button
                     type="button"
+                    data-ui-overlay="true"
                     onClick={() => onOpenChartSettings('symbol')}
                     title="Indicative data — Get real-time market data"
-                    className="group/rt inline-flex items-center h-[18px] pl-[2px] pr-0 rounded-[2px] bg-[#c2185b]/12 dark:bg-[#e91e63]/20 text-[#b71c5c] dark:text-[#f48fb1] text-[12px] leading-[16px] font-normal whitespace-nowrap cursor-pointer"
+                    className="pointer-events-auto group/rt inline-flex items-center h-[18px] pl-[2px] pr-0 rounded-[2px] bg-[#c2185b]/12 dark:bg-[#e91e63]/20 text-[#b71c5c] dark:text-[#f48fb1] text-[12px] leading-[16px] font-normal whitespace-nowrap cursor-pointer"
                   >
                     <svg
                       viewBox="0 0 18 18"
@@ -6342,12 +6466,13 @@ export const ChartWorkspace = React.memo(
               ].filter((cfg) => cfg.enabled);
 
               return (
-                <div className="pointer-events-auto flex flex-col items-start gap-1">
+                <div className="pointer-events-none flex flex-col items-start gap-1">
                   {!indExpanded ? (
                     <button
                       type="button"
+                      data-ui-overlay="true"
                       onClick={() => setIndExpanded(true)}
-                      className="h-[19px] px-[5px] rounded-[4px] border border-[var(--border-control)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[12px] font-normal text-[var(--text-main)] inline-flex items-center gap-[3px] cursor-pointer leading-none"
+                      className="pointer-events-auto h-[19px] px-[5px] rounded-[4px] border border-[var(--border-control)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[12px] font-normal text-[var(--text-main)] inline-flex items-center gap-[3px] cursor-pointer leading-none"
                       title="Show indicators legend"
                     >
                       <ChevronDown className="w-[11px] h-[11px] text-[var(--text-main)]" strokeWidth={2} />
@@ -6358,8 +6483,9 @@ export const ChartWorkspace = React.memo(
                       {/* Volume Indicator Row */}
                       {volCfg.enabled && (
                         <div
+                          data-ui-overlay="true"
                           style={bgStyle}
-                          className={`group/ind relative inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[4px] border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors ${
+                          className={`pointer-events-auto group/ind relative inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[4px] border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors ${
                             volHidden ? 'opacity-60' : ''
                           }`}
                         >
@@ -6470,8 +6596,9 @@ export const ChartWorkspace = React.memo(
                       {/* SMA/EMA Indicator Row */}
                       {seCfg.enabled && (
                         <div
+                          data-ui-overlay="true"
                           style={bgStyle}
-                          className={`group/ind inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors flex-wrap ${
+                          className={`pointer-events-auto group/ind inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors flex-wrap ${
                             seHidden ? 'opacity-60' : ''
                           }`}
                         >
@@ -6578,8 +6705,9 @@ export const ChartWorkspace = React.memo(
                       {/* Bollinger Bands Row */}
                       {indicators.bb.enabled && (
                         <div
+                          data-ui-overlay="true"
                           style={bgStyle}
-                          className={`group/ind inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors ${
+                          className={`pointer-events-auto group/ind inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors ${
                             bbHidden ? 'opacity-60' : ''
                           }`}
                         >
@@ -6644,8 +6772,9 @@ export const ChartWorkspace = React.memo(
                       {/* RSI Row */}
                       {indicators.rsi.enabled && (
                         <div
+                          data-ui-overlay="true"
                           style={bgStyle}
-                          className={`group/ind inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors ${
+                          className={`pointer-events-auto group/ind inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors ${
                             rsiHidden ? 'opacity-60' : ''
                           }`}
                         >
@@ -6716,8 +6845,9 @@ export const ChartWorkspace = React.memo(
                       {/* Collapse [^] Square Button */}
                       <button
                         type="button"
+                        data-ui-overlay="true"
                         onClick={() => setIndExpanded(false)}
-                        className="w-7 h-[22px] rounded border border-[var(--border)] bg-[var(--bg-surface)]/95 hover:bg-[var(--bg-hover)] text-[var(--text-main)] inline-flex items-center justify-center shadow-2xs cursor-pointer"
+                        className="pointer-events-auto w-7 h-[22px] rounded border border-[var(--border)] bg-[var(--bg-surface)]/95 hover:bg-[var(--bg-hover)] text-[var(--text-main)] inline-flex items-center justify-center shadow-2xs cursor-pointer"
                         title="Hide Indicator Legend"
                       >
                         <ChevronUp className="w-3.5 h-3.5" />
@@ -7856,15 +7986,36 @@ export const ChartWorkspace = React.memo(
               );
             })()}
 
-          {/* TradingView Empty Chart Right-Click Context Menu */}
+          {/* TradingView Main Chart Right-Click Context Menu */}
           {chartContextMenu &&
             (() => {
               const wrapW = wrapperRef.current?.clientWidth || 900;
               const wrapH = wrapperRef.current?.clientHeight || 560;
-              const menuW = 248;
-              const menuH = 264;
+              const lastBarClose =
+                effectiveCandles[effectiveCandles.length - 1]?.close ?? chartContextMenu.price;
+              const prec =
+                chartSettings.symbol.precision === 'default'
+                  ? getPrecision(lastBarClose || chartContextMenu.price)
+                  : parseInt(chartSettings.symbol.precision, 10);
+              const ctxPrice = chartContextMenu.price;
+              const priceLabel = fmtPrice(ctxPrice, prec);
+              const isAboveLast = ctxPrice >= lastBarClose;
+              const limitSide: 'BUY' | 'SELL' = isAboveLast ? 'SELL' : 'BUY';
+              const stopSide: 'BUY' | 'SELL' = isAboveLast ? 'BUY' : 'SELL';
+              const activeIndCount = [
+                indicators.smaEma.enabled,
+                indicators.volume.enabled,
+                indicators.bb.enabled,
+                indicators.rsi.enabled,
+              ].filter(Boolean).length;
+              const hasCopiedDrawing = Boolean(copiedDrawingRef.current);
+
+              const menuW = 312;
+              const menuH = activeIndCount > 0 ? 488 : 446;
               const leftPos = Math.max(8, Math.min(chartContextMenu.x, wrapW - menuW - 8));
-              const topPos = Math.max(8, Math.min(chartContextMenu.y, wrapH - menuH - 8));
+              // Keep menu at least 36px above bottom of wrapper so it never clips under the time scale axis
+              const topPos = Math.max(8, Math.min(chartContextMenu.y, wrapH - menuH - 36));
+              const openSubLeft = leftPos + menuW + 196 > wrapW;
 
               return (
                 <div
@@ -7872,10 +8023,12 @@ export const ChartWorkspace = React.memo(
                   data-ui-overlay="true"
                   onContextMenu={(e) => e.preventDefault()}
                   style={{ left: `${leftPos}px`, top: `${topPos}px`, width: `${menuW}px` }}
-                  className="absolute z-50 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1.5 text-[13px] text-[var(--text-main)] select-none"
+                  className="tv-animate-menu absolute z-50 max-h-[calc(100%-40px)] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_8px_28px_rgba(0,0,0,0.2)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.55)] py-1.5 text-[13px] text-[var(--text-main)] select-none"
                 >
+                  {/* 1. Reset chart view */}
                   <button
                     type="button"
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
                     onClick={() => {
                       handleNavResetView();
                       setChartContextMenu(null);
@@ -7883,7 +8036,7 @@ export const ChartWorkspace = React.memo(
                     className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
                     <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      <RotateCcw className="w-[14px] h-[14px] text-[var(--text-main)]" strokeWidth={1.7} />
+                      <RotateCcw className="w-[15px] h-[15px] text-[var(--text-main)]" strokeWidth={1.6} />
                     </span>
                     <span className="flex-1 truncate">Reset chart view</span>
                     <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
@@ -7893,94 +8046,192 @@ export const ChartWorkspace = React.memo(
 
                   <div className="h-px bg-[var(--border)] my-1" />
 
+                  {/* 2. Copy price */}
                   <button
                     type="button"
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
                     onClick={() => {
-                      const next = !chartSettings.scales.autoScale;
-                      onUpdateChartSettings({
-                        ...chartSettings,
-                        scales: { ...chartSettings.scales, autoScale: next },
-                      });
-                      if (next) applyScaleMode('auto');
+                      const plain = ctxPrice.toFixed(Math.max(0, prec));
+                      if (navigator.clipboard?.writeText) {
+                        void navigator.clipboard.writeText(plain);
+                      }
                       setChartContextMenu(null);
                     }}
                     className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      {chartSettings.scales.autoScale && (
-                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
-                      )}
-                    </span>
-                    <span className="flex-1 truncate">Auto (fits data to screen)</span>
+                    <span className="w-[26px] shrink-0" />
+                    <span className="flex-1 truncate">Copy price {priceLabel}</span>
                   </button>
 
+                  {/* 3. Paste */}
                   <button
                     type="button"
+                    disabled={!hasCopiedDrawing}
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
                     onClick={() => {
-                      applyScaleMode(scaleMode === 'log' ? 'regular' : 'log');
+                      if (!copiedDrawingRef.current) return;
+                      const src = JSON.parse(JSON.stringify(copiedDrawingRef.current)) as DrawingObject;
+                      const baseP = src.price ?? src.p1?.price ?? ctxPrice;
+                      const dp = ctxPrice - baseP;
+                      const pasted: DrawingObject = {
+                        ...src,
+                        id: `d-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                        locked: false,
+                        hidden: false,
+                        price: src.price !== undefined ? src.price + dp : undefined,
+                        p1: src.p1 ? { ...src.p1, price: src.p1.price + dp } : undefined,
+                        p2: src.p2 ? { ...src.p2, price: src.p2.price + dp } : undefined,
+                        p3: src.p3 ? { ...src.p3, price: src.p3.price + dp } : undefined,
+                        points: src.points ? src.points.map((pt) => ({ ...pt, price: pt.price + dp })) : undefined,
+                        stopPrice: src.stopPrice !== undefined ? src.stopPrice + dp : undefined,
+                        targetPrice: src.targetPrice !== undefined ? src.targetPrice + dp : undefined,
+                      };
+                      onAddDrawing(pasted);
+                      onSelectDrawingId(pasted.id);
                       setChartContextMenu(null);
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className={`w-full h-[32px] pl-[10px] pr-[12px] text-left flex items-center transition-colors ${
+                      hasCopiedDrawing
+                        ? 'hover:bg-[var(--bg-hover)] cursor-pointer'
+                        : 'opacity-45 cursor-not-allowed'
+                    }`}
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      {scaleMode === 'log' && (
-                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
-                      )}
-                    </span>
-                    <span className="flex-1 truncate">Logarithmic</span>
+                    <span className="w-[26px] shrink-0" />
+                    <span className="flex-1 truncate">Paste</span>
                     <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
-                      Alt + L
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      applyScaleMode(scaleMode === 'pct' ? 'regular' : 'pct');
-                      setChartContextMenu(null);
-                    }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
-                  >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      {scaleMode === 'pct' && (
-                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
-                      )}
-                    </span>
-                    <span className="flex-1 truncate">Percent</span>
-                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
-                      Alt + P
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onUpdateChartSettings({
-                        ...chartSettings,
-                        scales: {
-                          ...chartSettings.scales,
-                          invertScale: !chartSettings.scales.invertScale,
-                        },
-                      });
-                      setChartContextMenu(null);
-                    }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
-                  >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      {chartSettings.scales.invertScale && (
-                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
-                      )}
-                    </span>
-                    <span className="flex-1 truncate">Invert scale</span>
-                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
-                      Alt + I
+                      Ctrl + V
                     </span>
                   </button>
 
                   <div className="h-px bg-[var(--border)] my-1" />
 
+                  {/* 4. Add alert on SYMBOL at PRICE */}
                   <button
                     type="button"
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
+                    onClick={() => {
+                      onOpenAlertAtPrice?.(ctxPrice);
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      <AlarmClockPlus className="w-[15px] h-[15px] text-[var(--text-main)]" strokeWidth={1.6} />
+                    </span>
+                    <span className="flex-1 truncate">
+                      Add alert on {symbol} at {priceLabel}...
+                    </span>
+                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                      Alt + A
+                    </span>
+                  </button>
+
+                  {/* 5. Limit order */}
+                  <button
+                    type="button"
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
+                    onClick={() => {
+                      onQuickLimitOrder?.(limitSide, ctxPrice);
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      <ChevronDown className="w-[15px] h-[15px] text-[var(--text-main)]" strokeWidth={1.7} />
+                    </span>
+                    <span className="flex-1 truncate">
+                      {limitSide === 'SELL' ? 'Sell' : 'Buy'} 1 {symbol} @ {priceLabel} limit
+                    </span>
+                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                      Alt + Shift + {limitSide === 'SELL' ? 'S' : 'B'}
+                    </span>
+                  </button>
+
+                  {/* 6. Stop order */}
+                  <button
+                    type="button"
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
+                    onClick={() => {
+                      onQuickLimitOrder?.(stopSide, ctxPrice);
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      <ChevronUp className="w-[15px] h-[15px] text-[var(--text-main)]" strokeWidth={1.7} />
+                    </span>
+                    <span className="flex-1 truncate">
+                      {stopSide === 'BUY' ? 'Buy' : 'Sell'} 1 {symbol} @ {priceLabel} stop
+                    </span>
+                  </button>
+
+                  {/* 7. Add order */}
+                  <button
+                    type="button"
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
+                    onClick={() => {
+                      onOpenTradeDrawer?.();
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      <LayoutGrid className="w-[15px] h-[15px] text-[var(--text-main)]" strokeWidth={1.6} />
+                    </span>
+                    <span className="flex-1 truncate">
+                      Add order on {symbol} at {priceLabel}...
+                    </span>
+                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                      Shift + T
+                    </span>
+                  </button>
+
+                  <div className="h-px bg-[var(--border)] my-1" />
+
+                  {/* 8. Lock vertical cursor line by time */}
+                  <button
+                    type="button"
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
+                    onClick={() => {
+                      setLockedCursorTime((prev) =>
+                        prev !== null ? null : chartContextMenu.time
+                      );
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      {lockedCursorTime !== null && (
+                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      )}
+                    </span>
+                    <span className="flex-1 truncate">Lock vertical cursor line by time</span>
+                  </button>
+
+                  <div className="h-px bg-[var(--border)] my-1" />
+
+                  {/* 9. Table view */}
+                  <button
+                    type="button"
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
+                    onClick={() => {
+                      setTableViewOpen((v) => !v);
+                      setChartContextMenu(null);
+                    }}
+                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  >
+                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                      {tableViewOpen && (
+                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      )}
+                    </span>
+                    <span className="flex-1 truncate">Table view</span>
+                  </button>
+
+                  {/* 10. Object tree */}
+                  <button
+                    type="button"
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
                     onClick={() => {
                       setObjectTreeOpen((v) => !v);
                       setChartContextMenu(null);
@@ -7988,16 +8239,123 @@ export const ChartWorkspace = React.memo(
                     className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
                     <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      <Layers className="w-[14px] h-[14px] text-[var(--text-main)]" strokeWidth={1.7} />
+                      {objectTreeOpen && (
+                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      )}
                     </span>
-                    <span className="flex-1 truncate">Object tree...</span>
+                    <span className="flex-1 truncate">Object tree</span>
                   </button>
 
+                  {/* 11. Chart template > */}
+                  <div
+                    className="relative"
+                    onMouseEnter={() => setChartCtxSubmenu('template')}
+                  >
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setChartCtxSubmenu((v) => (v === 'template' ? 'none' : 'template'))
+                      }
+                      className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    >
+                      <span className="w-[26px] shrink-0" />
+                      <span className="flex-1 truncate">Chart template</span>
+                      <ChevronRight className="w-[14px] h-[14px] text-[var(--text-muted)] shrink-0" />
+                    </button>
+
+                    {chartCtxSubmenu === 'template' && (
+                      <div
+                        className={`tv-animate-menu absolute top-0 w-[196px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_8px_28px_rgba(0,0,0,0.2)] py-1.5 z-50 ${
+                          openSubLeft ? 'right-full mr-1' : 'left-full ml-1'
+                        }`}
+                      >
+                        {onSaveChartTemplate && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const tplName = `Template ${chartTemplates.length + 1}`;
+                              onSaveChartTemplate({
+                                id: `ctpl-${Date.now()}`,
+                                name: tplName,
+                                settings: JSON.parse(JSON.stringify(chartSettings)),
+                              });
+                              setChartContextMenu(null);
+                            }}
+                            className="w-full h-[30px] px-3 text-left hover:bg-[var(--bg-hover)] truncate cursor-pointer font-medium"
+                          >
+                            Save current as template...
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onUpdateChartSettings(JSON.parse(JSON.stringify(DEFAULT_CHART_SETTINGS)));
+                            setChartContextMenu(null);
+                          }}
+                          className="w-full h-[30px] px-3 text-left hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] truncate cursor-pointer"
+                        >
+                          Apply Defaults
+                        </button>
+                        {chartTemplates.length > 0 && (
+                          <>
+                            <div className="h-px bg-[var(--border)] my-1" />
+                            <div className="max-h-44 overflow-y-auto">
+                              {chartTemplates.map((tpl) => (
+                                <button
+                                  key={tpl.id}
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdateChartSettings(JSON.parse(JSON.stringify(tpl.settings)));
+                                    setChartContextMenu(null);
+                                  }}
+                                  className="w-full h-[30px] px-3 text-left hover:bg-[var(--bg-hover)] truncate cursor-pointer"
+                                >
+                                  {tpl.name}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 12. Remove N indicator(s) */}
+                  {activeIndCount > 0 && onUpdateIndicators && (
+                    <>
+                      <div className="h-px bg-[var(--border)] my-1" />
+                      <button
+                        type="button"
+                        onMouseEnter={() => setChartCtxSubmenu('none')}
+                        onClick={() => {
+                          onUpdateIndicators((prev) => ({
+                            ...prev,
+                            smaEma: { ...prev.smaEma, enabled: false },
+                            volume: { ...prev.volume, enabled: false },
+                            bb: { ...prev.bb, enabled: false },
+                            rsi: { ...prev.rsi, enabled: false },
+                          }));
+                          setChartContextMenu(null);
+                        }}
+                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                      >
+                        <span className="w-[26px] shrink-0" />
+                        <span className="flex-1 truncate">
+                          Remove {activeIndCount} indicator{activeIndCount > 1 ? 's' : ''}
+                        </span>
+                      </button>
+                    </>
+                  )}
+
+                  <div className="h-px bg-[var(--border)] my-1" />
+
+                  {/* 13. Settings... */}
                   <button
                     type="button"
+                    onMouseEnter={() => setChartCtxSubmenu('none')}
                     onClick={() => {
                       setChartContextMenu(null);
-                      onOpenChartSettings('scales');
+                      onOpenChartSettings('symbol');
                     }}
                     className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
@@ -8009,6 +8367,74 @@ export const ChartWorkspace = React.memo(
                 </div>
               );
             })()}
+
+          {/* Floating OHLCV Table View Overlay (opened from right-click context menu) */}
+          {tableViewOpen && (
+            <div
+              data-ui-overlay="true"
+              className="tv-animate-modal absolute top-12 left-4 z-40 w-[440px] max-w-[calc(100%-32px)] max-h-[340px] flex flex-col bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_10px_30px_rgba(0,0,0,0.2)] text-[11.5px] text-[var(--text-main)] overflow-hidden select-none"
+            >
+              <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border)]">
+                <span className="font-semibold">
+                  {symbol} · {interval.toUpperCase()} Table View
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setTableViewOpen(false)}
+                  className="p-0.5 rounded hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <div className="overflow-auto">
+                <table className="w-full border-collapse font-mono-num text-right">
+                  <thead className="sticky top-0 bg-[var(--bg-surface)] border-b border-[var(--border)] text-[10.5px] text-[var(--text-muted)]">
+                    <tr>
+                      <th className="text-left px-2.5 py-1.5 font-medium">Time</th>
+                      <th className="px-2 py-1.5 font-medium">Open</th>
+                      <th className="px-2 py-1.5 font-medium">High</th>
+                      <th className="px-2 py-1.5 font-medium">Low</th>
+                      <th className="px-2.5 py-1.5 font-medium">Close</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]/40">
+                    {effectiveCandles
+                      .slice(-40)
+                      .reverse()
+                      .map((bar) => {
+                        const dt = new Date(bar.time * 1000);
+                        const tsLabel =
+                          interval === '1d' || interval === '1w'
+                            ? dt.toISOString().slice(0, 10)
+                            : `${dt.toISOString().slice(5, 10)} ${dt.toISOString().slice(11, 16)}`;
+                        const bull = bar.close >= bar.open;
+                        const prec =
+                          chartSettings.symbol.precision === 'default'
+                            ? getPrecision(bar.close)
+                            : parseInt(chartSettings.symbol.precision, 10);
+                        return (
+                          <tr key={bar.time} className="hover:bg-[var(--bg-hover)]/60">
+                            <td className="text-left px-2.5 py-1 text-[var(--text-muted)] whitespace-nowrap">
+                              {tsLabel}
+                            </td>
+                            <td className="px-2 py-1">{fmtPrice(bar.open, prec)}</td>
+                            <td className="px-2 py-1">{fmtPrice(bar.high, prec)}</td>
+                            <td className="px-2 py-1">{fmtPrice(bar.low, prec)}</td>
+                            <td
+                              className={`px-2.5 py-1 font-medium ${
+                                bull ? 'text-[#2962ff]' : 'text-[#f23645]'
+                              }`}
+                            >
+                              {fmtPrice(bar.close, prec)}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {/* Floating Object Tree Panel (opened from right-click context menu) */}
           {objectTreeOpen && (
@@ -8433,89 +8859,100 @@ export const ChartWorkspace = React.memo(
             );
           })()}
 
-          {/* Top-Right Price Axis Currency Selector Box (USDT v) — visible ONLY when hovering Price Axis */}
-          <div
-            data-ui-overlay="true"
-            style={{
-              width: `${Math.max(58, rightScaleWidth)}px`,
-              ...(chartSettings.scales.scalesPlacement === 'left' ? { left: 0 } : { right: 0 }),
-            }}
-            className={`absolute top-[4px] z-20 flex items-center justify-center transition-opacity duration-150 ${
-              isHoveringPriceScale
-                ? 'opacity-100 pointer-events-auto'
-                : 'opacity-0 pointer-events-none'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => onOpenChartSettings('scales')}
-              title="Price Scale & Currency Settings"
-              className="h-[24px] px-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-app)]/95 hover:bg-[var(--bg-hover)] text-[12px] font-normal text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer transition-colors"
-            >
-              <span>{symbol.endsWith('USDT') ? 'USDT' : symbol.endsWith('USD') ? 'USD' : 'Quote'}</span>
-              <TvChevronDownIcon className="w-[7px] h-[4px] text-[var(--text-muted)]" />
-            </button>
-          </div>
-
-          {/* Price Axis Bottom [A] (Auto) & [L] (Log) Toggle Buttons — visible ONLY when hovering Price Axis */}
-          <div
-            data-ui-overlay="true"
-            style={{
-              width: `${Math.max(58, rightScaleWidth)}px`,
-              ...(chartSettings.scales.scalesPlacement === 'left' ? { left: 0 } : { right: 0 }),
-            }}
-            className={`absolute bottom-[31px] z-20 flex items-center justify-center gap-1 transition-opacity duration-150 ${
-              isHoveringPriceScale
-                ? 'opacity-100 pointer-events-auto'
-                : 'opacity-0 pointer-events-none'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                const nextAuto = !chartSettings.scales.autoScale;
-                onUpdateChartSettings({
-                  ...chartSettings,
-                  scales: { ...chartSettings.scales, autoScale: nextAuto },
-                });
-                if (nextAuto) applyScaleMode('auto');
+          {/* Top-Right Price Axis Currency Selector Box (USDT v) */}
+          {(chartSettings.scales.currencyAndUnitVisibility ?? 'hover') !== 'never' && (
+            <div
+              data-ui-overlay="true"
+              style={{
+                width: `${Math.max(58, rightScaleWidth)}px`,
+                ...(chartSettings.scales.scalesPlacement === 'left' ? { left: 0 } : { right: 0 }),
               }}
-              title="Toggle Auto Scale (fits data to screen)"
-              className={`w-[20px] h-[20px] rounded-[4px] text-[13px] leading-none font-normal inline-flex items-center justify-center transition-colors cursor-pointer ${
-                chartSettings.scales.autoScale
-                  ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f]'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-control)] hover:bg-[var(--bg-hover)]'
+              className={`absolute top-[4px] z-20 flex items-center justify-center transition-opacity duration-150 ${
+                (chartSettings.scales.currencyAndUnitVisibility ?? 'hover') === 'always' ||
+                isHoveringPriceScale
+                  ? 'opacity-100 pointer-events-auto'
+                  : 'opacity-0 pointer-events-none'
               }`}
             >
-              A
-            </button>
-            <button
-              type="button"
-              onClick={() => applyScaleMode(scaleMode === 'log' ? 'regular' : 'log')}
-              title="Toggle Logarithmic Scale (Alt+L)"
-              className={`w-[20px] h-[20px] rounded-[4px] text-[13px] leading-none font-normal inline-flex items-center justify-center transition-colors cursor-pointer ${
-                scaleMode === 'log'
-                  ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f]'
-                  : 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-control)] hover:bg-[var(--bg-hover)]'
-              }`}
-            >
-              L
-            </button>
-          </div>
-
-          {/* Floating Bottom-Center Chart Navigation Bar — visible ONLY when cursor enters bottom-center zone */}
-          {!isReplayMode && effectiveCandles.length > 2 && (
-            <ChartBottomNav
-              visible={isHoveringBottomNavZone}
-              scalesPlacement={chartSettings.scales.scalesPlacement}
-              rightScaleWidth={rightScaleWidth}
-              onZoomOut={handleNavZoomOut}
-              onZoomIn={handleNavZoomIn}
-              onScrollLeft={handleNavScrollLeft}
-              onScrollRight={handleNavScrollRight}
-              onResetView={handleNavResetView}
-            />
+              <button
+                type="button"
+                onClick={() => onOpenChartSettings('scales')}
+                title="Price Scale & Currency Settings"
+                className="h-[24px] px-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-app)]/95 hover:bg-[var(--bg-hover)] text-[12px] font-normal text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+              >
+                <span>{symbol.endsWith('USDT') ? 'USDT' : symbol.endsWith('USD') ? 'USD' : 'Quote'}</span>
+                <TvChevronDownIcon className="w-[7px] h-[4px] text-[var(--text-muted)]" />
+              </button>
+            </div>
           )}
+
+          {/* Price Axis Bottom [A] (Auto) & [L] (Log) Toggle Buttons */}
+          {(chartSettings.scales.scaleModesVisibility ?? 'hover') !== 'never' && (
+            <div
+              data-ui-overlay="true"
+              style={{
+                width: `${Math.max(58, rightScaleWidth)}px`,
+                ...(chartSettings.scales.scalesPlacement === 'left' ? { left: 0 } : { right: 0 }),
+              }}
+              className={`absolute bottom-[31px] z-20 flex items-center justify-center gap-1 transition-opacity duration-150 ${
+                (chartSettings.scales.scaleModesVisibility ?? 'hover') === 'always' ||
+                isHoveringPriceScale
+                  ? 'opacity-100 pointer-events-auto'
+                  : 'opacity-0 pointer-events-none'
+              }`}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  const nextAuto = !chartSettings.scales.autoScale;
+                  onUpdateChartSettings({
+                    ...chartSettings,
+                    scales: { ...chartSettings.scales, autoScale: nextAuto },
+                  });
+                  if (nextAuto) applyScaleMode('auto');
+                }}
+                title="Toggle Auto Scale (fits data to screen)"
+                className={`w-[20px] h-[20px] rounded-[4px] text-[13px] leading-none font-normal inline-flex items-center justify-center transition-colors cursor-pointer ${
+                  chartSettings.scales.autoScale
+                    ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f]'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-control)] hover:bg-[var(--bg-hover)]'
+                }`}
+              >
+                A
+              </button>
+              <button
+                type="button"
+                onClick={() => applyScaleMode(scaleMode === 'log' ? 'regular' : 'log')}
+                title="Toggle Logarithmic Scale (Alt+L)"
+                className={`w-[20px] h-[20px] rounded-[4px] text-[13px] leading-none font-normal inline-flex items-center justify-center transition-colors cursor-pointer ${
+                  scaleMode === 'log'
+                    ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f]'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-control)] hover:bg-[var(--bg-hover)]'
+                }`}
+              >
+                L
+              </button>
+            </div>
+          )}
+
+          {/* Floating Bottom-Center Chart Navigation Bar */}
+          {!isReplayMode &&
+            effectiveCandles.length > 2 &&
+            (chartSettings.canvas.navigationButtons ?? 'hover') !== 'never' && (
+              <ChartBottomNav
+                visible={
+                  (chartSettings.canvas.navigationButtons ?? 'hover') === 'always' ||
+                  isHoveringBottomNavZone
+                }
+                scalesPlacement={chartSettings.scales.scalesPlacement}
+                rightScaleWidth={rightScaleWidth}
+                onZoomOut={handleNavZoomOut}
+                onZoomIn={handleNavZoomIn}
+                onScrollLeft={handleNavScrollLeft}
+                onScrollRight={handleNavScrollRight}
+                onResetView={handleNavResetView}
+              />
+            )}
 
           {/* Floating "Scroll to the most recent bar" button (Official 18x18 SVG) */}
           {showScrollToRecent && effectiveCandles.length > 2 && (

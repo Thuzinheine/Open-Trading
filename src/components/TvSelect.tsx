@@ -151,7 +151,7 @@ export function TvSelect<T extends string | number = string>({
               maxHeight: coords.maxHeight,
               zIndex: 9999,
             }}
-            className="bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[10px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.5)] p-1.5 overflow-y-auto select-none"
+            className="tv-animate-menu bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.5)] p-1 overflow-y-auto select-none"
           >
             {options.map((opt) => {
               const isSelected = String(opt.value) === String(value);
@@ -166,11 +166,11 @@ export function TvSelect<T extends string | number = string>({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className={`w-full text-left px-2.5 py-[6.5px] rounded-[6px] text-[13px] leading-[18px] transition-colors cursor-pointer block whitespace-nowrap ${
+                  className={`w-full text-left px-2.5 py-[6px] rounded-[5px] text-[13px] leading-[18px] transition-colors cursor-pointer block whitespace-nowrap ${
                     mono ? 'font-mono-num' : ''
                   } ${
                     isSelected
-                      ? 'bg-[#1f2229] dark:bg-[var(--accent)] text-white font-semibold'
+                      ? 'bg-[#131722] dark:bg-[var(--accent)] text-white font-semibold'
                       : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)] font-normal'
                   }`}
                 >

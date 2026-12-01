@@ -364,15 +364,18 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
           label="Background"
         />
         <div
-          className={`relative h-[10px] w-[148px] rounded-full border border-black/10 dark:border-white/10 ${
+          className={`relative h-[10px] w-[148px] rounded-full ${
             !bgEnabled ? 'opacity-40 pointer-events-none' : ''
           }`}
-          style={CHECKERBOARD_BG}
         >
-          <div
-            className="absolute inset-0 rounded-full"
-            style={{ background: 'linear-gradient(to right, rgba(41,98,255,0), #2962ff)' }}
-          />
+          <div className="absolute inset-0 rounded-full overflow-hidden">
+            <div className="absolute inset-0" style={CHECKERBOARD_BG} />
+            <div
+              className="absolute inset-0"
+              style={{ background: 'linear-gradient(to right, rgba(41,98,255,0), #2962ff)' }}
+            />
+            <div className="absolute inset-0 rounded-full border border-black/10 dark:border-white/15 pointer-events-none" />
+          </div>
           <input
             type="range"
             min={0}

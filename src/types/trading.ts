@@ -438,7 +438,7 @@ export interface ChartSettings {
     wickEnabled: boolean;
     wickUpColor: string;
     wickDownColor: string;
-    precision: 'default' | '1' | '2' | '3' | '4' | '5' | '6';
+    precision: 'default' | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8';
     timezone: string; // 'local' | 'UTC' | 'Asia/Yangon' | 'Asia/Bangkok' | 'Asia/Singapore' | 'Asia/Tokyo' | 'America/New_York' | 'Europe/London'
   };
   statusLine: {
@@ -460,13 +460,19 @@ export interface ChartSettings {
   scales: {
     autoScale: boolean;
     lockPriceToBarRatio: boolean;
+    lockPriceToBarRatioValue?: string;
     invertScale: boolean;
+    currencyAndUnitVisibility?: 'hover' | 'always' | 'never';
+    scaleModesVisibility?: 'hover' | 'always' | 'never';
     scalesPlacement: 'right' | 'left';
     noOverlappingLabels: boolean;
     plusButton: boolean;
     countdownToBarClose: boolean;
     symbolLabel: 'value_line' | 'value' | 'hidden';
+    symbolShowName?: boolean;
+    symbolValueMode?: 'scale' | 'price_pct';
     indicatorsLabel: 'value' | 'hidden';
+    indicatorsShowName?: boolean;
     highLowLines: 'hidden' | 'value_line' | 'value';
     highLowColor: string;
     bidAskLines: 'hidden' | 'value_line';
@@ -475,6 +481,8 @@ export interface ChartSettings {
     dayOfWeekOnLabels: boolean;
     dateFormat: 'short' | 'iso' | 'dmy' | 'mdy';
     timeHoursFormat: '24' | '12';
+    saveLeftEdgeOnIntervalChange?: boolean;
+    allowExtendedZoomOut?: boolean;
   };
   canvas: {
     backgroundType: 'solid' | 'gradient';
@@ -482,8 +490,10 @@ export interface ChartSettings {
     backgroundColor2: string;
     vertGridEnabled: boolean;
     vertGridColor: string; // '' means theme default
+    vertGridStyle?: DrawingLineStyle;
     horzGridEnabled: boolean;
     horzGridColor: string; // '' means theme default
+    horzGridStyle?: DrawingLineStyle;
     crosshairColor: string;
     crosshairStyle: DrawingLineStyle;
     watermarkMode: 'off' | 'symbol' | 'replay';
@@ -491,6 +501,8 @@ export interface ChartSettings {
     scaleTextColor: string; // '' means theme default
     scaleFontSize: number;
     scaleLineColor: string; // '' means theme default
+    navigationButtons?: 'hover' | 'always' | 'never';
+    paneButtons?: 'hover' | 'always' | 'never';
     marginTop: number; // %
     marginBottom: number; // %
     marginRightBars: number;
@@ -500,15 +512,20 @@ export interface ChartSettings {
     oneClickTrading: boolean;
     executionSound: boolean;
     executionSoundVolume: number; // 0..100
+    executionSoundName?: 'alarm' | 'chime' | 'ping';
     onlyRejectionNotifications: boolean;
     positionsAndOrders: boolean;
     reversePositionButton: boolean;
+    tradingControlsVisibility?: 'hover' | 'always';
+    projectOrderForMarketOrders?: boolean;
     pnlValueEnabled: boolean;
-    pnlPositionMode: 'money' | 'percent';
-    pnlBracketMode: 'money' | 'percent';
+    pnlPositionMode: 'money' | 'ticks' | 'percent';
+    pnlBracketMode: 'money' | 'ticks' | 'percent';
     executionMarks: boolean;
     executionLabels: boolean;
     extendedPriceLines: boolean;
+    orderAndPositionAlignment?: 'right' | 'left';
+    showOrdersInSnapshots?: boolean;
   };
   alerts: {
     alertLines: boolean;
@@ -520,11 +537,12 @@ export interface ChartSettings {
   };
   events: {
     ideas: boolean;
-    ideasFilter: 'all' | 'mine';
+    ideasFilter: 'all' | 'followed' | 'mine';
     economicEvents: boolean;
     onlyFutureEvents: boolean;
     sessionBreaks: boolean;
     sessionBreaksColor: string;
+    sessionBreaksStyle?: DrawingLineStyle;
     latestNews: boolean;
     newsNotification: boolean;
   };

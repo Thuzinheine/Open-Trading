@@ -94,7 +94,7 @@ export const ChartQuickOrderButtons: React.FC<{
   if (livePrice <= 0) return null;
 
   return (
-    <div className="pointer-events-auto flex items-center gap-1.5 mt-0.5">
+    <div data-ui-overlay="true" className="pointer-events-auto inline-flex items-center gap-1.5 mt-0.5">
       <button
         type="button"
         onClick={() => onQuickOrder('SELL')}

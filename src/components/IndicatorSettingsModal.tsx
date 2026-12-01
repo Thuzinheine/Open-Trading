@@ -220,12 +220,18 @@ const ColorLineButton: React.FC<{
           dimmed ? 'opacity-65' : ''
         }`}
       >
-        <span
-          className="relative w-[22px] h-[22px] rounded-[4px] overflow-hidden border border-black/15 shrink-0"
-          style={CHECKERBOARD_BG}
-        >
-          <span className="absolute inset-0" style={{ backgroundColor: color }} />
-        </span>
+        {color && !color.startsWith('rgba(') && color !== 'transparent' ? (
+          <span
+            className="w-[22px] h-[22px] rounded-[4px] border border-black/10 dark:border-white/10 shrink-0 block"
+            style={{ backgroundColor: color }}
+          />
+        ) : (
+          <span className="relative w-[22px] h-[22px] rounded-[4px] overflow-hidden shrink-0 block">
+            <span className="absolute inset-0" style={CHECKERBOARD_BG} />
+            <span className="absolute inset-0" style={{ backgroundColor: color }} />
+            <span className="absolute inset-0 rounded-[4px] border border-black/10 dark:border-white/10 pointer-events-none" />
+          </span>
+        )}
         {showLinePreview && (
           <span className="w-[34px] flex items-center justify-center pr-1">
             <span
