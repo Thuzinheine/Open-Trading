@@ -700,7 +700,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
     watermarkMode: 'replay',
     watermarkColor: 'rgba(120, 123, 134, 0.14)',
     scaleTextColor: '',
-    scaleFontSize: 10,
+    scaleFontSize: 11,
     scaleLineColor: '',
     navigationButtons: 'hover',
     paneButtons: 'hover',
@@ -761,9 +761,10 @@ export function loadChartSettings(): ChartSettings {
     events: { ...DEFAULT_CHART_SETTINGS.events, ...stored.events },
   };
   try {
-    if (merged.canvas.scaleFontSize >= 11 && !localStorage.getItem('tp_scale_font_v3')) {
-      merged.canvas.scaleFontSize = 10;
-      localStorage.setItem('tp_scale_font_v3', '1');
+    if (!localStorage.getItem('tp_scale_font_v4')) {
+      merged.canvas.scaleFontSize = 11;
+      merged.canvas.scaleTextColor = '';
+      localStorage.setItem('tp_scale_font_v4', '1');
       safeWrite(KEYS.CHART_SETTINGS, merged);
     }
     if (

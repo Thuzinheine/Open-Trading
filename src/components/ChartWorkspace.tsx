@@ -2192,9 +2192,9 @@ export const ChartWorkspace = React.memo(
       const chart = createChart(chartContainerRef.current, {
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
-          textColor: isDarkMode ? '#d6dce8' : '#131722',
+          textColor: isDarkMode ? '#e6eaf2' : '#131722',
           fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          fontSize: 10,
+          fontSize: 11,
         },
         grid: {
           vertLines: { color: isDarkMode ? '#131823' : '#f1f5f9' },
@@ -2851,7 +2851,7 @@ export const ChartWorkspace = React.memo(
       const bg2 = cv.backgroundColor2 || (isDarkMode ? '#131823' : '#f1f5f9');
       const vGridCol = cv.vertGridColor || (isDarkMode ? '#131823' : '#f1f5f9');
       const hGridCol = cv.horzGridColor || (isDarkMode ? '#131823' : '#f1f5f9');
-      const txtCol = cv.scaleTextColor || (isDarkMode ? '#8b94a7' : '#787b86');
+      const txtCol = cv.scaleTextColor || (isDarkMode ? '#e6eaf2' : '#131722');
       const borderCol = cv.scaleLineColor || (isDarkMode ? '#1e2433' : '#e2e8f0');
 
       const chStyle =
@@ -2937,7 +2937,7 @@ export const ChartWorkspace = React.memo(
           background: { type: ColorType.Solid, color: 'transparent' },
           textColor: txtCol,
           fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          fontSize: cv.scaleFontSize || 10,
+          fontSize: cv.scaleFontSize || 11,
         },
         grid: {
           vertLines: {
@@ -4454,7 +4454,7 @@ export const ChartWorkspace = React.memo(
         const badges = scaleBadgesRef.current;
         const badgeW = Math.max(64, scaleW - 1);
         const badgeX = placement === 'left' ? padX : padX + cssW - badgeW;
-        const badgeFontPx = chartSettings.canvas.scaleFontSize || 10;
+        const badgeFontPx = chartSettings.canvas.scaleFontSize || 11;
 
         for (const badge of badges) {
           const by = headerH + badge.top;
@@ -8595,7 +8595,7 @@ export const ChartWorkspace = React.memo(
             badges={scaleBadges}
             scalesPlacement={chartSettings.scales.scalesPlacement}
             rightScaleWidth={rightScaleWidth}
-            scaleFontSize={chartSettings.canvas.scaleFontSize || 10}
+            scaleFontSize={chartSettings.canvas.scaleFontSize || 11}
           />
 
           {/* Hover-Only TradingView Alert Floating Pill (disappears immediately when mouse moves away) */}
@@ -8667,7 +8667,7 @@ export const ChartWorkspace = React.memo(
               width: `${Math.max(62, rightScaleWidth - 1)}px`,
               paddingLeft: '6px',
               paddingRight: '3px',
-              fontSize: `${chartSettings.canvas.scaleFontSize || 10}px`,
+              fontSize: `${chartSettings.canvas.scaleFontSize || 11}px`,
               fontFamily:
                 '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
               fontVariantNumeric: 'tabular-nums',

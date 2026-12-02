@@ -451,7 +451,7 @@ export const SplitPrice: React.FC<SplitPriceProps> = React.memo(({
         <span
           key={formatted}
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 -z-10 rounded-[3px] ${
+          className={`pointer-events-none absolute -inset-x-[1px] -inset-y-[0.5px] -z-10 rounded-[1.5px] ${
             isUp ? 'animate-flash-up' : 'animate-flash-down'
           }`}
         />
