@@ -6262,49 +6262,65 @@ export const ChartWorkspace = React.memo(
 
           {/* OpenMarket Hybrid Chart Legend & Status Line */}
           <div
-            className={`absolute top-[7px] ${
+            className={`absolute top-[6px] ${
               chartSettings.scales.scalesPlacement === 'left' ? 'left-16' : 'left-[10px]'
-            } z-10 pointer-events-none flex flex-col items-start gap-[3px] max-w-[calc(100%-96px)]`}
+            } z-10 pointer-events-none flex flex-col items-start gap-[2px] max-w-[calc(100%-96px)]`}
           >
-            <div className="pointer-events-none inline-flex items-center flex-wrap gap-x-[8px] gap-y-0.5">
+            <div className="pointer-events-none inline-flex items-center flex-wrap gap-x-[7px] gap-y-0.5">
               {(chartSettings.statusLine.logo || chartSettings.statusLine.title) && (
                 <div
                   data-ui-overlay="true"
-                  className="pointer-events-auto group/title inline-flex items-center h-[26px] pl-[4px] pr-[4px] -ml-[4px] rounded-[6px] border border-transparent hover:border-[var(--border-control)] hover:bg-[var(--bg-surface)] dark:hover:bg-[var(--bg-elevated)] transition-colors"
+                  className="pointer-events-auto group/title inline-flex items-center h-[23px] pl-[4px] pr-[4px] -ml-[4px] rounded-[5px] border border-transparent hover:border-[var(--border-control)] hover:bg-[var(--bg-surface)] dark:hover:bg-[var(--bg-elevated)] transition-colors"
                 >
-                  <span className="font-condensed font-semibold text-[16.5px] leading-[22px] text-[var(--text-main)] inline-flex items-center gap-[6px]">
+                  <span className="inline-flex items-center gap-[5px] leading-[18px]">
                     {chartSettings.statusLine.logo && (
                       <CoinLogo
                         symbol={symbol}
                         color={symbolMeta.color}
                         letter={symbolMeta.letter}
-                        size={18}
+                        size={16}
                       />
                     )}
                     {chartSettings.statusLine.title && (
-                      <span>
-                        {chartSettings.statusLine.titleMode === 'ticker'
-                          ? `${symbol} · ${interval.toUpperCase()}`
-                          : chartSettings.statusLine.titleMode === 'description'
-                          ? `${symbolMeta.name} (${symbol}) · ${interval.toUpperCase()} · Binance Spot`
-                          : `${symbolMeta.name} · ${interval.toUpperCase()} · Binance`}
+                      <span className="inline-flex items-baseline gap-[4px]">
+                        <span className="font-condensed font-semibold text-[14px] tracking-[0.01em] text-[var(--text-main)]">
+                          {chartSettings.statusLine.titleMode === 'ticker'
+                            ? symbol
+                            : chartSettings.statusLine.titleMode === 'description'
+                            ? `${symbolMeta.name} (${symbol})`
+                            : symbolMeta.name}
+                        </span>
+                        <span className="text-[11px] text-[var(--text-muted)] font-normal">·</span>
+                        <span className="font-mono-num text-[11.5px] font-semibold tracking-[0.04em] text-[var(--text-main)]">
+                          {interval.toUpperCase()}
+                        </span>
+                        {chartSettings.statusLine.titleMode !== 'ticker' && (
+                          <>
+                            <span className="text-[11px] text-[var(--text-muted)] font-normal">·</span>
+                            <span className="text-[11.5px] font-normal text-[var(--text-muted)]">
+                              {chartSettings.statusLine.titleMode === 'description'
+                                ? 'Binance Spot'
+                                : 'Binance'}
+                            </span>
+                          </>
+                        )}
                       </span>
                     )}
                   </span>
 
                   {/* Hover-only Flag & More (...) inside the bordered title card */}
-                  <span className="hidden group-hover/title:inline-flex items-center gap-[2px] ml-[6px]">
+                  <span className="hidden group-hover/title:inline-flex items-center gap-[2px] ml-[5px]">
                     {onToggleSymbolFlag && (
                       <button
                         type="button"
                         onClick={onToggleSymbolFlag}
                         title="Flag symbol"
-                        className="inline-flex items-center justify-center w-[22px] h-[22px] rounded-[4px] hover:bg-[var(--bg-hover)] text-[#b2b5be] hover:text-[var(--text-main)] cursor-pointer"
+                        className="inline-flex items-center justify-center w-[20px] h-[20px] rounded-[4px] hover:bg-[var(--bg-hover)] text-[#b2b5be] hover:text-[var(--text-main)] cursor-pointer"
                       >
                         <FlagRibbon
                           color={symbolMeta.flagColor || '#b2b5be'}
-                          width={12}
-                          height={12}
+                          width={11}
+                          height={11}
                         />
                       </button>
                     )}
@@ -6313,9 +6329,9 @@ export const ChartWorkspace = React.memo(
                       type="button"
                       onClick={() => onOpenChartSettings('symbol')}
                       title={`More options for ${symbolMeta.name}`}
-                      className="inline-flex items-center justify-center w-[22px] h-[22px] rounded-[4px] hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+                      className="inline-flex items-center justify-center w-[20px] h-[20px] rounded-[4px] hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
                     >
-                      <MoreDotsTvIcon className="w-[16px] h-[16px]" />
+                      <MoreDotsTvIcon className="w-[14px] h-[14px]" />
                     </button>
                   </span>
                 </div>
@@ -6332,7 +6348,7 @@ export const ChartWorkspace = React.memo(
                       ? 'Connecting to Binance Stream...'
                       : 'Stream Disconnected'
                   }
-                  className={`pointer-events-none inline-flex items-center gap-1.5 h-[19px] px-2 rounded-full text-[10.5px] font-mono-num font-semibold tracking-[0.04em] uppercase select-none border ${
+                  className={`pointer-events-none inline-flex items-center gap-1 h-[17px] px-1.5 rounded-full text-[9.5px] font-mono-num font-semibold tracking-[0.04em] uppercase select-none border ${
                     isReplayMode
                       ? 'bg-[var(--amber)]/12 border-[var(--amber)]/25 text-[var(--amber)]'
                       : wsStatus === 'live'
@@ -6343,7 +6359,7 @@ export const ChartWorkspace = React.memo(
                   }`}
                 >
                   <span
-                    className={`w-[5.5px] h-[5.5px] rounded-full ${
+                    className={`w-[5px] h-[5px] rounded-full ${
                       isReplayMode
                         ? 'bg-[var(--amber)]'
                         : wsStatus === 'live'
@@ -6369,7 +6385,7 @@ export const ChartWorkspace = React.memo(
                 (chartSettings.statusLine.ohlcValues ||
                   chartSettings.statusLine.barChangeValues ||
                   chartSettings.statusLine.volume) && (
-                  <div className="inline-flex items-center gap-[8px] font-mono-num text-[12px] leading-[18px] text-[var(--text-main)]">
+                  <div className="inline-flex items-center gap-[7px] font-mono-num text-[11px] leading-[16px] text-[var(--text-main)]">
                     {chartSettings.statusLine.ohlcValues && (
                       <>
                         <span>
@@ -6418,7 +6434,7 @@ export const ChartWorkspace = React.memo(
               onQuickOrder={onQuickOrder}
             />
 
-            {/* Collapsible TradingView Indicator Legend Stack */}
+            {/* Collapsible OpenMarket 11px Indicator Legend Stack (.titan-charts-legend-*) */}
             {(chartSettings.statusLine.indTitles || chartSettings.statusLine.indValues) && (() => {
               const baseCoin = symbol.replace(/USDT$|BUSD$|FDUSD$|USDC$/, '');
               const volCfg = indicators.volume;
@@ -6454,16 +6470,16 @@ export const ChartWorkspace = React.memo(
               ].filter((cfg) => cfg.enabled);
 
               return (
-                <div className="pointer-events-none flex flex-col items-start gap-1">
+                <div className="pointer-events-none flex flex-col items-start gap-0.5">
                   {!indExpanded ? (
                     <button
                       type="button"
                       data-ui-overlay="true"
                       onClick={() => setIndExpanded(true)}
-                      className="pointer-events-auto h-[19px] px-[5px] rounded-[4px] border border-[var(--border-control)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[12px] font-normal text-[var(--text-main)] inline-flex items-center gap-[3px] cursor-pointer leading-none"
+                      className="pointer-events-auto h-[18px] px-[5px] rounded-[4px] border border-[var(--border-control)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[11px] font-normal text-[var(--text-main)] inline-flex items-center gap-[3px] cursor-pointer leading-none"
                       title="Show indicators legend"
                     >
-                      <ChevronDown className="w-[11px] h-[11px] text-[var(--text-main)]" strokeWidth={2} />
+                      <ChevronDown className="w-[10px] h-[10px] text-[var(--text-main)]" strokeWidth={2} />
                       <span className="font-mono-num">{indRowsCount}</span>
                     </button>
                   ) : (
@@ -6473,11 +6489,11 @@ export const ChartWorkspace = React.memo(
                         <div
                           data-ui-overlay="true"
                           style={bgStyle}
-                          className={`pointer-events-auto group/ind relative inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-[4px] border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors ${
+                          className={`pointer-events-auto group/ind relative inline-flex items-center gap-1.5 px-1.5 py-[1px] rounded-[4px] border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[11px] leading-[16px] transition-colors ${
                             volHidden ? 'opacity-60' : ''
                           }`}
                         >
-                          <span className="pointer-events-none opacity-0 group-hover/ind:opacity-100 transition-opacity absolute -top-7 left-0 px-2 py-0.5 rounded bg-[#131722] text-white text-[11px] font-medium whitespace-nowrap shadow-md z-30">
+                          <span className="pointer-events-none opacity-0 group-hover/ind:opacity-100 transition-opacity absolute -top-6 left-0 px-1.5 py-0.5 rounded bg-[#131722] text-white text-[10.5px] font-medium whitespace-nowrap shadow-md z-30">
                             Volume · {baseCoin}
                           </span>
                           {chartSettings.statusLine.indTitles && (
@@ -6501,7 +6517,7 @@ export const ChartWorkspace = React.memo(
                           {!volHidden &&
                             chartSettings.statusLine.indValues &&
                             volCfg.valuesInStatusLine && (
-                              <span className="font-mono-num text-[11.5px] inline-flex items-center gap-1.5 group-hover/ind:hidden">
+                              <span className="font-mono-num text-[11px] inline-flex items-center gap-1.5 group-hover/ind:hidden">
                                 {volCfg.showVolume && (
                                   <span ref={volLegendValElRef} className="text-[#089981]" />
                                 )}
@@ -6513,7 +6529,7 @@ export const ChartWorkspace = React.memo(
                                 )}
                               </span>
                             )}
-                          {/* Hover Action Controls (Eye = Hide ONLY, Gear = Vol Settings, Trash = Remove) */}
+                          {/* Hover Action Controls */}
                           <span
                             className={`${
                               volHidden ? 'inline-flex' : 'hidden group-hover/ind:inline-flex'
@@ -6529,12 +6545,12 @@ export const ChartWorkspace = React.memo(
                                   }))
                                 }
                                 title={volHidden ? 'Show Volume' : 'Hide Volume'}
-                                className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                                className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                               >
                                 {volHidden ? (
-                                  <EyeOff className="w-3.5 h-3.5" strokeWidth={1.6} />
+                                  <EyeOff className="w-3 h-3" strokeWidth={1.6} />
                                 ) : (
-                                  <Eye className="w-3.5 h-3.5" strokeWidth={1.6} />
+                                  <Eye className="w-3 h-3" strokeWidth={1.6} />
                                 )}
                               </button>
                             )}
@@ -6546,9 +6562,9 @@ export const ChartWorkspace = React.memo(
                                   : onOpenIndicators?.()
                               }
                               title="Volume Settings"
-                              className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                              className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                             >
-                              <HexSettingsIcon className="w-3.5 h-3.5" />
+                              <HexSettingsIcon className="w-3 h-3" />
                             </button>
                             {onUpdateIndicators && (
                               <button
@@ -6560,9 +6576,9 @@ export const ChartWorkspace = React.memo(
                                   }))
                                 }
                                 title="Remove Volume"
-                                className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] hover:text-[var(--down)] cursor-pointer"
+                                className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] hover:text-[var(--down)] cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
+                                <Trash2 className="w-3 h-3" strokeWidth={1.6} />
                               </button>
                             )}
                             <button
@@ -6573,9 +6589,9 @@ export const ChartWorkspace = React.memo(
                                   : onOpenIndicators?.()
                               }
                               title="More Volume Options"
-                              className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                              className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                             >
-                              <MoreHorizontal className="w-3.5 h-3.5" strokeWidth={1.7} />
+                              <MoreHorizontal className="w-3 h-3" strokeWidth={1.7} />
                             </button>
                           </span>
                         </div>
@@ -6586,7 +6602,7 @@ export const ChartWorkspace = React.memo(
                         <div
                           data-ui-overlay="true"
                           style={bgStyle}
-                          className={`pointer-events-auto group/ind inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors flex-wrap ${
+                          className={`pointer-events-auto group/ind inline-flex items-center gap-1.5 px-1.5 py-[1px] rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[11px] leading-[16px] transition-colors flex-wrap ${
                             seHidden ? 'opacity-60' : ''
                           }`}
                         >
@@ -6611,7 +6627,7 @@ export const ChartWorkspace = React.memo(
                           {!seHidden &&
                             chartSettings.statusLine.indValues &&
                             seCfg.valuesInStatusLine && (
-                              <span className="font-mono-num text-[11.5px] inline-flex items-center gap-2 group-hover/ind:hidden">
+                              <span className="font-mono-num text-[11px] inline-flex items-center gap-1.5 group-hover/ind:hidden">
                                 {activeMaOutputs.map((cfg, i) => (
                                   <span
                                     key={i}
@@ -6638,12 +6654,12 @@ export const ChartWorkspace = React.memo(
                                   }))
                                 }
                                 title={seHidden ? 'Show SMA/EMA' : 'Hide SMA/EMA'}
-                                className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                                className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                               >
                                 {seHidden ? (
-                                  <EyeOff className="w-3.5 h-3.5" strokeWidth={1.7} />
+                                  <EyeOff className="w-3 h-3" strokeWidth={1.7} />
                                 ) : (
-                                  <Eye className="w-3.5 h-3.5" strokeWidth={1.7} />
+                                  <Eye className="w-3 h-3" strokeWidth={1.7} />
                                 )}
                               </button>
                             )}
@@ -6655,9 +6671,9 @@ export const ChartWorkspace = React.memo(
                                   : onOpenIndicators?.()
                               }
                               title="SMA/EMA Settings"
-                              className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                              className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                             >
-                              <HexSettingsIcon className="w-3.5 h-3.5" />
+                              <HexSettingsIcon className="w-3 h-3" />
                             </button>
                             {onUpdateIndicators && (
                               <button
@@ -6669,9 +6685,9 @@ export const ChartWorkspace = React.memo(
                                   }))
                                 }
                                 title="Remove SMA/EMA"
-                                className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] hover:text-[var(--down)] cursor-pointer"
+                                className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] hover:text-[var(--down)] cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.6} />
+                                <Trash2 className="w-3 h-3" strokeWidth={1.6} />
                               </button>
                             )}
                             <button
@@ -6682,9 +6698,9 @@ export const ChartWorkspace = React.memo(
                                   : onOpenIndicators?.()
                               }
                               title="More SMA/EMA Options"
-                              className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                              className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                             >
-                              <MoreHorizontal className="w-3.5 h-3.5" strokeWidth={1.7} />
+                              <MoreHorizontal className="w-3 h-3" strokeWidth={1.7} />
                             </button>
                           </span>
                         </div>
@@ -6695,7 +6711,7 @@ export const ChartWorkspace = React.memo(
                         <div
                           data-ui-overlay="true"
                           style={bgStyle}
-                          className={`pointer-events-auto group/ind inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors ${
+                          className={`pointer-events-auto group/ind inline-flex items-center gap-1.5 px-1.5 py-[1px] rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[11px] leading-[16px] transition-colors ${
                             bbHidden ? 'opacity-60' : ''
                           }`}
                         >
@@ -6719,12 +6735,12 @@ export const ChartWorkspace = React.memo(
                                   }))
                                 }
                                 title={bbHidden ? 'Show BB' : 'Hide BB'}
-                                className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                                className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                               >
                                 {bbHidden ? (
-                                  <EyeOff className="w-3.5 h-3.5" strokeWidth={1.7} />
+                                  <EyeOff className="w-3 h-3" strokeWidth={1.7} />
                                 ) : (
-                                  <Eye className="w-3.5 h-3.5" strokeWidth={1.7} />
+                                  <Eye className="w-3 h-3" strokeWidth={1.7} />
                                 )}
                               </button>
                             )}
@@ -6733,9 +6749,9 @@ export const ChartWorkspace = React.memo(
                                 type="button"
                                 onClick={onOpenIndicators}
                                 title="BB Settings"
-                                className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                                className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                               >
-                                <Settings className="w-3.5 h-3.5" strokeWidth={1.7} />
+                                <Settings className="w-3 h-3" strokeWidth={1.7} />
                               </button>
                             )}
                             {onUpdateIndicators && (
@@ -6748,9 +6764,9 @@ export const ChartWorkspace = React.memo(
                                   }))
                                 }
                                 title="Remove BB"
-                                className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] hover:text-[var(--down)] cursor-pointer"
+                                className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] hover:text-[var(--down)] cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.7} />
+                                <Trash2 className="w-3 h-3" strokeWidth={1.7} />
                               </button>
                             )}
                           </span>
@@ -6762,7 +6778,7 @@ export const ChartWorkspace = React.memo(
                         <div
                           data-ui-overlay="true"
                           style={bgStyle}
-                          className={`pointer-events-auto group/ind inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[12px] transition-colors ${
+                          className={`pointer-events-auto group/ind inline-flex items-center gap-1.5 px-1.5 py-[1px] rounded border border-transparent hover:border-[var(--border)] hover:bg-[var(--bg-surface)] text-[11px] leading-[16px] transition-colors ${
                             rsiHidden ? 'opacity-60' : ''
                           }`}
                         >
@@ -6773,7 +6789,7 @@ export const ChartWorkspace = React.memo(
                           {!rsiHidden && chartSettings.statusLine.indValues && (
                             <span
                               ref={rsiLegendValElRef}
-                              className="font-mono-num text-[11.5px]"
+                              className="font-mono-num text-[11px]"
                               style={{ color: indicators.rsi.color }}
                             />
                           )}
@@ -6792,12 +6808,12 @@ export const ChartWorkspace = React.memo(
                                   }))
                                 }
                                 title={rsiHidden ? 'Show RSI' : 'Hide RSI'}
-                                className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                                className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                               >
                                 {rsiHidden ? (
-                                  <EyeOff className="w-3.5 h-3.5" strokeWidth={1.7} />
+                                  <EyeOff className="w-3 h-3" strokeWidth={1.7} />
                                 ) : (
-                                  <Eye className="w-3.5 h-3.5" strokeWidth={1.7} />
+                                  <Eye className="w-3 h-3" strokeWidth={1.7} />
                                 )}
                               </button>
                             )}
@@ -6806,9 +6822,9 @@ export const ChartWorkspace = React.memo(
                                 type="button"
                                 onClick={onOpenIndicators}
                                 title="RSI Settings"
-                                className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
+                                className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer"
                               >
-                                <Settings className="w-3.5 h-3.5" strokeWidth={1.7} />
+                                <Settings className="w-3 h-3" strokeWidth={1.7} />
                               </button>
                             )}
                             {onUpdateIndicators && (
@@ -6821,9 +6837,9 @@ export const ChartWorkspace = React.memo(
                                   }))
                                 }
                                 title="Remove RSI"
-                                className="w-5 h-5 rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] hover:text-[var(--down)] cursor-pointer"
+                                className="w-[18px] h-[18px] rounded hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] hover:text-[var(--down)] cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" strokeWidth={1.7} />
+                                <Trash2 className="w-3 h-3" strokeWidth={1.7} />
                               </button>
                             )}
                           </span>
@@ -6835,10 +6851,10 @@ export const ChartWorkspace = React.memo(
                         type="button"
                         data-ui-overlay="true"
                         onClick={() => setIndExpanded(false)}
-                        className="pointer-events-auto w-7 h-[22px] rounded border border-[var(--border)] bg-[var(--bg-surface)]/95 hover:bg-[var(--bg-hover)] text-[var(--text-main)] inline-flex items-center justify-center shadow-2xs cursor-pointer"
+                        className="pointer-events-auto w-6 h-[19px] rounded border border-[var(--border)] bg-[var(--bg-surface)]/95 hover:bg-[var(--bg-hover)] text-[var(--text-main)] inline-flex items-center justify-center shadow-2xs cursor-pointer"
                         title="Hide Indicator Legend"
                       >
-                        <ChevronUp className="w-3.5 h-3.5" />
+                        <ChevronUp className="w-3 h-3" />
                       </button>
                     </>
                   )}
@@ -7610,11 +7626,11 @@ export const ChartWorkspace = React.memo(
               ).toLowerCase();
               const wrapW = wrapperRef.current?.clientWidth || 900;
               const wrapH = wrapperRef.current?.clientHeight || 560;
-              const menuW = 280;
-              const menuH = 420;
+              const menuW = 256;
+              const menuH = 380;
               const leftPos = Math.max(8, Math.min(drawingContextMenu.x, wrapW - menuW - 8));
               const topPos = Math.max(8, Math.min(drawingContextMenu.y, wrapH - menuH - 8));
-              const openSubLeft = leftPos + menuW + 210 > wrapW;
+              const openSubLeft = leftPos + menuW + 200 > wrapW;
 
               const closeCtx = () => {
                 setDrawingContextMenu(null);
@@ -7627,7 +7643,7 @@ export const ChartWorkspace = React.memo(
                   data-ui-overlay="true"
                   onContextMenu={(e) => e.preventDefault()}
                   style={{ left: `${leftPos}px`, top: `${topPos}px`, width: `${menuW}px` }}
-                  className="tv-animate-menu absolute z-50 bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_30px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)] py-1.5 text-[13px] text-[var(--text-main)] select-none"
+                  className="tv-animate-menu absolute z-50 bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[9px] shadow-[0_10px_30px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)] py-1 text-[12px] text-[var(--text-main)] select-none"
                 >
                   {/* 1. Add alert on <drawing>... */}
                   <button
@@ -7637,13 +7653,13 @@ export const ChartWorkspace = React.memo(
                       onAddAlertFromDrawing(targetDrawing);
                       closeCtx();
                     }}
-                    className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
                   >
-                    <span className="flex items-center gap-2.5 min-w-0">
-                      <AlarmClockPlus className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                    <span className="flex items-center gap-2 min-w-0">
+                      <AlarmClockPlus className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
                       <span className="truncate">Add alert on {toolLabel}...</span>
                     </span>
-                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">Alt + A</span>
+                    <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] shrink-0">Alt + A</span>
                   </button>
 
                   <div className="h-px bg-[var(--border)] my-1" />
@@ -7658,21 +7674,21 @@ export const ChartWorkspace = React.memo(
                       onClick={() =>
                         setCtxSubmenu((prev) => (prev === 'template' ? 'none' : 'template'))
                       }
-                      className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`w-full h-[28px] px-2.5 text-left flex items-center justify-between gap-2 cursor-pointer ${
                         ctxSubmenu === 'template' ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <span className="w-4 h-4 shrink-0" />
+                      <span className="flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 shrink-0" />
                         <span>Template</span>
                       </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <ChevronRight className="w-3 h-3 text-[var(--text-muted)]" />
                     </button>
                     {ctxSubmenu === 'template' && (
                       <div
                         className={`absolute top-0 ${
                           openSubLeft ? 'right-full mr-0.5' : 'left-full ml-0.5'
-                        } w-52 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1 z-50 text-[12.5px]`}
+                        } w-48 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1 z-50 text-[12px]`}
                       >
                         <button
                           type="button"
@@ -7680,7 +7696,7 @@ export const ChartWorkspace = React.memo(
                             closeCtx();
                             onOpenDrawingSettings(targetDrawing.id, 'style');
                           }}
-                          className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+                          className="w-full px-2.5 py-1 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
                         >
                           Save As...
                         </button>
@@ -7703,7 +7719,7 @@ export const ChartWorkspace = React.memo(
                             }));
                             closeCtx();
                           }}
-                          className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+                          className="w-full px-2.5 py-1 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
                         >
                           Apply Default
                         </button>
@@ -7736,10 +7752,10 @@ export const ChartWorkspace = React.memo(
                                   }));
                                   closeCtx();
                                 }}
-                                className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
+                                className="w-full px-2.5 py-1 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
                               >
                                 <span
-                                  className="w-2.5 h-2.5 rounded-full shrink-0"
+                                  className="w-2 h-2 rounded-full shrink-0"
                                   style={{ backgroundColor: tpl.color }}
                                 />
                                 <span className="truncate">{tpl.name}</span>
@@ -7761,21 +7777,21 @@ export const ChartWorkspace = React.memo(
                       onClick={() =>
                         setCtxSubmenu((prev) => (prev === 'order' ? 'none' : 'order'))
                       }
-                      className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`w-full h-[28px] px-2.5 text-left flex items-center justify-between gap-2 cursor-pointer ${
                         ctxSubmenu === 'order' ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <Layers className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                      <span className="flex items-center gap-2">
+                        <Layers className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
                         <span>Visual order</span>
                       </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <ChevronRight className="w-3 h-3 text-[var(--text-muted)]" />
                     </button>
                     {ctxSubmenu === 'order' && (
                       <div
                         className={`absolute top-0 ${
                           openSubLeft ? 'right-full mr-0.5' : 'left-full ml-0.5'
-                        } w-48 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1 z-50 text-[12.5px]`}
+                        } w-44 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1 z-50 text-[12px]`}
                       >
                         {(
                           [
@@ -7792,7 +7808,7 @@ export const ChartWorkspace = React.memo(
                               onReorderDrawing(targetDrawing.id, ord.id);
                               closeCtx();
                             }}
-                            className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+                            className="w-full px-2.5 py-1 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
                           >
                             {ord.label}
                           </button>
@@ -7811,23 +7827,23 @@ export const ChartWorkspace = React.memo(
                       onClick={() =>
                         setCtxSubmenu((prev) => (prev === 'visibility' ? 'none' : 'visibility'))
                       }
-                      className={`w-full px-3 py-2 text-left flex items-center justify-between gap-2 cursor-pointer ${
+                      className={`w-full h-[28px] px-2.5 text-left flex items-center justify-between gap-2 cursor-pointer ${
                         ctxSubmenu === 'visibility'
                           ? 'bg-[var(--bg-hover)]'
                           : 'hover:bg-[var(--bg-hover)]'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <span className="w-4 h-4 shrink-0" />
+                      <span className="flex items-center gap-2">
+                        <span className="w-3.5 h-3.5 shrink-0" />
                         <span>Visibility on intervals</span>
                       </span>
-                      <ChevronRight className="w-3.5 h-3.5 text-[var(--text-muted)]" />
+                      <ChevronRight className="w-3 h-3 text-[var(--text-muted)]" />
                     </button>
                     {ctxSubmenu === 'visibility' && (
                       <div
                         className={`absolute top-0 ${
                           openSubLeft ? 'right-full mr-0.5' : 'left-full ml-0.5'
-                        } w-56 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1 z-50 text-[12.5px]`}
+                        } w-52 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1 z-50 text-[12px]`}
                       >
                         {(
                           [
@@ -7844,7 +7860,7 @@ export const ChartWorkspace = React.memo(
                               applyIntervalVisibilityPreset(targetDrawing.id, opt.id);
                               closeCtx();
                             }}
-                            className="w-full px-3 py-1.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+                            className="w-full px-2.5 py-1 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
                           >
                             {opt.label}
                           </button>
@@ -7861,9 +7877,9 @@ export const ChartWorkspace = React.memo(
                       setObjectTreeOpen(true);
                       closeCtx();
                     }}
-                    className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
                   >
-                    <span className="w-4 h-4 shrink-0" />
+                    <span className="w-3.5 h-3.5 shrink-0" />
                     <span>Object tree</span>
                   </button>
 
@@ -7877,13 +7893,13 @@ export const ChartWorkspace = React.memo(
                       onCloneDrawing(targetDrawing.id);
                       closeCtx();
                     }}
-                    className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
                   >
-                    <span className="flex items-center gap-2.5">
-                      <Copy className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                    <span className="flex items-center gap-2">
+                      <Copy className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
                       <span>Clone</span>
                     </span>
-                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">Ctrl + Drag</span>
+                    <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] shrink-0">Ctrl + Drag</span>
                   </button>
 
                   {/* 7. Copy */}
@@ -7894,13 +7910,13 @@ export const ChartWorkspace = React.memo(
                       copiedDrawingRef.current = JSON.parse(JSON.stringify(targetDrawing));
                       closeCtx();
                     }}
-                    className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
                   >
-                    <span className="flex items-center gap-2.5">
-                      <span className="w-4 h-4 shrink-0" />
+                    <span className="flex items-center gap-2">
+                      <span className="w-3.5 h-3.5 shrink-0" />
                       <span>Copy</span>
                     </span>
-                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">Ctrl + C</span>
+                    <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] shrink-0">Ctrl + C</span>
                   </button>
 
                   <div className="h-px bg-[var(--border)] my-1" />
@@ -7913,12 +7929,12 @@ export const ChartWorkspace = React.memo(
                       onUpdateDrawing(targetDrawing.id, (d) => ({ ...d, locked: !d.locked }));
                       closeCtx();
                     }}
-                    className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
                   >
                     {targetDrawing.locked ? (
-                      <Lock className="w-4 h-4 shrink-0 text-[var(--accent)]" strokeWidth={1.6} />
+                      <Lock className="w-3.5 h-3.5 shrink-0 text-[var(--accent)]" strokeWidth={1.6} />
                     ) : (
-                      <Unlock className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                      <Unlock className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
                     )}
                     <span>{targetDrawing.locked ? 'Unlock' : 'Lock'}</span>
                   </button>
@@ -7932,9 +7948,9 @@ export const ChartWorkspace = React.memo(
                       onSelectDrawingId(null);
                       closeCtx();
                     }}
-                    className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
                   >
-                    <EyeOff className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                    <EyeOff className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
                     <span>Hide</span>
                   </button>
 
@@ -7946,13 +7962,13 @@ export const ChartWorkspace = React.memo(
                       onDeleteDrawing(targetDrawing.id);
                       closeCtx();
                     }}
-                    className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
                   >
-                    <span className="flex items-center gap-2.5">
-                      <Trash2 className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                    <span className="flex items-center gap-2">
+                      <Trash2 className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
                       <span>Remove</span>
                     </span>
-                    <span className="text-[11px] text-[var(--text-muted)] shrink-0">Del</span>
+                    <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] shrink-0">Del</span>
                   </button>
 
                   <div className="h-px bg-[var(--border)] my-1" />
@@ -7965,9 +7981,9 @@ export const ChartWorkspace = React.memo(
                       onOpenDrawingSettings(targetDrawing.id, 'style');
                       closeCtx();
                     }}
-                    className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                    className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
                   >
-                    <HexSettingsIcon className="w-4 h-4 shrink-0 text-[var(--text-main)]" />
+                    <HexSettingsIcon className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" />
                     <span>Settings...</span>
                   </button>
                 </div>
@@ -7998,12 +8014,12 @@ export const ChartWorkspace = React.memo(
               ].filter(Boolean).length;
               const hasCopiedDrawing = Boolean(copiedDrawingRef.current);
 
-              const menuW = 312;
-              const menuH = activeIndCount > 0 ? 488 : 446;
+              const menuW = 286;
+              const menuH = activeIndCount > 0 ? 430 : 395;
               const leftPos = Math.max(8, Math.min(chartContextMenu.x, wrapW - menuW - 8));
               // Keep menu at least 36px above bottom of wrapper so it never clips under the time scale axis
               const topPos = Math.max(8, Math.min(chartContextMenu.y, wrapH - menuH - 36));
-              const openSubLeft = leftPos + menuW + 196 > wrapW;
+              const openSubLeft = leftPos + menuW + 190 > wrapW;
 
               return (
                 <div
@@ -8011,7 +8027,7 @@ export const ChartWorkspace = React.memo(
                   data-ui-overlay="true"
                   onContextMenu={(e) => e.preventDefault()}
                   style={{ left: `${leftPos}px`, top: `${topPos}px`, width: `${menuW}px` }}
-                  className="tv-animate-menu absolute z-50 max-h-[calc(100%-40px)] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_30px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)] py-1.5 text-[13px] text-[var(--text-main)] select-none"
+                  className="tv-animate-menu absolute z-50 max-h-[calc(100%-40px)] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[9px] shadow-[0_10px_30px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)] py-1 text-[12px] text-[var(--text-main)] select-none"
                 >
                   {/* 1. Reset chart view */}
                   <button
@@ -8021,13 +8037,13 @@ export const ChartWorkspace = React.memo(
                       handleNavResetView();
                       setChartContextMenu(null);
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      <RotateCcw className="w-[15px] h-[15px] text-[var(--text-main)]" strokeWidth={1.6} />
+                    <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
+                      <RotateCcw className="w-[13.5px] h-[13.5px] text-[var(--text-main)]" strokeWidth={1.6} />
                     </span>
                     <span className="flex-1 truncate">Reset chart view</span>
-                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                    <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] ml-3 whitespace-nowrap">
                       Alt + R
                     </span>
                   </button>
@@ -8045,9 +8061,9 @@ export const ChartWorkspace = React.memo(
                       }
                       setChartContextMenu(null);
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0" />
+                    <span className="w-[22px] shrink-0" />
                     <span className="flex-1 truncate">Copy price {priceLabel}</span>
                   </button>
 
@@ -8078,15 +8094,15 @@ export const ChartWorkspace = React.memo(
                       onSelectDrawingId(pasted.id);
                       setChartContextMenu(null);
                     }}
-                    className={`w-full h-[32px] pl-[10px] pr-[12px] text-left flex items-center transition-colors ${
+                    className={`w-full h-[28px] pl-[9px] pr-[11px] text-left flex items-center transition-colors ${
                       hasCopiedDrawing
                         ? 'hover:bg-[var(--bg-hover)] cursor-pointer'
                         : 'opacity-45 cursor-not-allowed'
                     }`}
                   >
-                    <span className="w-[26px] shrink-0" />
+                    <span className="w-[22px] shrink-0" />
                     <span className="flex-1 truncate">Paste</span>
-                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                    <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] ml-3 whitespace-nowrap">
                       Ctrl + V
                     </span>
                   </button>
@@ -8101,15 +8117,15 @@ export const ChartWorkspace = React.memo(
                       onOpenAlertAtPrice?.(ctxPrice);
                       setChartContextMenu(null);
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      <AlarmClockPlus className="w-[15px] h-[15px] text-[var(--text-main)]" strokeWidth={1.6} />
+                    <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
+                      <AlarmClockPlus className="w-[14px] h-[14px] text-[var(--text-main)]" strokeWidth={1.6} />
                     </span>
                     <span className="flex-1 truncate">
                       Add alert on {symbol} at {priceLabel}...
                     </span>
-                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                    <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] ml-3 whitespace-nowrap">
                       Alt + A
                     </span>
                   </button>
@@ -8122,15 +8138,15 @@ export const ChartWorkspace = React.memo(
                       onQuickLimitOrder?.(limitSide, ctxPrice);
                       setChartContextMenu(null);
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      <ChevronDown className="w-[15px] h-[15px] text-[var(--text-main)]" strokeWidth={1.7} />
+                    <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
+                      <ChevronDown className="w-[14px] h-[14px] text-[var(--text-main)]" strokeWidth={1.7} />
                     </span>
                     <span className="flex-1 truncate">
                       {limitSide === 'SELL' ? 'Sell' : 'Buy'} 1 {symbol} @ {priceLabel} limit
                     </span>
-                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                    <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] ml-3 whitespace-nowrap">
                       Alt + Shift + {limitSide === 'SELL' ? 'S' : 'B'}
                     </span>
                   </button>
@@ -8143,10 +8159,10 @@ export const ChartWorkspace = React.memo(
                       onQuickLimitOrder?.(stopSide, ctxPrice);
                       setChartContextMenu(null);
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      <ChevronUp className="w-[15px] h-[15px] text-[var(--text-main)]" strokeWidth={1.7} />
+                    <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
+                      <ChevronUp className="w-[14px] h-[14px] text-[var(--text-main)]" strokeWidth={1.7} />
                     </span>
                     <span className="flex-1 truncate">
                       {stopSide === 'BUY' ? 'Buy' : 'Sell'} 1 {symbol} @ {priceLabel} stop
@@ -8161,15 +8177,15 @@ export const ChartWorkspace = React.memo(
                       onOpenTradeDrawer?.();
                       setChartContextMenu(null);
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      <LayoutGrid className="w-[15px] h-[15px] text-[var(--text-main)]" strokeWidth={1.6} />
+                    <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
+                      <LayoutGrid className="w-[13.5px] h-[13.5px] text-[var(--text-main)]" strokeWidth={1.6} />
                     </span>
                     <span className="flex-1 truncate">
                       Add order on {symbol} at {priceLabel}...
                     </span>
-                    <span className="text-[11.5px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                    <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] ml-3 whitespace-nowrap">
                       Shift + T
                     </span>
                   </button>
@@ -8186,11 +8202,11 @@ export const ChartWorkspace = React.memo(
                       );
                       setChartContextMenu(null);
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                    <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                       {lockedCursorTime !== null && (
-                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                        <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                       )}
                     </span>
                     <span className="flex-1 truncate">Lock vertical cursor line by time</span>
@@ -8206,11 +8222,11 @@ export const ChartWorkspace = React.memo(
                       setTableViewOpen((v) => !v);
                       setChartContextMenu(null);
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                    <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                       {tableViewOpen && (
-                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                        <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                       )}
                     </span>
                     <span className="flex-1 truncate">Table view</span>
@@ -8224,11 +8240,11 @@ export const ChartWorkspace = React.memo(
                       setObjectTreeOpen((v) => !v);
                       setChartContextMenu(null);
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                    <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                       {objectTreeOpen && (
-                        <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                        <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                       )}
                     </span>
                     <span className="flex-1 truncate">Object tree</span>
@@ -8244,16 +8260,16 @@ export const ChartWorkspace = React.memo(
                       onClick={() =>
                         setChartCtxSubmenu((v) => (v === 'template' ? 'none' : 'template'))
                       }
-                      className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                      className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                     >
-                      <span className="w-[26px] shrink-0" />
+                      <span className="w-[22px] shrink-0" />
                       <span className="flex-1 truncate">Chart template</span>
-                      <ChevronRight className="w-[14px] h-[14px] text-[var(--text-muted)] shrink-0" />
+                      <ChevronRight className="w-[13px] h-[13px] text-[var(--text-muted)] shrink-0" />
                     </button>
 
                     {chartCtxSubmenu === 'template' && (
                       <div
-                        className={`tv-animate-menu absolute top-0 w-[196px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_8px_28px_rgba(0,0,0,0.2)] py-1.5 z-50 ${
+                        className={`tv-animate-menu absolute top-0 w-[186px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_8px_28px_rgba(0,0,0,0.2)] py-1 z-50 text-[12px] ${
                           openSubLeft ? 'right-full mr-1' : 'left-full ml-1'
                         }`}
                       >
@@ -8269,7 +8285,7 @@ export const ChartWorkspace = React.memo(
                               });
                               setChartContextMenu(null);
                             }}
-                            className="w-full h-[30px] px-3 text-left hover:bg-[var(--bg-hover)] truncate cursor-pointer font-medium"
+                            className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] truncate cursor-pointer font-medium"
                           >
                             Save current as template...
                           </button>
@@ -8280,7 +8296,7 @@ export const ChartWorkspace = React.memo(
                             onUpdateChartSettings(JSON.parse(JSON.stringify(DEFAULT_CHART_SETTINGS)));
                             setChartContextMenu(null);
                           }}
-                          className="w-full h-[30px] px-3 text-left hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] truncate cursor-pointer"
+                          className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] truncate cursor-pointer"
                         >
                           Apply Defaults
                         </button>
@@ -8296,7 +8312,7 @@ export const ChartWorkspace = React.memo(
                                     onUpdateChartSettings(JSON.parse(JSON.stringify(tpl.settings)));
                                     setChartContextMenu(null);
                                   }}
-                                  className="w-full h-[30px] px-3 text-left hover:bg-[var(--bg-hover)] truncate cursor-pointer"
+                                  className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] truncate cursor-pointer"
                                 >
                                   {tpl.name}
                                 </button>
@@ -8325,9 +8341,9 @@ export const ChartWorkspace = React.memo(
                           }));
                           setChartContextMenu(null);
                         }}
-                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                        className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                       >
-                        <span className="w-[26px] shrink-0" />
+                        <span className="w-[22px] shrink-0" />
                         <span className="flex-1 truncate">
                           Remove {activeIndCount} indicator{activeIndCount > 1 ? 's' : ''}
                         </span>
@@ -8345,10 +8361,10 @@ export const ChartWorkspace = React.memo(
                       setChartContextMenu(null);
                       onOpenChartSettings('symbol');
                     }}
-                    className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                    className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                   >
-                    <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                      <HexSettingsIcon className="w-[17px] h-[17px]" />
+                    <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
+                      <HexSettingsIcon className="w-[15px] h-[15px]" />
                     </span>
                     <span className="flex-1 truncate">Settings...</span>
                   </button>
@@ -8428,7 +8444,7 @@ export const ChartWorkspace = React.memo(
           {objectTreeOpen && (
             <div
               data-ui-overlay="true"
-              className="absolute top-12 right-20 z-40 w-[268px] max-h-[360px] flex flex-col bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl text-[12px] text-[var(--text-main)] overflow-hidden select-none"
+              className="absolute top-12 right-20 z-40 w-[256px] max-h-[360px] flex flex-col bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl text-[11.5px] text-[var(--text-main)] overflow-hidden select-none"
             >
               <div className="flex items-center justify-between px-3 py-2 border-b border-[var(--border)]">
                 <span className="font-semibold flex items-center gap-1.5">
@@ -8723,7 +8739,7 @@ export const ChartWorkspace = React.memo(
                     ? { right: `${rightScaleWidth + 24}px` }
                     : { left: `${rightScaleWidth + 24}px` }),
                 }}
-                className="absolute z-30 w-[305px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-md shadow-2xl py-1.5 text-[13px] text-[var(--text-main)] select-none"
+                className="tv-animate-menu absolute z-30 w-[276px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[9px] shadow-2xl py-1 text-[12px] text-[var(--text-main)] select-none"
               >
                 <button
                   type="button"
@@ -8731,15 +8747,15 @@ export const ChartWorkspace = React.memo(
                     onOpenAlertAtPrice?.(menuPrice);
                     setPlusMenuAnchor(null);
                   }}
-                  className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <BellPlus className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                  <span className="flex items-center gap-2 min-w-0">
+                    <BellPlus className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
                     <span className="truncate">
                       Add alert on {symbol} at {priceLabel}
                     </span>
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)] shrink-0">Alt + A</span>
+                  <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] shrink-0">Alt + A</span>
                 </button>
 
                 <button
@@ -8748,35 +8764,35 @@ export const ChartWorkspace = React.memo(
                     onOpenAlertAtPrice?.(menuPrice);
                     setPlusMenuAnchor(null);
                   }}
-                  className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <BellPlus className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                  <span className="flex items-center gap-2 min-w-0">
+                    <BellPlus className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
                     <span className="truncate">
                       Add alert on EMA at {priceLabel}
                     </span>
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)] shrink-0">Alt + A</span>
+                  <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] shrink-0">Alt + A</span>
                 </button>
 
                 {onQuickLimitOrder && (
                   <>
-                    <div className="h-px bg-[var(--border)] my-1.5" />
+                    <div className="h-px bg-[var(--border)] my-1" />
                     <button
                       type="button"
                       onClick={() => {
                         onQuickLimitOrder(isAbovePrice ? 'SELL' : 'BUY', menuPrice);
                         setPlusMenuAnchor(null);
                       }}
-                      className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
+                      className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <ChevronDown className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.7} />
+                      <span className="flex items-center gap-2 min-w-0">
+                        <ChevronDown className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.7} />
                         <span className="truncate">
                           {isAbovePrice ? 'Sell' : 'Buy'} 1 {symbol} @ {priceLabel} limit
                         </span>
                       </span>
-                      <span className="text-[11px] text-[var(--text-muted)] shrink-0">
+                      <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] shrink-0">
                         {isAbovePrice ? 'Alt + Shift + S' : 'Alt + Shift + B'}
                       </span>
                     </button>
@@ -8787,10 +8803,10 @@ export const ChartWorkspace = React.memo(
                         onQuickLimitOrder(isAbovePrice ? 'BUY' : 'SELL', menuPrice);
                         setPlusMenuAnchor(null);
                       }}
-                      className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
+                      className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <ChevronUp className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.7} />
+                      <span className="flex items-center gap-2 min-w-0">
+                        <ChevronUp className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.7} />
                         <span className="truncate">
                           {isAbovePrice ? 'Buy' : 'Sell'} 1 {symbol} @ {priceLabel} stop
                         </span>
@@ -8803,20 +8819,20 @@ export const ChartWorkspace = React.memo(
                         onQuickLimitOrder(isAbovePrice ? 'SELL' : 'BUY', menuPrice);
                         setPlusMenuAnchor(null);
                       }}
-                      className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
+                      className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
                     >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <LayoutGrid className="w-4 h-4 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                      <span className="flex items-center gap-2 min-w-0">
+                        <LayoutGrid className="w-3.5 h-3.5 shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
                         <span className="truncate">
                           Add order on {symbol} at {priceLabel}...
                         </span>
                       </span>
-                      <span className="text-[11px] text-[var(--text-muted)] shrink-0">Shift + T</span>
+                      <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] shrink-0">Shift + T</span>
                     </button>
                   </>
                 )}
 
-                <div className="h-px bg-[var(--border)] my-1.5" />
+                <div className="h-px bg-[var(--border)] my-1" />
                 <button
                   type="button"
                   onClick={() => {
@@ -8831,17 +8847,17 @@ export const ChartWorkspace = React.memo(
                     });
                     setPlusMenuAnchor(null);
                   }}
-                  className="w-full px-3 py-2 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full h-[28px] px-2.5 text-left hover:bg-[var(--bg-hover)] flex items-center justify-between gap-2 cursor-pointer"
                 >
-                  <span className="flex items-center gap-2.5 min-w-0">
-                    <svg className="w-4 h-4 shrink-0" viewBox="0 0 18 18" fill="none">
+                  <span className="flex items-center gap-2 min-w-0">
+                    <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 18 18" fill="none">
                       <line x1="1" y1="9" x2="6.5" y2="9" stroke="currentColor" strokeWidth="1.4" />
                       <circle cx="9" cy="9" r="2.2" stroke="currentColor" strokeWidth="1.4" />
                       <line x1="11.5" y1="9" x2="17" y2="9" stroke="currentColor" strokeWidth="1.4" />
                     </svg>
                     <span className="truncate">Draw horizontal line at {priceLabel}</span>
                   </span>
-                  <span className="text-[11px] text-[var(--text-muted)] shrink-0">Alt + H</span>
+                  <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] shrink-0">Alt + H</span>
                 </button>
               </div>
             );
@@ -8866,7 +8882,7 @@ export const ChartWorkspace = React.memo(
                 type="button"
                 onClick={() => onOpenChartSettings('scales')}
                 title="Price Scale & Currency Settings"
-                className="h-[24px] px-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-app)]/95 hover:bg-[var(--bg-hover)] text-[12px] font-normal text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                className="h-[21px] px-1.5 rounded-[4px] border border-[var(--border)] bg-[var(--bg-app)]/95 hover:bg-[var(--bg-hover)] text-[11px] font-normal text-[var(--text-main)] inline-flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <span>{symbol.endsWith('USDT') ? 'USDT' : symbol.endsWith('USD') ? 'USD' : 'Quote'}</span>
                 <TvChevronDownIcon className="w-[7px] h-[4px] text-[var(--text-muted)]" />
@@ -8900,7 +8916,7 @@ export const ChartWorkspace = React.memo(
                   if (nextAuto) applyScaleMode('auto');
                 }}
                 title="Toggle Auto Scale (fits data to screen)"
-                className={`w-[20px] h-[20px] rounded-[4px] text-[13px] leading-none font-normal inline-flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-[18px] h-[18px] rounded-[4px] text-[11px] leading-none font-medium inline-flex items-center justify-center transition-colors cursor-pointer ${
                   chartSettings.scales.autoScale
                     ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f]'
                     : 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-control)] hover:bg-[var(--bg-hover)]'
@@ -8912,7 +8928,7 @@ export const ChartWorkspace = React.memo(
                 type="button"
                 onClick={() => applyScaleMode(scaleMode === 'log' ? 'regular' : 'log')}
                 title="Toggle Logarithmic Scale (Alt+L)"
-                className={`w-[20px] h-[20px] rounded-[4px] text-[13px] leading-none font-normal inline-flex items-center justify-center transition-colors cursor-pointer ${
+                className={`w-[18px] h-[18px] rounded-[4px] text-[11px] leading-none font-medium inline-flex items-center justify-center transition-colors cursor-pointer ${
                   scaleMode === 'log'
                     ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f]'
                     : 'bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border-control)] hover:bg-[var(--bg-hover)]'
@@ -8955,9 +8971,9 @@ export const ChartWorkspace = React.memo(
                   chartSettings.scales.scalesPlacement === 'right' ? rightScaleWidth + 12 : 12
                 }px`,
               }}
-              className="absolute bottom-[40px] z-20 w-[34px] h-[34px] rounded-[6px] bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border)] shadow-[0_2px_6px_rgba(0,0,0,0.18)] hover:bg-[var(--bg-hover)] active:scale-95 transition-all inline-flex items-center justify-center cursor-pointer"
+              className="absolute bottom-[40px] z-20 w-[30px] h-[30px] rounded-[6px] bg-[var(--bg-surface)] text-[var(--text-main)] border border-[var(--border)] shadow-[0_2px_6px_rgba(0,0,0,0.18)] hover:bg-[var(--bg-hover)] active:scale-95 transition-all inline-flex items-center justify-center cursor-pointer"
             >
-              <NavScrollRecentIcon className="w-[18px] h-[18px]" />
+              <NavScrollRecentIcon className="w-[16px] h-[16px]" />
             </button>
           )}
 
@@ -8975,7 +8991,7 @@ export const ChartWorkspace = React.memo(
               onExitReplay={onExitReplay}
             />
           )}
-          {/* Bottom-Right Price Scale Corner Hexagon Gear Icon (Exact Match to Screenshot 4 & Full-Screen) */}
+          {/* Bottom-Right Price Scale Corner Hexagon Gear Icon */}
           <div
             ref={scaleMenuRef}
             data-ui-overlay="true"
@@ -8992,13 +9008,13 @@ export const ChartWorkspace = React.memo(
                 setScaleSubmenu('none');
               }}
               title="Price Scale Settings"
-              className={`w-[26px] h-[26px] rounded inline-flex items-center justify-center transition-colors cursor-pointer ${
+              className={`w-[24px] h-[24px] rounded inline-flex items-center justify-center transition-colors cursor-pointer ${
                 scaleMenuOpen
                   ? 'bg-[var(--bg-hover)] text-[var(--text-main)]'
                   : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
               }`}
             >
-              <HexSettingsIcon className="w-[17px] h-[17px]" />
+              <HexSettingsIcon className="w-[15px] h-[15px]" />
             </button>
 
             {scaleMenuOpen && (
@@ -9006,7 +9022,7 @@ export const ChartWorkspace = React.memo(
                 onMouseLeave={() => setScaleSubmenu('none')}
                 className={`tv-animate-menu absolute ${
                   chartSettings.scales.scalesPlacement === 'left' ? 'left-1' : 'right-1'
-                } bottom-[30px] w-[240px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)] py-[6px] z-50 text-[13.5px] leading-[20px] font-normal text-[var(--text-main)] select-none`}
+                } bottom-[30px] w-[224px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[9px] shadow-[0_10px_28px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)] py-1 z-50 text-[12px] leading-[18px] font-normal text-[var(--text-main)] select-none`}
               >
                 {/* Group 1: Auto, Lock ratio, Scale price chart only, Invert */}
                 <button
@@ -9021,11 +9037,11 @@ export const ChartWorkspace = React.memo(
                     if (next) applyScaleMode('auto');
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                  <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                     {chartSettings.scales.autoScale && (
-                      <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                     )}
                   </span>
                   <span className="flex-1 truncate">Auto (fits data to screen)</span>
@@ -9044,11 +9060,11 @@ export const ChartWorkspace = React.memo(
                     });
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                  <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                     {chartSettings.scales.lockPriceToBarRatio && (
-                      <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                     )}
                   </span>
                   <span className="flex-1 truncate">Lock price to bar ratio</span>
@@ -9061,11 +9077,11 @@ export const ChartWorkspace = React.memo(
                     setScalePriceChartOnly((v) => !v);
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                  <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                     {scalePriceChartOnly && (
-                      <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                     )}
                   </span>
                   <span className="flex-1 truncate">Scale price chart only</span>
@@ -9084,15 +9100,15 @@ export const ChartWorkspace = React.memo(
                     });
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                  <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                     {chartSettings.scales.invertScale && (
-                      <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                     )}
                   </span>
                   <span className="flex-1 truncate">Invert scale</span>
-                  <span className="text-[12px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                  <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] ml-3 whitespace-nowrap">
                     Alt + I
                   </span>
                 </button>
@@ -9104,18 +9120,18 @@ export const ChartWorkspace = React.memo(
                     handleNavResetView();
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                    <RotateCcw className="w-[14px] h-[14px]" strokeWidth={1.7} />
+                  <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
+                    <RotateCcw className="w-[13.5px] h-[13.5px]" strokeWidth={1.7} />
                   </span>
                   <span className="flex-1 truncate">Reset chart view</span>
-                  <span className="text-[12px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                  <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] ml-3 whitespace-nowrap">
                     Alt + R
                   </span>
                 </button>
 
-                <div className="border-t border-[var(--border)] my-[6px]" />
+                <div className="border-t border-[var(--border)] my-1" />
 
                 {/* Group 2: Regular, Percent, Indexed to 100, Logarithmic */}
                 {(
@@ -9139,14 +9155,14 @@ export const ChartWorkspace = React.memo(
                         applyScaleMode(item.id);
                         setScaleMenuOpen(false);
                       }}
-                      className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                      className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                     >
-                      <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
-                        {active && <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />}
+                      <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
+                        {active && <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />}
                       </span>
                       <span className="flex-1 truncate">{item.label}</span>
                       {item.shortcut && (
-                        <span className="text-[12px] text-[var(--text-muted)] ml-3 whitespace-nowrap">
+                        <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] ml-3 whitespace-nowrap">
                           {item.shortcut}
                         </span>
                       )}
@@ -9154,7 +9170,7 @@ export const ChartWorkspace = React.memo(
                   );
                 })}
 
-                <div className="border-t border-[var(--border)] my-[6px]" />
+                <div className="border-t border-[var(--border)] my-1" />
 
                 {/* Group 3: Move scale to left/right */}
                 <button
@@ -9171,9 +9187,9 @@ export const ChartWorkspace = React.memo(
                     });
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-[26px] shrink-0" />
+                  <span className="w-[22px] shrink-0" />
                   <span className="flex-1 truncate">
                     {chartSettings.scales.scalesPlacement === 'left'
                       ? 'Move scale to right'
@@ -9181,7 +9197,7 @@ export const ChartWorkspace = React.memo(
                   </span>
                 </button>
 
-                <div className="border-t border-[var(--border)] my-[6px]" />
+                <div className="border-t border-[var(--border)] my-1" />
 
                 {/* Group 4: Labels >, Lines >, Plus button */}
                 <div
@@ -9193,22 +9209,22 @@ export const ChartWorkspace = React.memo(
                     onClick={() =>
                       setScaleSubmenu((prev) => (prev === 'labels' ? 'none' : 'labels'))
                     }
-                    className={`w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors ${
+                    className={`w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors ${
                       scaleSubmenu === 'labels' ? 'bg-[var(--bg-hover)]' : ''
                     }`}
                   >
-                    <span className="w-[26px] shrink-0" />
+                    <span className="w-[22px] shrink-0" />
                     <span className="flex-1 truncate">Labels</span>
-                    <ChevronRight className="w-[14px] h-[14px] text-[var(--text-main)] ml-2 shrink-0" strokeWidth={1.6} />
+                    <ChevronRight className="w-[13px] h-[13px] text-[var(--text-main)] ml-2 shrink-0" strokeWidth={1.6} />
                   </button>
 
                   {scaleSubmenu === 'labels' && (
                     <div
-                      className={`absolute top-[-6px] ${
+                      className={`absolute top-[-4px] ${
                         chartSettings.scales.scalesPlacement === 'left'
                           ? 'left-full ml-[2px]'
                           : 'right-full mr-[2px]'
-                      } w-[224px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[6px] shadow-[0_2px_12px_rgba(0,0,0,0.18)] py-[6px] z-50 text-[14px]`}
+                      } w-[204px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[7px] shadow-[0_2px_12px_rgba(0,0,0,0.18)] py-1 z-50 text-[12px]`}
                     >
                       <button
                         type="button"
@@ -9224,11 +9240,11 @@ export const ChartWorkspace = React.memo(
                             },
                           });
                         }}
-                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                        className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
                       >
-                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                        <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                           {chartSettings.scales.symbolLabel !== 'hidden' && (
-                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                            <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                           )}
                         </span>
                         <span className="flex-1 truncate">Symbol last price</span>
@@ -9247,11 +9263,11 @@ export const ChartWorkspace = React.memo(
                             },
                           });
                         }}
-                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                        className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
                       >
-                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                        <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                           {chartSettings.scales.indicatorsLabel !== 'hidden' && (
-                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                            <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                           )}
                         </span>
                         <span className="flex-1 truncate">Indicators value</span>
@@ -9267,11 +9283,11 @@ export const ChartWorkspace = React.memo(
                             },
                           });
                         }}
-                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                        className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
                       >
-                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                        <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                           {chartSettings.scales.countdownToBarClose && (
-                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                            <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                           )}
                         </span>
                         <span className="flex-1 truncate">Countdown to bar close</span>
@@ -9287,11 +9303,11 @@ export const ChartWorkspace = React.memo(
                             },
                           });
                         }}
-                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                        className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
                       >
-                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                        <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                           {chartSettings.scales.noOverlappingLabels && (
-                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                            <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                           )}
                         </span>
                         <span className="flex-1 truncate">No overlapping labels</span>
@@ -9309,22 +9325,22 @@ export const ChartWorkspace = React.memo(
                     onClick={() =>
                       setScaleSubmenu((prev) => (prev === 'lines' ? 'none' : 'lines'))
                     }
-                    className={`w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors ${
+                    className={`w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors ${
                       scaleSubmenu === 'lines' ? 'bg-[var(--bg-hover)]' : ''
                     }`}
                   >
-                    <span className="w-[26px] shrink-0" />
+                    <span className="w-[22px] shrink-0" />
                     <span className="flex-1 truncate">Lines</span>
-                    <ChevronRight className="w-[14px] h-[14px] text-[var(--text-main)] ml-2 shrink-0" strokeWidth={1.6} />
+                    <ChevronRight className="w-[13px] h-[13px] text-[var(--text-main)] ml-2 shrink-0" strokeWidth={1.6} />
                   </button>
 
                   {scaleSubmenu === 'lines' && (
                     <div
-                      className={`absolute top-[-6px] ${
+                      className={`absolute top-[-4px] ${
                         chartSettings.scales.scalesPlacement === 'left'
                           ? 'left-full ml-[2px]'
                           : 'right-full mr-[2px]'
-                      } w-[224px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[6px] shadow-[0_2px_12px_rgba(0,0,0,0.18)] py-[6px] z-50 text-[14px]`}
+                      } w-[204px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[7px] shadow-[0_2px_12px_rgba(0,0,0,0.18)] py-1 z-50 text-[12px]`}
                     >
                       <button
                         type="button"
@@ -9340,11 +9356,11 @@ export const ChartWorkspace = React.memo(
                             },
                           });
                         }}
-                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                        className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
                       >
-                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                        <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                           {chartSettings.scales.symbolLabel === 'value_line' && (
-                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                            <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                           )}
                         </span>
                         <span className="flex-1 truncate">Price line</span>
@@ -9363,11 +9379,11 @@ export const ChartWorkspace = React.memo(
                             },
                           });
                         }}
-                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                        className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
                       >
-                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                        <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                           {chartSettings.scales.highLowLines !== 'hidden' && (
-                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                            <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                           )}
                         </span>
                         <span className="flex-1 truncate">High and low price</span>
@@ -9386,11 +9402,11 @@ export const ChartWorkspace = React.memo(
                             },
                           });
                         }}
-                        className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
+                        className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer"
                       >
-                        <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                        <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                           {chartSettings.scales.bidAskLines !== 'hidden' && (
-                            <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                            <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                           )}
                         </span>
                         <span className="flex-1 truncate">Bid and ask</span>
@@ -9412,17 +9428,17 @@ export const ChartWorkspace = React.memo(
                     });
                     setScaleMenuOpen(false);
                   }}
-                  className="w-full h-[32px] pl-[10px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  className="w-full h-[28px] pl-[9px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-[26px] shrink-0 inline-flex items-center justify-start">
+                  <span className="w-[22px] shrink-0 inline-flex items-center justify-start">
                     {chartSettings.scales.plusButton && (
-                      <Check className="w-[15px] h-[15px]" strokeWidth={1.7} />
+                      <Check className="w-[14px] h-[14px]" strokeWidth={1.7} />
                     )}
                   </span>
                   <span className="flex-1 truncate">Plus button</span>
                 </button>
 
-                <div className="border-t border-[var(--border)] my-[6px]" />
+                <div className="border-t border-[var(--border)] my-1" />
 
                 {/* Group 5: More settings... */}
                 <button
@@ -9433,10 +9449,10 @@ export const ChartWorkspace = React.memo(
                     setScaleSubmenu('none');
                     onOpenChartSettings('scales');
                   }}
-                  className="w-full h-[34px] pl-[8px] pr-[12px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
+                  className="w-full h-[28px] pl-[8px] pr-[11px] text-left hover:bg-[var(--bg-hover)] flex items-center cursor-pointer transition-colors"
                 >
-                  <span className="w-[28px] shrink-0 inline-flex items-center justify-start">
-                    <HexSettingsIcon className="w-[19px] h-[19px]" />
+                  <span className="w-[23px] shrink-0 inline-flex items-center justify-start">
+                    <HexSettingsIcon className="w-[16px] h-[16px]" />
                   </span>
                   <span className="flex-1 truncate">More settings...</span>
                 </button>
@@ -9459,8 +9475,8 @@ export const ChartWorkspace = React.memo(
           </div>
         )}
 
-        {/* Bottom Date Range & UTC Clock Strip */}
-        <div className="h-[38px] border-t border-[var(--border)] bg-[var(--bg-surface)] flex items-center justify-between px-2.5 text-[13px] shrink-0 select-none relative">
+        {/* Bottom Date Range & UTC Clock Strip (OpenMarket 32px footer, 11px date tabs & timer) */}
+        <div className="h-[32px] border-t border-[var(--border)] bg-[var(--bg-surface)] flex items-center justify-between px-2 text-[11px] shrink-0 select-none relative">
           <div className="flex items-center gap-0.5">
             {(
               [
@@ -9504,7 +9520,7 @@ export const ChartWorkspace = React.memo(
                   const targetBars = Math.max(12, Math.round((spanDays * 86400) / barSec));
                   applyZoomRange(targetBars);
                 }}
-                className={`tv-press h-[26px] px-[7px] rounded-[6px] font-mono-num text-[12.5px] transition-colors cursor-pointer ${
+                className={`tv-press h-[22px] px-[6px] rounded-[5px] font-mono-num text-[11px] transition-colors cursor-pointer ${
                   activeDateRange === rng.id
                     ? 'bg-[var(--bg-active-blue)] text-[var(--accent)] font-semibold'
                     : 'text-[var(--text-main)]/85 font-medium hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
@@ -9514,21 +9530,21 @@ export const ChartWorkspace = React.memo(
               </button>
             ))}
 
-            <div className="w-px h-[18px] bg-[var(--border)] mx-1.5" />
+            <div className="w-px h-[15px] bg-[var(--border)] mx-1" />
 
-            {/* Go to Date Calendar-Arrow Button (Official 28x28 SVG) */}
+            {/* Go to Date Calendar-Arrow Button */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setGoToDateOpen((v) => !v)}
                 title="Go to..."
-                className={`w-[30px] h-[30px] rounded-[4px] inline-flex items-center justify-center transition-colors cursor-pointer ${
+                className={`tv-press w-[24px] h-[24px] rounded-[4px] inline-flex items-center justify-center transition-colors cursor-pointer ${
                   goToDateOpen
                     ? 'bg-[var(--bg-active)] text-[var(--accent)]'
                     : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
-                <GoToDateTvIcon className="w-[26px] h-[26px]" />
+                <GoToDateTvIcon className="w-[20px] h-[20px]" />
               </button>
 
               {goToDateOpen && (
@@ -9554,17 +9570,17 @@ export const ChartWorkspace = React.memo(
                     }
                     setGoToDateOpen(false);
                   }}
-                  className="absolute left-0 bottom-9 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] p-2.5 z-50 flex items-center gap-2"
+                  className="tv-animate-menu absolute left-0 bottom-8 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] p-2 z-50 flex items-center gap-1.5"
                 >
                   <input
                     type="date"
                     value={goToDateVal}
                     onChange={(e) => setGoToDateVal(e.target.value)}
-                    className="h-7 px-2 rounded border border-[var(--border-control)] bg-[var(--bg-app)] text-[13px] text-[var(--text-main)] outline-none focus:border-[var(--accent)]"
+                    className="h-6 px-2 rounded border border-[var(--border-control)] bg-[var(--bg-app)] text-[11.5px] text-[var(--text-main)] outline-none focus:border-[var(--accent)]"
                   />
                   <button
                     type="submit"
-                    className="h-7 px-2.5 rounded bg-[var(--accent)] text-white text-[13px] font-medium cursor-pointer"
+                    className="h-6 px-2 rounded bg-[var(--accent)] text-white text-[11.5px] font-medium cursor-pointer"
                   >
                     Go
                   </button>
@@ -9573,12 +9589,12 @@ export const ChartWorkspace = React.memo(
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="font-mono-num text-[14px] text-[var(--text-main)] px-1.5 py-0.5 rounded-[4px] hover:bg-[var(--bg-hover)] transition-colors">
+          <div className="flex items-center gap-1.5">
+            <span className="font-mono-num text-[11px] font-medium tracking-[0.02em] text-[var(--text-main)] px-1.5 py-0.5 rounded-[4px] hover:bg-[var(--bg-hover)] transition-colors">
               {clockStr}
             </span>
-            <div className="hidden sm:block w-px h-[18px] bg-[var(--border)]" />
-            <div className="hidden sm:flex items-center gap-1">
+            <div className="hidden sm:block w-px h-[15px] bg-[var(--border)]" />
+            <div className="hidden sm:flex items-center gap-0.5">
               {(
                 [
                   { id: 'pct', label: '%' },
@@ -9601,7 +9617,7 @@ export const ChartWorkspace = React.memo(
                       applyScaleMode(scaleMode === m.id ? 'regular' : m.id);
                     }
                   }}
-                  className={`h-[26px] px-1.5 rounded-[4px] text-[13.5px] font-normal cursor-pointer transition-colors hover:bg-[var(--bg-hover)] ${
+                  className={`tv-press h-[22px] px-1.5 rounded-[4px] text-[11px] font-semibold cursor-pointer transition-colors hover:bg-[var(--bg-hover)] ${
                     (m.id === 'auto' ? chartSettings.scales.autoScale : scaleMode === m.id)
                       ? 'text-[var(--accent)]'
                       : 'text-[var(--text-main)]'

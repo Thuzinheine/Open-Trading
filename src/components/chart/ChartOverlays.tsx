@@ -70,7 +70,7 @@ export const ChartStatusTickerDelta: React.FC<{
   if (!visible || !ticker) return null;
   return (
     <span
-      className={`font-mono-num text-[12px] font-medium ${
+      className={`font-mono-num text-[11px] font-medium ${
         ticker.pct >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'
       }`}
     >

@@ -118,7 +118,7 @@ export function TvSelect<T extends string | number = string>({
           e.stopPropagation();
           if (!disabled) setOpen((v) => !v);
         }}
-        className={`h-[34px] px-2.5 rounded-[7px] border bg-[var(--bg-surface)] text-[13px] text-[var(--text-main)] inline-flex items-center justify-between gap-2 transition-colors outline-none select-none ${
+        className={`h-[30px] px-2.5 rounded-[6px] border bg-[var(--bg-surface)] text-[12px] text-[var(--text-main)] inline-flex items-center justify-between gap-2 transition-colors outline-none select-none ${
           disabled
             ? 'opacity-40 cursor-not-allowed border-[var(--border)]'
             : open
@@ -166,7 +166,7 @@ export function TvSelect<T extends string | number = string>({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className={`w-full text-left px-2.5 py-[6px] rounded-[6px] text-[13px] leading-[18px] transition-colors cursor-pointer block whitespace-nowrap ${
+                  className={`w-full text-left px-2.5 py-[5px] rounded-[5px] text-[12px] leading-[17px] transition-colors cursor-pointer block whitespace-nowrap ${
                     mono ? 'font-mono-num' : ''
                   } ${
                     isSelected

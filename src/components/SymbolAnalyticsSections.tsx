@@ -317,11 +317,11 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
   }, [candles, dailyHistory]);
 
   return (
-    <div className="space-y-4 pt-3 mt-3 border-t border-[var(--border)]/70">
-      {/* KEY STATS (Exact match to Full-Screen Screenshot 3) */}
+    <div className="space-y-3 pt-2.5 mt-2.5 border-t border-[var(--border)]/70">
+      {/* KEY STATS */}
       <div>
-        <div className="text-[12.5px] font-bold text-[var(--text-main)] mb-2">Key stats</div>
-        <div className="space-y-1.5 text-[12px]">
+        <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)] mb-1.5">Key stats</div>
+        <div className="space-y-1 text-[11.5px]">
           <div className="flex items-center justify-between">
             <span className="text-[var(--text-muted)]">Open interest</span>
             <span className="font-mono-num font-semibold text-[var(--text-main)] tabular-nums">
@@ -349,9 +349,9 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
         </div>
       </div>
 
-      {/* PERFORMANCE 6-TILE GRID (Exact match to Full-Screen Screenshot 3) */}
+      {/* PERFORMANCE 6-TILE GRID */}
       <div>
-        <div className="text-[12.5px] font-bold text-[var(--text-main)] mb-2">Performance</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)] mb-1.5">Performance</div>
         <div className="grid grid-cols-3 gap-1.5">
           {perfTiles.map((tile) => {
             const hasVal = tile.pct !== null;
@@ -359,7 +359,7 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
             return (
               <div
                 key={tile.label}
-                className={`rounded-[6px] py-2 px-1.5 text-center transition-colors ${
+                className={`rounded-[5px] py-1.5 px-1.5 text-center transition-colors ${
                   !hasVal
                     ? 'bg-[var(--bg-elevated)]'
                     : isPos
@@ -368,7 +368,7 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
                 }`}
               >
                 <div
-                  className={`font-mono-num text-[11.5px] font-semibold tabular-nums leading-tight ${
+                  className={`font-mono-num text-[11px] font-semibold tabular-nums leading-tight ${
                     !hasVal
                       ? 'text-[var(--text-muted)]'
                       : isPos
@@ -379,7 +379,7 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
                   {hasVal ? `${isPos ? '' : ''}${tile.pct!.toFixed(2)}%` : '—'}
                 </div>
                 <div
-                  className={`text-[10px] font-medium mt-0.5 ${
+                  className={`text-[9.5px] font-medium mt-0.5 ${
                     !hasVal
                       ? 'text-[var(--text-muted)]'
                       : isPos
@@ -395,12 +395,12 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
         </div>
       </div>
 
-      {/* SEASONALS MINI-CHART (Exact match to Full-Screen Screenshot 1) */}
+      {/* SEASONALS MINI-CHART */}
       {seasonals.years.length > 0 && (
         <div className="pt-2 border-t border-[var(--border)]/60">
-          <div className="text-[12.5px] font-bold text-[var(--text-main)] mb-2">Seasonals</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)] mb-1.5">Seasonals</div>
           <div className="w-full">
-            <svg viewBox="0 0 250 100" className="w-full h-[98px] overflow-visible">
+            <svg viewBox="0 0 250 100" className="w-full h-[92px] overflow-visible">
               <line
                 x1="0"
                 y1="50"
@@ -428,12 +428,12 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
                   </g>
                 ))}
             </svg>
-            <div className="flex items-center justify-between text-[10.5px] text-[var(--text-muted)] px-0.5 mt-1">
+            <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] px-0.5 mt-1">
               <span>Jan</span>
               <span>May</span>
               <span>Sep</span>
             </div>
-            <div className="flex items-center justify-center gap-3 mt-2 text-[11px] text-[var(--text-muted)]">
+            <div className="flex items-center justify-center gap-3 mt-1.5 text-[10.5px] text-[var(--text-muted)]">
               {seasonals.years.map((yr) => (
                 <span key={yr.year} className="inline-flex items-center gap-1 font-mono-num">
                   <span
@@ -444,11 +444,11 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
                 </span>
               ))}
             </div>
-            <div className="mt-2.5 flex justify-center">
+            <div className="mt-2 flex justify-center">
               <button
                 type="button"
                 onClick={() => setShowMoreSeasonals((v) => !v)}
-                className="px-3 py-1 rounded-[5px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11.5px] font-medium text-[var(--text-main)] transition-colors cursor-pointer"
+                className="px-2.5 py-1 rounded-[5px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-main)] transition-colors cursor-pointer"
               >
                 {showMoreSeasonals ? 'Hide seasonals' : 'More seasonals'}
               </button>
@@ -480,13 +480,12 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
         </div>
       )}
 
-      {/* TECHNICALS SPEEDOMETER GAUGE (Exact match to Full-Screen Screenshot 1) */}
+      {/* TECHNICALS SPEEDOMETER GAUGE */}
       <div ref={technicalsRef} className="pt-2 border-t border-[var(--border)]/60 pb-2">
-        <div className="text-[12.5px] font-bold text-[var(--text-main)] mb-1">Technicals</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.05em] text-[var(--text-muted)] mb-1">Technicals</div>
         <div className="flex flex-col items-center">
-          <svg viewBox="0 0 180 102" className="w-[172px] h-[96px]">
-            {/* 5-segment TradingView Speedometer Arc */}
-            {/* Strong Sell (Dark Red) */}
+          <svg viewBox="0 0 180 102" className="w-[164px] h-[90px]">
+            {/* 5-segment Speedometer Arc */}
             <path
               d="M 22 86 A 68 68 0 0 1 36 45"
               fill="none"
@@ -494,7 +493,6 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
               strokeWidth="4.5"
               strokeLinecap="round"
             />
-            {/* Sell (Coral Red) */}
             <path
               d="M 40 40 A 68 68 0 0 1 73 20"
               fill="none"
@@ -502,7 +500,6 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
               strokeWidth="4.5"
               strokeLinecap="round"
             />
-            {/* Neutral (Light Gray) */}
             <path
               d="M 79 19 A 68 68 0 0 1 101 19"
               fill="none"
@@ -510,7 +507,6 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
               strokeWidth="4.5"
               strokeLinecap="round"
             />
-            {/* Buy (Light Blue) */}
             <path
               d="M 107 20 A 68 68 0 0 1 140 40"
               fill="none"
@@ -518,7 +514,6 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
               strokeWidth="4.5"
               strokeLinecap="round"
             />
-            {/* Strong Buy (Royal Blue) */}
             <path
               d="M 144 45 A 68 68 0 0 1 158 86"
               fill="none"
@@ -544,7 +539,7 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
           </svg>
 
           <div
-            className="text-[14px] font-bold tracking-tight -mt-1"
+            className="text-[12.5px] font-semibold tracking-tight -mt-1"
             style={{ color: technicals.color }}
           >
             {technicals.label}
@@ -553,27 +548,27 @@ export const SymbolAnalyticsSections: React.FC<SymbolAnalyticsSectionsProps> = (
           <button
             type="button"
             onClick={() => setShowMoreTechnicals((v) => !v)}
-            className="mt-2.5 px-3 py-1 rounded-[5px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11.5px] font-medium text-[var(--text-main)] transition-colors cursor-pointer"
+            className="mt-2 px-2.5 py-1 rounded-[5px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[11px] font-medium text-[var(--text-main)] transition-colors cursor-pointer"
           >
             {showMoreTechnicals ? 'Hide technicals' : 'More technicals'}
           </button>
 
           {showMoreTechnicals && (
-            <div className="w-full mt-2.5 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)]/60 p-2.5 text-[11.5px]">
+            <div className="w-full mt-2 rounded-md border border-[var(--border)] bg-[var(--bg-elevated)]/60 p-2 text-[11px]">
               <div className="grid grid-cols-3 text-center gap-1 font-mono-num">
                 <div>
-                  <div className="text-[#f23645] font-bold text-[13px]">{technicals.sellCount}</div>
-                  <div className="text-[10px] text-[var(--text-muted)]">Sell</div>
+                  <div className="text-[#f23645] font-bold text-[12px]">{technicals.sellCount}</div>
+                  <div className="text-[9.5px] text-[var(--text-muted)]">Sell</div>
                 </div>
                 <div>
-                  <div className="text-[var(--text-main)] font-bold text-[13px]">
+                  <div className="text-[var(--text-main)] font-bold text-[12px]">
                     {technicals.neutralCount}
                   </div>
-                  <div className="text-[10px] text-[var(--text-muted)]">Neutral</div>
+                  <div className="text-[9.5px] text-[var(--text-muted)]">Neutral</div>
                 </div>
                 <div>
-                  <div className="text-[#2962ff] font-bold text-[13px]">{technicals.buyCount}</div>
-                  <div className="text-[10px] text-[var(--text-muted)]">Buy</div>
+                  <div className="text-[#2962ff] font-bold text-[12px]">{technicals.buyCount}</div>
+                  <div className="text-[9.5px] text-[var(--text-muted)]">Buy</div>
                 </div>
               </div>
               {technicals.rsiVal !== null && (

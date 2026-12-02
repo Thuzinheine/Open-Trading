@@ -103,7 +103,7 @@ const TvCheckbox: React.FC<{
           </svg>
         )}
       </button>
-      {label !== undefined && <span className="text-[13px] leading-[18px]">{label}</span>}
+      {label !== undefined && <span className="text-[12px] leading-[17px]">{label}</span>}
     </label>
   );
 };
@@ -413,7 +413,7 @@ const SwatchPicker: React.FC<SwatchPickerProps> = ({
         onMouseDown={(e) => e.stopPropagation()}
         onClick={toggle}
         title={title || displayColor}
-        className={`w-[34px] h-[34px] rounded-[6px] border bg-[var(--bg-surface)] p-[4px] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 transition-colors ${
+        className={`w-[30px] h-[30px] rounded-[6px] border bg-[var(--bg-surface)] p-[3px] flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 transition-colors ${
           isOpen
             ? 'border-[#2962ff] ring-1 ring-[#2962ff]'
             : 'border-[var(--border)] hover:border-[var(--text-muted)]'
@@ -556,21 +556,21 @@ const LineStyleSwatchPicker: React.FC<{
         onMouseDown={(e) => e.stopPropagation()}
         onClick={toggle}
         title={title}
-        className={`h-[34px] px-[5px] rounded-[6px] border bg-[var(--bg-surface)] inline-flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 transition-colors ${
+        className={`h-[30px] px-[5px] rounded-[6px] border bg-[var(--bg-surface)] inline-flex items-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0 transition-colors ${
           isOpen
             ? 'border-[#2962ff] ring-1 ring-[#2962ff]'
             : 'border-[var(--border)] hover:border-[var(--text-muted)]'
         }`}
       >
         {isTranslucent ? (
-          <span className="w-[22px] h-[22px] rounded-[4px] relative overflow-hidden shrink-0 block">
+          <span className="w-[20px] h-[20px] rounded-[4px] relative overflow-hidden shrink-0 block">
             <span className="absolute inset-0" style={CHECKERBOARD_22_STYLE} />
             <span className="absolute inset-0" style={{ backgroundColor: displayColor }} />
             <span className="absolute inset-0 rounded-[4px] border border-black/10 dark:border-white/10 pointer-events-none" />
           </span>
         ) : (
           <span
-            className="w-[22px] h-[22px] rounded-[4px] border border-black/10 dark:border-white/10 shrink-0 block"
+            className="w-[20px] h-[20px] rounded-[4px] border border-black/10 dark:border-white/10 shrink-0 block"
             style={{ backgroundColor: displayColor }}
           />
         )}
@@ -725,7 +725,7 @@ const SplitLineSwatch: React.FC<{
         disabled={disabled}
         onClick={toggle}
         title={title}
-        className={`h-[34px] px-[5px] rounded-[6px] border bg-[var(--bg-surface)] inline-flex items-center gap-2 shrink-0 transition-colors ${
+        className={`h-[30px] px-[5px] rounded-[6px] border bg-[var(--bg-surface)] inline-flex items-center gap-2 shrink-0 transition-colors ${
           isOpen
             ? 'border-[#2962ff] ring-1 ring-[#2962ff]'
             : 'border-[var(--border)] hover:border-[#9598a1] dark:hover:border-[#787b86]'
@@ -734,7 +734,7 @@ const SplitLineSwatch: React.FC<{
         }`}
       >
         <span
-          className="w-[22px] h-[22px] rounded-[4px] border border-black/10 dark:border-white/10 shrink-0 block"
+          className="w-[20px] h-[20px] rounded-[4px] border border-black/10 dark:border-white/10 shrink-0 block"
           style={{
             background: `linear-gradient(135deg, ${colorA} 50%, ${colorB} 50%)`,
           }}
@@ -834,7 +834,7 @@ const TvMultiCheckSelect: React.FC<{
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        className={`h-[34px] px-2.5 rounded-[7px] border bg-[var(--bg-surface)] text-[13px] text-[var(--text-main)] inline-flex items-center justify-between gap-2 transition-colors outline-none select-none cursor-pointer ${
+        className={`h-[30px] px-2.5 rounded-[6px] border bg-[var(--bg-surface)] text-[12px] text-[var(--text-main)] inline-flex items-center justify-between gap-2 transition-colors outline-none select-none cursor-pointer ${
           open
             ? 'border-[#131722] dark:border-[#d1d4dc]'
             : 'border-[var(--border)] hover:border-[#9598a1] dark:hover:border-[#787b86]'
@@ -869,10 +869,10 @@ const TvMultiCheckSelect: React.FC<{
               <div
                 key={it.key}
                 onClick={() => it.onToggle(!it.checked)}
-                className="px-2 py-1.5 rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
+                className="px-2 py-1 rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center gap-2 cursor-pointer"
               >
                 <TvCheckbox checked={it.checked} onChange={it.onToggle} />
-                <span className="text-[13px] text-[var(--text-main)] whitespace-nowrap">{it.label}</span>
+                <span className="text-[12px] text-[var(--text-main)] whitespace-nowrap">{it.label}</span>
               </div>
             ))}
           </div>,
@@ -982,10 +982,10 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
   const themeLineDefault = isDarkMode ? '#1e2433' : '#e2e8f0';
 
   const numClass =
-    'h-[34px] w-[104px] px-2.5 rounded-[7px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[13px] outline-none focus:border-[var(--accent)] transition-colors';
+    'h-[30px] w-[100px] px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12px] outline-none focus:border-[var(--accent)] transition-colors';
 
   const sectionHeading =
-    'text-[11px] font-semibold tracking-[0.04em] text-[var(--text-muted)] uppercase pt-1';
+    'text-[10px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase pt-1';
 
   // Summary labels for multi-check dropdowns in Scales and lines
   const symbolLabelSummary = (() => {
@@ -1051,32 +1051,32 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
               dragRef.current = null;
             }}
             title="Drag to move anywhere on chart"
-            className="px-6 py-3.5 border-b border-[var(--border)]/70 flex items-center justify-between shrink-0 cursor-grab active:cursor-grabbing touch-none"
+            className="px-5 py-2.5 border-b border-[var(--border)]/70 flex items-center justify-between shrink-0 cursor-grab active:cursor-grabbing touch-none"
           >
-            <h2 className="text-[18px] font-bold tracking-[-0.01em] text-[var(--text-main)]">Settings</h2>
+            <h2 className="text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text-main)]">Settings</h2>
             <button
               type="button"
               onClick={handleCancel}
-              className="w-8 h-8 rounded-[6px] inline-flex items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-main)]/80 hover:text-[var(--text-main)] transition-colors cursor-pointer"
+              className="w-7 h-7 rounded-[5px] inline-flex items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-main)]/80 hover:text-[var(--text-main)] transition-colors cursor-pointer"
             >
-              <X className="w-[18px] h-[18px]" strokeWidth={1.6} />
+              <X className="w-[16px] h-[16px]" strokeWidth={1.6} />
             </button>
           </div>
 
           {/* Body: Left Category Nav + Right Panel */}
           <div className="flex-1 flex min-h-0">
             {/* Left Navigation with Smooth Sliding Active Pill */}
-            <nav className="relative w-[184px] py-3 px-2.5 space-y-0.5 shrink-0 bg-[var(--bg-panel)] border-r border-[var(--border)]">
+            <nav className="relative w-[172px] py-2.5 px-2 space-y-0.5 shrink-0 bg-[var(--bg-panel)] border-r border-[var(--border)]">
               {navPill.ready && (
                 <div
                   aria-hidden="true"
                   style={{
                     height: `${navPill.height}px`,
-                    transform: `translate3d(0, ${navPill.top - 12}px, 0)`,
+                    transform: `translate3d(0, ${navPill.top - 10}px, 0)`,
                     transition:
                       'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
-                  className="pointer-events-none absolute left-2.5 right-2.5 top-3 rounded-[7px] bg-[var(--bg-active-blue)] border border-[var(--accent)]/20"
+                  className="pointer-events-none absolute left-2 right-2 top-2.5 rounded-[6px] bg-[var(--bg-active-blue)] border border-[var(--accent)]/20"
                 />
               )}
               {NAV_TABS.map((t) => {
@@ -1092,7 +1092,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
                       setActiveTab(t.id);
                       setOpenPickerId(null);
                     }}
-                    className={`relative z-[1] w-full h-[36px] px-3 rounded-[7px] text-[13.5px] flex items-center gap-2.5 transition-colors cursor-pointer text-left ${
+                    className={`relative z-[1] w-full h-[32px] px-2.5 rounded-[6px] text-[12px] flex items-center gap-2 transition-colors cursor-pointer text-left ${
                       active
                         ? 'text-[var(--accent)] font-semibold'
                         : 'text-[var(--text-main)]/80 hover:bg-[var(--bg-hover)]/70 hover:text-[var(--text-main)] font-normal'
@@ -1108,8 +1108,8 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
             </nav>
 
             {/* Right Scrollable Settings Content */}
-            <div className="flex-1 overflow-y-auto pl-6 pr-8 py-4 text-[13px] text-[var(--text-main)]">
-              <div key={activeTab} className="tv-animate-tab space-y-3.5">
+            <div className="flex-1 overflow-y-auto pl-5 pr-6 py-3.5 text-[12px] text-[var(--text-main)]">
+              <div key={activeTab} className="tv-animate-tab space-y-3">
                 {/* ==================== 1. SYMBOL ==================== */}
                 {activeTab === 'symbol' && (
                   <>
@@ -2427,12 +2427,12 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
           </div>
 
           {/* Footer: Template ⌄ | Cancel | Ok */}
-          <div className="px-6 py-3.5 border-t border-[var(--border)] flex items-center justify-between bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] shrink-0">
+          <div className="px-5 py-2.5 border-t border-[var(--border)] flex items-center justify-between bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] shrink-0">
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setTemplateMenuOpen((v) => !v)}
-                className="h-[34px] px-3 rounded-[7px] border border-[var(--border-control)] bg-[var(--bg-surface)] text-[13px] font-medium text-[var(--text-main)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="h-[30px] px-2.5 rounded-[6px] border border-[var(--border-control)] bg-[var(--bg-surface)] text-[12px] font-medium text-[var(--text-main)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <span>Template</span>
                 <ChevronDown
@@ -2443,7 +2443,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
               </button>
 
               {templateMenuOpen && (
-                <div className="tv-animate-menu absolute left-0 bottom-10 w-56 bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_8px_28px_rgba(0,0,0,0.18)] py-1.5 z-50 text-xs">
+                <div className="tv-animate-menu absolute left-0 bottom-9 w-56 bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_8px_28px_rgba(0,0,0,0.18)] py-1 z-50 text-xs">
                   {showSaveTpl ? (
                     <form onSubmit={handleSaveTemplateSubmit} className="px-2 py-1 flex items-center gap-1">
                       <input
@@ -2515,18 +2515,18 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
               )}
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleCancel}
-                className="tv-press h-[34px] px-4 rounded-[7px] border border-[var(--border-control)] bg-[var(--bg-surface)] text-[13px] font-medium text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
+                className="tv-press h-[30px] px-3.5 rounded-[6px] border border-[var(--border-control)] bg-[var(--bg-surface)] text-[12px] font-medium text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="tv-press h-[34px] px-4 rounded-[7px] bg-[#131722] dark:bg-[var(--accent)] text-white text-[13px] font-semibold hover:opacity-90 cursor-pointer"
+                className="tv-press h-[30px] px-3.5 rounded-[6px] bg-[#131722] dark:bg-[var(--accent)] text-white text-[12px] font-semibold hover:opacity-90 cursor-pointer"
               >
                 Ok
               </button>

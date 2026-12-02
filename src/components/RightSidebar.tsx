@@ -170,11 +170,11 @@ const WatchlistRow = React.memo<{
         onClick={() => onSelectSymbol(w.sym)}
         onContextMenu={(e) => onOpenContextMenu(e, w.sym)}
         style={gridColsStyle}
-        className={`group relative grid items-center pl-0 pr-2 h-[34px] text-[13.5px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
+        className={`group relative grid items-center pl-0 pr-2 h-[29px] text-[12px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
           isDragging ? 'opacity-40' : ''
         } ${
           isActive
-            ? 'bg-[var(--bg-active-blue)] ring-1 ring-inset ring-[var(--accent)]/30 rounded-[6px] z-[1]'
+            ? 'bg-[var(--bg-active-blue)] ring-1 ring-inset ring-[var(--accent)]/30 rounded-[4px] z-[1]'
             : 'hover:bg-[var(--bg-hover)]'
         }`}
       >
@@ -190,24 +190,24 @@ const WatchlistRow = React.memo<{
             type="button"
             onClick={(e) => onCycleFlagColor(e, w.sym)}
             title="Flag symbol (click to cycle color)"
-            className="w-[15px] h-full inline-flex items-center justify-start shrink-0 text-[var(--text-muted)] cursor-pointer"
+            className="w-[14px] h-full inline-flex items-center justify-start shrink-0 text-[var(--text-muted)] cursor-pointer"
           >
-            <FlagRibbon color={w.flagColor} width={12} height={13} />
+            <FlagRibbon color={w.flagColor} width={11} height={12} />
           </button>
 
-          <div className="flex items-center gap-[6px] min-w-0">
+          <div className="flex items-center gap-[5px] min-w-0">
             {showLogo && (
-              <CoinLogo symbol={w.sym} color={w.color} letter={w.letter} size={18} />
+              <CoinLogo symbol={w.sym} color={w.color} letter={w.letter} size={16} />
             )}
 
-            <span className="font-normal text-[var(--text-main)] truncate">
+            <span className="font-medium text-[12px] text-[var(--text-main)] truncate">
               {symbolDisplay === 'name' ? shortName : w.sym}
             </span>
           </div>
         </div>
 
         {cols.last && (
-          <span className="text-right font-mono-num text-[var(--text-main)] font-normal tabular-nums px-1 whitespace-nowrap">
+          <span className="text-right font-mono-num text-[11.5px] text-[var(--text-main)] font-normal tabular-nums px-1 whitespace-nowrap">
             {t ? (
               <SplitPrice
                 formatted={fmtPrice(t.last)}
@@ -222,7 +222,7 @@ const WatchlistRow = React.memo<{
 
         {cols.chg && (
           <span
-            className={`text-right font-mono-num font-normal tabular-nums px-1 whitespace-nowrap ${
+            className={`text-right font-mono-num text-[11.5px] font-normal tabular-nums px-1 whitespace-nowrap ${
               t ? (isUp ? 'text-[#089981]' : 'text-[#f23645]') : 'text-[var(--text-muted)]'
             }`}
           >
@@ -232,7 +232,7 @@ const WatchlistRow = React.memo<{
 
         {cols.chgPct && (
           <span
-            className={`text-right font-mono-num font-normal tabular-nums px-1 whitespace-nowrap ${
+            className={`text-right font-mono-num text-[11.5px] font-normal tabular-nums px-1 whitespace-nowrap ${
               t ? (isUp ? 'text-[#089981]' : 'text-[#f23645]') : 'text-[var(--text-muted)]'
             }`}
           >
@@ -241,13 +241,13 @@ const WatchlistRow = React.memo<{
         )}
 
         {cols.volume && (
-          <span className="text-right font-mono-num font-normal tabular-nums text-[var(--text-muted)] text-[11.5px] px-1 truncate">
+          <span className="text-right font-mono-num font-normal tabular-nums text-[var(--text-muted)] text-[11px] px-1 truncate">
             {t ? fmtCompact(t.baseVol ?? (t.last > 0 ? t.vol / t.last : 0)) : '-'}
           </span>
         )}
 
         {cols.extHours && (
-          <span className="text-right font-mono-num font-normal tabular-nums text-[var(--text-muted)] text-[11.5px] px-1 truncate">
+          <span className="text-right font-mono-num font-normal tabular-nums text-[var(--text-muted)] text-[11px] px-1 truncate">
             {t && t.low > 0 ? `${(((t.high - t.low) / t.low) * 100).toFixed(1)}%` : '-'}
           </span>
         )}
@@ -289,19 +289,19 @@ const SymbolDetailsLiveHero = React.memo<{
   return (
     <>
       <div className="flex items-baseline flex-wrap gap-x-1.5 gap-y-0.5">
-        <span className="text-[28px] font-semibold tracking-tight font-mono-num text-[var(--text-main)] leading-[34px] tabular-nums">
+        <span className="text-[20px] font-bold tracking-tight font-mono-num text-[var(--text-main)] leading-[24px] tabular-nums">
           {curTicker ? (
             <SplitPrice formatted={fmtPrice(curTicker.last)} isUp={curIsUp} highlightTail={1} />
           ) : (
             '-'
           )}
         </span>
-        <span className="text-[11px] font-semibold text-[var(--text-muted)] uppercase">
+        <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase">
           USDT
         </span>
         {curTicker && (
           <span
-            className={`text-[16px] font-semibold font-mono-num tabular-nums ${
+            className={`text-[12.5px] font-semibold font-mono-num tabular-nums ${
               curIsUp ? 'text-[#089981]' : 'text-[#f23645]'
             }`}
           >
@@ -312,21 +312,21 @@ const SymbolDetailsLiveHero = React.memo<{
         )}
       </div>
 
-      <div className="flex items-center gap-1.5 text-[12px] font-normal text-[#056656] dark:text-[#26a69a] mt-1 mb-3">
+      <div className="flex items-center gap-1.5 text-[11px] font-normal text-[#056656] dark:text-[#26a69a] mt-0.5 mb-2">
         <span className="w-[5px] h-[5px] rounded-full bg-[#089981]" />
         <span>Market open</span>
       </div>
 
       <div>
-        <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)] mb-0.5">
+        <div className="flex items-center justify-between text-[10.5px] text-[var(--text-muted)] mb-0.5">
           <span>Volume</span>
           <span>Avg. volume (30D)</span>
         </div>
-        <div className="flex items-center justify-between text-[12px] font-semibold font-mono-num text-[var(--text-main)] mb-1.5 tabular-nums">
+        <div className="flex items-center justify-between text-[11.5px] font-semibold font-mono-num text-[var(--text-main)] mb-1 tabular-nums">
           <span>{liveVolBase > 0 ? fmtCompact(liveVolBase) : '-'}</span>
           <span>{avgVolDisplay > 0 ? fmtCompact(avgVolDisplay) : '-'}</span>
         </div>
-        <div className="h-[3.5px] w-full rounded-full bg-[#26a69a] overflow-hidden">
+        <div className="h-[3px] w-full rounded-full bg-[#26a69a] overflow-hidden">
           <div
             className="h-full bg-[#2962ff] transition-all duration-300"
             style={{ width: `${volRatioPct}%` }}
@@ -335,7 +335,7 @@ const SymbolDetailsLiveHero = React.memo<{
       </div>
 
       {showExtendedDetails && curTicker && (
-        <div className="mt-2.5 pt-2 border-t border-[var(--border)] grid grid-cols-2 gap-2 text-[11px]">
+        <div className="mt-2 pt-2 border-t border-[var(--border)] grid grid-cols-2 gap-2 text-[11px]">
           <div>
             <div className="text-[var(--text-muted)]">24h Low</div>
             <div className="font-mono-num font-semibold text-[var(--text-main)]">
@@ -1177,8 +1177,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
           {/* WATCHLIST TAB */}
           {activeTab === 'watchlist' && activeList && (
             <>
-              {/* Watchlist Header (Exact TradingView 48px Header) */}
-              <div className="h-[48px] px-3 flex items-center justify-between shrink-0 relative">
+              {/* Watchlist Header (OpenMarket 40px Header) */}
+              <div className="h-[40px] px-2.5 flex items-center justify-between shrink-0 relative">
                 {/* Left: Main v Dropdown */}
                 <div className="relative" ref={listMenuRef}>
                   <button
@@ -1187,11 +1187,11 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                       setListMenuOpen((v) => !v);
                       setMoreMenuOpen(false);
                     }}
-                    className={`h-[34px] px-2 -ml-1.5 rounded-[6px] inline-flex items-center gap-1.5 text-[14px] font-semibold text-[var(--text-main)] transition-colors cursor-pointer ${
+                    className={`h-[28px] px-2 -ml-1 rounded-[5px] inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text-main)] transition-colors cursor-pointer ${
                       listMenuOpen ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]'
                     }`}
                   >
-                    <FlagRibbon color={activeList.color || '#f23645'} width={12} height={13} />
+                    <FlagRibbon color={activeList.color || '#f23645'} width={11} height={12} />
                     <span className="max-w-[132px] truncate">{activeList.name}</span>
                     <TvChevronDownIcon
                       className={`w-[8px] h-[4px] text-[var(--text-main)] transition-transform ${
@@ -1200,9 +1200,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                     />
                   </button>
 
-                  {/* Official TradingView Watchlist Dropdown Menu */}
+                  {/* Watchlist Dropdown Menu */}
                   {listMenuOpen && (
-                    <div className="absolute left-0 top-[38px] w-[244px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[12px] shadow-[0_6px_28px_rgba(0,0,0,0.14)] py-[6px] px-[6px] z-50 text-[14px] leading-[20px] font-normal text-[var(--text-main)]">
+                    <div className="absolute left-0 top-[32px] w-[228px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[10px] shadow-[0_6px_28px_rgba(0,0,0,0.14)] py-[4px] px-[5px] z-50 text-[12px] leading-[18px] font-normal text-[var(--text-main)]">
                       {/* Share list toggle */}
                       <button
                         type="button"
@@ -1216,18 +1216,18 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                             'info'
                           );
                         }}
-                        className="w-full h-[36px] px-[10px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer transition-colors"
+                        className="w-full h-[30px] px-[8px] rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer transition-colors"
                       >
                         <span>Share list</span>
                         <span
-                          className={`w-[38px] h-[22px] rounded-full p-[3px] transition-colors inline-flex items-center shrink-0 ${
+                          className={`w-[32px] h-[18px] rounded-full p-[2px] transition-colors inline-flex items-center shrink-0 ${
                             activeList.shared
                               ? 'bg-[#131722] dark:bg-[#f0f3fa] justify-end'
                               : 'bg-[#9598a1] dark:bg-[#50535e] justify-start'
                           }`}
                         >
                           <span
-                            className={`w-[16px] h-[16px] rounded-full shadow-xs block ${
+                            className={`w-[14px] h-[14px] rounded-full shadow-xs block ${
                               activeList.shared
                                 ? 'bg-white dark:bg-[#131722]'
                                 : 'bg-white'
@@ -1254,9 +1254,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                             );
                             setListMenuOpen(false);
                           }}
-                          className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                          className="w-full h-[30px] px-[6px] rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
                         >
-                          <MenuCopyLinkIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                          <MenuCopyLinkIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                           <span>Copy link...</span>
                         </button>
                       )}
@@ -1267,9 +1267,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                           setListMenuOpen(false);
                           onOpenAlertModal();
                         }}
-                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                        className="w-full h-[30px] px-[6px] rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
                       >
-                        <MenuAddAlertIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                        <MenuAddAlertIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                         <span>Add alert on the list...</span>
                       </button>
 
@@ -1279,9 +1279,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                           onDuplicateWatchlist(activeList.id);
                           setListMenuOpen(false);
                         }}
-                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                        className="w-full h-[30px] px-[6px] rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
                       >
-                        <MenuMakeCopyIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                        <MenuMakeCopyIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                         <span>Make a copy...</span>
                       </button>
 
@@ -1292,18 +1292,18 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                           setRenamingList(true);
                           setListMenuOpen(false);
                         }}
-                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                        className="w-full h-[30px] px-[6px] rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
                       >
-                        <MenuRenamePencilIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                        <MenuRenamePencilIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                         <span>Rename</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={handleAddSection}
-                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                        className="w-full h-[30px] px-[6px] rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
                       >
-                        <MenuAddSectionIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                        <MenuAddSectionIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                         <span>Add section</span>
                       </button>
 
@@ -1313,13 +1313,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                           setConfirmClear(true);
                           setListMenuOpen(false);
                         }}
-                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                        className="w-full h-[30px] px-[6px] rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
                       >
-                        <MenuClearListBroomIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                        <MenuClearListBroomIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                         <span>Clear list</span>
                       </button>
 
-                      <div className="h-px bg-[var(--border)] my-[6px] mx-[4px]" />
+                      <div className="h-px bg-[var(--border)] my-[4px] mx-[4px]" />
 
                       <button
                         type="button"
@@ -1328,9 +1328,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                           setCreatingList(true);
                           setListMenuOpen(false);
                         }}
-                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                        className="w-full h-[30px] px-[6px] rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
                       >
-                        <MenuCreateListIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                        <MenuCreateListIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                         <span>Create new list...</span>
                       </button>
 
@@ -1340,19 +1340,19 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                           setListMenuOpen(false);
                           uploadInputRef.current?.click();
                         }}
-                        className="w-full h-[36px] px-[6px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                        className="w-full h-[30px] px-[6px] rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
                       >
-                        <MenuUploadListIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                        <MenuUploadListIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                         <span>Upload list...</span>
                       </button>
 
-                      <div className="h-px bg-[var(--border)] my-[6px] mx-[4px]" />
+                      <div className="h-px bg-[var(--border)] my-[4px] mx-[4px]" />
 
                       {/* RECENTLY USED Watchlists Section */}
-                      <div className="px-[10px] pt-[4px] pb-[4px] text-[11px] leading-[16px] font-medium tracking-[0.04em] text-[var(--text-muted)] uppercase">
+                      <div className="px-[8px] pt-[3px] pb-[3px] text-[10px] leading-[14px] font-semibold tracking-[0.06em] text-[var(--text-muted)] uppercase">
                         Recently used
                       </div>
-                      <div className="space-y-[2px]">
+                      <div className="space-y-[1px]">
                         {watchlists.slice(0, 5).map((wl) => {
                           const isSel = wl.id === activeList.id;
                           return (
@@ -1363,20 +1363,20 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                                 onSelectWatchlist(wl.id);
                                 setListMenuOpen(false);
                               }}
-                              className={`w-full h-[36px] px-[10px] rounded-[6px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                              className={`w-full h-[30px] px-[8px] rounded-[5px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                                 isSel
                                   ? 'bg-[#131722] dark:bg-[#f0f3fa] text-white dark:text-[#131722] font-semibold'
                                   : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)] font-normal'
                               }`}
                             >
-                              <span className="inline-flex items-center gap-[8px] min-w-0">
+                              <span className="inline-flex items-center gap-[6px] min-w-0">
                                 <span className="truncate">{wl.name}</span>
                                 {wl.color && (
-                                  <FlagRibbon color={wl.color} width={12} height={13} />
+                                  <FlagRibbon color={wl.color} width={11} height={12} />
                                 )}
                               </span>
                               <MenuStarFilledIcon
-                                className={`w-[16px] h-[16px] shrink-0 ${
+                                className={`w-[14px] h-[14px] shrink-0 ${
                                   isSel
                                     ? 'text-white dark:text-[#131722]'
                                     : 'text-[#131722] dark:text-[#d1d4dc]'
@@ -1387,7 +1387,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                         })}
                       </div>
 
-                      <div className="h-px bg-[var(--border)] my-[6px] mx-[4px]" />
+                      <div className="h-px bg-[var(--border)] my-[4px] mx-[4px]" />
 
                       <button
                         type="button"
@@ -1395,13 +1395,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                           setListMenuOpen(false);
                           setOpenListPicker(true);
                         }}
-                        className="w-full h-[36px] pl-[6px] pr-[10px] rounded-[6px] hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer transition-colors"
+                        className="w-full h-[30px] pl-[6px] pr-[8px] rounded-[5px] hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer transition-colors"
                       >
-                        <span className="inline-flex items-center gap-[8px]">
-                          <MenuOpenFolderIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                        <span className="inline-flex items-center gap-[6px]">
+                          <MenuOpenFolderIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                           <span>Open list...</span>
                         </span>
-                        <span className="text-[12px] text-[var(--text-muted)] font-normal">
+                        <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] font-normal">
                           Shift + W
                         </span>
                       </button>
@@ -1418,15 +1418,15 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   className="hidden"
                 />
 
-                {/* Right: + , Advanced view , ... Settings (Official TradingView 34x34 buttons & 28x28 SVGs) */}
+                {/* Right: + , Advanced view , ... Settings */}
                 <div className="flex items-center gap-0.5">
                   <button
                     type="button"
                     onClick={onOpenSearch}
                     title="Add symbol"
-                    className="w-[34px] h-[34px] rounded-[6px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer transition-colors"
+                    className="w-[28px] h-[28px] rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer transition-colors"
                   >
-                    <PlusTvIcon className="w-[28px] h-[28px]" />
+                    <PlusTvIcon className="w-[24px] h-[24px]" />
                   </button>
 
                   <button
@@ -1435,11 +1435,11 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                       onUpdateWatchlistPrefs((p) => ({ ...p, tableView: !p.tableView }))
                     }
                     title={watchlistPrefs.tableView ? 'Compact View' : 'Advanced view'}
-                    className={`w-[34px] h-[34px] rounded-[6px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center cursor-pointer transition-colors ${
+                    className={`w-[28px] h-[28px] rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center cursor-pointer transition-colors ${
                       watchlistPrefs.tableView ? 'bg-[var(--bg-active)] text-[var(--accent)]' : 'text-[var(--text-main)]'
                     }`}
                   >
-                    <CornerFullscreenIcon className="w-[28px] h-[28px]" />
+                    <CornerFullscreenIcon className="w-[24px] h-[24px]" />
                   </button>
 
                   {/* (...) More Options Dropdown */}
@@ -1451,15 +1451,15 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                         setListMenuOpen(false);
                       }}
                       title="Watchlist Settings"
-                      className={`w-[34px] h-[34px] rounded-[6px] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer transition-colors ${
+                      className={`w-[28px] h-[28px] rounded-[5px] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer transition-colors ${
                         moreMenuOpen ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]'
                       }`}
                     >
-                      <MoreDotsTvIcon className="w-[18px] h-[18px]" />
+                      <MoreDotsTvIcon className="w-[16px] h-[16px]" />
                     </button>
 
                     {moreMenuOpen && (
-                      <div className="absolute right-0 top-9 w-[224px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1.5 z-50 text-[13px] text-[var(--text-main)] max-h-[82vh] overflow-y-auto">
+                      <div className="absolute right-0 top-8 w-[212px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1 z-50 text-[12px] text-[var(--text-main)] max-h-[82vh] overflow-y-auto">
                         {/* Table view toggle */}
                         <button
                           type="button"
@@ -1706,8 +1706,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                 </div>
               )}
 
-              {/* Quick-Switch Circular Watchlist Tabs Row (Exact TradingView 32px pill switcher) */}
-              <div className="h-[32px] px-3 flex items-center gap-1.5 shrink-0 overflow-x-auto">
+              {/* Quick-Switch Circular Watchlist Tabs Row */}
+              <div className="h-[28px] px-2.5 flex items-center gap-1.5 shrink-0 overflow-x-auto">
                 {watchlists.map((wl) => {
                   const isSel = wl.id === activeList.id;
                   const initials = (wl.name.trim()[0] || 'W').toUpperCase();
@@ -1717,14 +1717,14 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                       type="button"
                       onClick={() => onSelectWatchlist(wl.id)}
                       title={wl.name}
-                      className={`w-[26px] h-[26px] rounded-full shrink-0 inline-flex items-center justify-center text-[12px] font-semibold transition-colors cursor-pointer ${
+                      className={`w-[22px] h-[22px] rounded-full shrink-0 inline-flex items-center justify-center text-[11px] font-semibold transition-colors cursor-pointer ${
                         isSel
                           ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f]'
                           : 'bg-[var(--bg-hover)] text-[var(--text-main)] hover:bg-[var(--border-control)]/70'
                       }`}
                     >
                       {isSel ? (
-                        <FlagRibbon color={wl.color || '#f23645'} width={12} height={12} />
+                        <FlagRibbon color={wl.color || '#f23645'} width={10} height={10} />
                       ) : (
                         <span>{initials}</span>
                       )}
@@ -1738,16 +1738,16 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                     setCreatingList(true);
                   }}
                   title="Create new list..."
-                  className="w-[26px] h-[26px] rounded-full shrink-0 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                  className="w-[22px] h-[22px] rounded-full shrink-0 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
                 >
-                  <Plus className="w-3.5 h-3.5" strokeWidth={1.7} />
+                  <Plus className="w-3 h-3" strokeWidth={1.7} />
                 </button>
               </div>
 
-              {/* Resizable Column Headers (Exact TradingView 28px Height, 14px Typography) */}
+              {/* Resizable Column Headers (OpenMarket 24px Height, 10px Uppercase Micro-Typography) */}
               <div
                 style={gridColsStyle}
-                className="grid items-stretch h-[28px] px-2 text-[14px] font-normal text-[var(--text-muted)] border-b border-[var(--border)] shrink-0"
+                className="grid items-stretch h-[24px] px-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] border-b border-[var(--border)] shrink-0"
               >
                 <div className="relative flex items-center min-w-0 pr-1">
                   <button
@@ -1872,7 +1872,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                           }
                           onDrop={row.isCustomSection ? (e) => handleDrop(e, row.id) : undefined}
                           onDragEnd={handleDragEnd}
-                          className={`group relative flex items-center justify-between px-2.5 py-1.5 text-[11px] font-semibold tracking-wider text-[var(--text-muted)] uppercase bg-[var(--bg-elevated)]/60 border-b border-[var(--border)]/50 ${
+                          className={`group relative flex items-center justify-between px-2.5 py-1 text-[10px] font-bold tracking-[0.06em] text-[var(--text-muted)] uppercase bg-[var(--bg-elevated)]/60 border-b border-[var(--border)]/50 ${
                             isDropAbove ? 'border-t-2 border-t-[var(--accent)]' : ''
                           } ${isDropBelow ? 'border-b-2 border-b-[var(--accent)]' : ''}`}
                         >
@@ -2027,15 +2027,15 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   className="flex-1 min-h-[72px] overflow-y-auto px-3 pt-2.5 pb-3 bg-[var(--bg-panel)]"
                 >
                 {/* Sticky Header Row: Logo + Symbol | Grid, Notes, More */}
-                <div className="flex items-center justify-between mb-1.5">
-                  <div className="flex items-center gap-2 min-w-0">
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
                     <CoinLogo
                       symbol={curMeta.sym}
                       color={curMeta.color}
                       letter={curMeta.letter}
-                      size={22}
+                      size={18}
                     />
-                    <span className="font-bold text-[16px] text-[var(--text-main)] tracking-tight truncate">
+                    <span className="font-semibold text-[13.5px] text-[var(--text-main)] tracking-tight truncate">
                       {currentSymbol}
                     </span>
                   </div>
@@ -2044,37 +2044,37 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                       type="button"
                       onClick={() => setShowExtendedDetails((v) => !v)}
                       title="Metrics"
-                      className={`w-[32px] h-[32px] rounded-[6px] inline-flex items-center justify-center cursor-pointer transition-colors ${
+                      className={`w-[28px] h-[28px] rounded-[5px] inline-flex items-center justify-center cursor-pointer transition-colors ${
                         showExtendedDetails
                           ? 'bg-[var(--bg-active)] text-[var(--accent)]'
                           : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                       }`}
                     >
-                      <DetailsMetricsIcon className="w-[28px] h-[28px]" />
+                      <DetailsMetricsIcon className="w-[24px] h-[24px]" />
                     </button>
                     <button
                       type="button"
                       onClick={() => setNotesOpen((v) => !v)}
                       title={`Add note for ${currentSymbol}`}
-                      className={`w-[32px] h-[32px] rounded-[6px] inline-flex items-center justify-center cursor-pointer transition-colors ${
+                      className={`w-[28px] h-[28px] rounded-[5px] inline-flex items-center justify-center cursor-pointer transition-colors ${
                         notesOpen || symbolNotes[currentSymbol]
                           ? 'bg-[var(--bg-active)] text-[var(--accent)]'
                           : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                       }`}
                     >
-                      <DetailsAddNoteIcon className="w-[28px] h-[28px]" />
+                      <DetailsAddNoteIcon className="w-[24px] h-[24px]" />
                     </button>
                     <div className="relative" ref={detailsMoreRef}>
                       <button
                         type="button"
                         onClick={() => setDetailsMoreOpen((v) => !v)}
                         title="More symbol actions"
-                        className="w-[32px] h-[32px] rounded-[6px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer transition-colors"
+                        className="w-[28px] h-[28px] rounded-[5px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] cursor-pointer transition-colors"
                       >
-                        <MoreDotsTvIcon className="w-[18px] h-[18px]" />
+                        <MoreDotsTvIcon className="w-[16px] h-[16px]" />
                       </button>
                       {detailsMoreOpen && (
-                        <div className="absolute right-0 top-8 w-48 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] py-1 z-50 text-[13px] text-[var(--text-main)]">
+                        <div className="absolute right-0 top-7 w-44 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] py-1 z-50 text-[12px] text-[var(--text-main)]">
                           <button
                             type="button"
                             onClick={() => {
@@ -2112,13 +2112,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                 </div>
 
                 {/* Subtitle & Meta */}
-                <div className="flex items-center gap-1 text-[13px] text-[var(--text-main)] leading-snug">
+                <div className="flex items-center gap-1 text-[11.5px] text-[var(--text-main)] leading-snug">
                   <span className="truncate">{curMeta.name}</span>
                   <ExternalLink className="w-3 h-3 text-[var(--text-muted)] shrink-0" />
                   <span className="text-[var(--text-muted)]">·</span>
                   <span className="font-medium text-[var(--text-main)]">BINANCE</span>
                 </div>
-                <div className="text-[12px] text-[var(--text-muted)] mt-0.5 mb-2">
+                <div className="text-[11px] text-[var(--text-muted)] mt-0.5 mb-1.5">
                   Spot · Crypto
                 </div>
 
@@ -2310,12 +2310,12 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
           {activeTab === 'alerts' && (
             <div className="flex-1 flex flex-col min-h-0">
               {/* Top Segmented Switch: Alerts | Log */}
-              <div className="px-3 pt-2.5 pb-2 shrink-0">
-                <div className="grid grid-cols-2 p-[3px] rounded-[7px] bg-[#f0f3fa] dark:bg-[#2a2e39]">
+              <div className="px-2.5 pt-2 pb-1.5 shrink-0">
+                <div className="grid grid-cols-2 p-[2px] rounded-[6px] bg-[#f0f3fa] dark:bg-[#2a2e39]">
                   <button
                     type="button"
                     onClick={() => setAlertsSubTab('alerts')}
-                    className={`py-1 text-[13px] rounded-[5px] transition-colors cursor-pointer ${
+                    className={`py-1 text-[12px] rounded-[4px] transition-colors cursor-pointer ${
                       alertsSubTab === 'alerts'
                         ? 'bg-[var(--bg-surface)] text-[var(--text-main)] font-medium shadow-xs'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal'
@@ -2326,7 +2326,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   <button
                     type="button"
                     onClick={() => setAlertsSubTab('log')}
-                    className={`py-1 text-[13px] rounded-[5px] transition-colors cursor-pointer ${
+                    className={`py-1 text-[12px] rounded-[4px] transition-colors cursor-pointer ${
                       alertsSubTab === 'log'
                         ? 'bg-[var(--bg-surface)] text-[var(--text-main)] font-medium shadow-xs'
                         : 'text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal'
@@ -2463,13 +2463,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                         <div
                           key={al.id}
                           onClick={() => onSelectSymbol(al.symbol)}
-                          className="group relative px-3 py-2.5 hover:bg-[var(--bg-hover)]/65 transition-colors cursor-pointer"
+                          className="group relative px-3 py-2 hover:bg-[var(--bg-hover)]/65 transition-colors cursor-pointer"
                         >
-                          <div className="text-[13px] font-normal text-[var(--text-main)] leading-[1.35] truncate pr-12">
+                          <div className="text-[12px] font-normal text-[var(--text-main)] leading-[1.35] truncate pr-12">
                             {headline}
                           </div>
-                          <div className="mt-1 flex items-center gap-1.5 text-[11.5px] leading-none">
-                            <CoinLogo symbol={al.symbol} size={16} />
+                          <div className="mt-1 flex items-center gap-1.5 text-[11px] leading-none">
+                            <CoinLogo symbol={al.symbol} size={14} />
                             <span className="text-[var(--text-main)] font-normal">{al.symbol}</span>
                             <span className="text-[var(--text-muted)]">•</span>
                             <span
@@ -2887,7 +2887,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
               ref={rowContextMenuRef}
               style={{ left: `${rowContextMenu.x}px`, top: `${rowContextMenu.y}px` }}
               onContextMenu={(e) => e.preventDefault()}
-              className="fixed z-[9999] w-[276px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[10px] shadow-[0_8px_28px_rgba(0,0,0,0.18)] py-[6px] text-[14px] leading-[20px] font-normal text-[var(--text-main)] select-none"
+              className="fixed z-[9999] w-[244px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[10px] shadow-[0_8px_28px_rgba(0,0,0,0.18)] py-[4px] text-[12px] leading-[18px] font-normal text-[var(--text-main)] select-none"
             >
               {/* 1. Flag/Unflag {SYM}  Alt + ↵ */}
               <button
@@ -2897,16 +2897,16 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   setRowContextMenu(null);
                   setWatchlistSubmenuOpen(false);
                 }}
-                className="w-full h-[36px] pl-[44px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer transition-colors"
+                className="w-full h-[30px] pl-[36px] pr-[12px] hover:bg-[var(--bg-hover)] flex items-center justify-between cursor-pointer transition-colors"
               >
                 <span className="truncate">Flag/Unflag {ctxItem.sym}</span>
-                <span className="text-[12px] text-[var(--text-muted)] shrink-0 ml-2">
+                <span className="text-[10.5px] font-mono-num text-[var(--text-muted)] shrink-0 ml-2">
                   Alt + ↵
                 </span>
               </button>
 
               {/* 2. 7 Official TradingView Flag Color Dots */}
-              <div className="h-[40px] pl-[44px] pr-[14px] flex items-center gap-[10px]">
+              <div className="h-[34px] pl-[36px] pr-[12px] flex items-center gap-[8px]">
                 {FLAG_PALETTE.map(({ color, label }) => {
                   const isSelected =
                     (ctxItem.flagColor || '').toLowerCase() === color.toLowerCase();
@@ -2921,21 +2921,21 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                         setRowContextMenu(null);
                         setWatchlistSubmenuOpen(false);
                       }}
-                      className="w-[20px] h-[20px] rounded-full flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
+                      className="w-[18px] h-[18px] rounded-full flex items-center justify-center cursor-pointer transition-transform hover:scale-110"
                     >
                       {isSelected ? (
                         <span
-                          className="w-[18px] h-[18px] rounded-full flex items-center justify-center"
+                          className="w-[16px] h-[16px] rounded-full flex items-center justify-center"
                           style={{ boxShadow: `inset 0 0 0 2px ${color}` }}
                         >
                           <span
-                            className="w-[10px] h-[10px] rounded-full block"
+                            className="w-[8px] h-[8px] rounded-full block"
                             style={{ backgroundColor: color }}
                           />
                         </span>
                       ) : (
                         <span
-                          className="w-[18px] h-[18px] rounded-full block"
+                          className="w-[16px] h-[16px] rounded-full block"
                           style={{ backgroundColor: color }}
                         />
                       )}
@@ -2952,12 +2952,12 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   setRowContextMenu(null);
                   setWatchlistSubmenuOpen(false);
                 }}
-                className="w-full h-[36px] pl-[44px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center text-left cursor-pointer transition-colors"
+                className="w-full h-[30px] pl-[36px] pr-[12px] hover:bg-[var(--bg-hover)] flex items-center text-left cursor-pointer transition-colors"
               >
                 <span>Unflag all symbols</span>
               </button>
 
-              <div className="h-px bg-[var(--border)] my-[6px]" />
+              <div className="h-px bg-[var(--border)] my-[4px]" />
 
               {/* 4. Add {SYM} to watchlist > (with Hover Submenu) */}
               <div
@@ -2968,24 +2968,24 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                 <button
                   type="button"
                   onClick={() => setWatchlistSubmenuOpen((v) => !v)}
-                  className={`w-full h-[36px] pl-[10px] pr-[12px] flex items-center justify-between cursor-pointer transition-colors ${
+                  className={`w-full h-[30px] pl-[8px] pr-[10px] flex items-center justify-between cursor-pointer transition-colors ${
                     watchlistSubmenuOpen ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]'
                   }`}
                 >
-                  <span className="inline-flex items-center gap-[8px] min-w-0">
-                    <MenuCreateListIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                  <span className="inline-flex items-center gap-[6px] min-w-0">
+                    <MenuCreateListIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                     <span className="truncate">Add {ctxItem.sym} to watchlist</span>
                   </span>
-                  <ChevronRight className="w-[16px] h-[16px] shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
+                  <ChevronRight className="w-[14px] h-[14px] shrink-0 text-[var(--text-main)]" strokeWidth={1.6} />
                 </button>
 
                 {watchlistSubmenuOpen && (
                   <div
-                    className={`absolute top-[-6px] ${
+                    className={`absolute top-[-4px] ${
                       openSubmenuLeft ? 'right-full pr-[2px]' : 'left-full pl-[2px]'
                     } z-[10000]`}
                   >
-                    <div className="w-[216px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[10px] shadow-[0_8px_28px_rgba(0,0,0,0.18)] py-[6px] text-[14px] leading-[20px] font-normal text-[var(--text-main)]">
+                    <div className="w-[200px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[10px] shadow-[0_8px_28px_rgba(0,0,0,0.18)] py-[4px] text-[12px] leading-[18px] font-normal text-[var(--text-main)]">
                       <div className="max-h-[220px] overflow-y-auto">
                         {watchlists.map((wl) => {
                           const hasSym = wl.items.some(
@@ -3003,16 +3003,16 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                                   'info'
                                 );
                               }}
-                              className="w-full h-[36px] px-[14px] hover:bg-[var(--bg-hover)] flex items-center gap-[10px] cursor-pointer transition-colors"
+                              className="w-full h-[30px] px-[12px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
                             >
                               <span
-                                className={`w-[18px] h-[18px] rounded-[4px] border inline-flex items-center justify-center shrink-0 transition-colors ${
+                                className={`w-[16px] h-[16px] rounded-[4px] border inline-flex items-center justify-center shrink-0 transition-colors ${
                                   hasSym
                                     ? 'bg-[#131722] dark:bg-[#f0f3fa] border-[#131722] dark:border-[#f0f3fa] text-white dark:text-[#131722]'
                                     : 'border-[var(--text-muted)]/60 bg-transparent'
                                 }`}
                               >
-                                {hasSym && <Check className="w-[12px] h-[12px]" strokeWidth={3} />}
+                                {hasSym && <Check className="w-[11px] h-[11px]" strokeWidth={3} />}
                               </span>
                               <span className="truncate">{wl.name}</span>
                             </button>
@@ -3020,7 +3020,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                         })}
                       </div>
 
-                      <div className="h-px bg-[var(--border)] my-[6px]" />
+                      <div className="h-px bg-[var(--border)] my-[4px]" />
 
                       <button
                         type="button"
@@ -3031,7 +3031,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                           setRowContextMenu(null);
                           setWatchlistSubmenuOpen(false);
                         }}
-                        className="w-full h-[36px] px-[14px] hover:bg-[var(--bg-hover)] flex items-center text-left cursor-pointer transition-colors"
+                        className="w-full h-[30px] px-[12px] hover:bg-[var(--bg-hover)] flex items-center text-left cursor-pointer transition-colors"
                       >
                         <span>Create new list...</span>
                       </button>
@@ -3049,9 +3049,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   setRowContextMenu(null);
                   setWatchlistSubmenuOpen(false);
                 }}
-                className="w-full h-[36px] pl-[10px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                className="w-full h-[30px] pl-[8px] pr-[12px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
               >
-                <CompareCirclePlusIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                <CompareCirclePlusIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                 <span className="truncate">Add {ctxItem.sym} to compare</span>
               </button>
 
@@ -3067,13 +3067,13 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                     detailsScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                   }, 60);
                 }}
-                className="w-full h-[36px] pl-[10px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                className="w-full h-[30px] pl-[8px] pr-[12px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
               >
-                <DetailsAddNoteIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                <DetailsAddNoteIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                 <span className="truncate">Add note for {ctxItem.sym}</span>
               </button>
 
-              <div className="h-px bg-[var(--border)] my-[6px]" />
+              <div className="h-px bg-[var(--border)] my-[4px]" />
 
               {/* 7. Add section */}
               <button
@@ -3083,9 +3083,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   setRowContextMenu(null);
                   setWatchlistSubmenuOpen(false);
                 }}
-                className="w-full h-[36px] pl-[10px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                className="w-full h-[30px] pl-[8px] pr-[12px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
               >
-                <MenuAddSectionIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                <MenuAddSectionIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                 <span>Add section</span>
               </button>
 
@@ -3097,9 +3097,9 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   setRowContextMenu(null);
                   setWatchlistSubmenuOpen(false);
                 }}
-                className="w-full h-[36px] pl-[10px] pr-[14px] hover:bg-[var(--bg-hover)] flex items-center gap-[8px] cursor-pointer transition-colors"
+                className="w-full h-[30px] pl-[8px] pr-[12px] hover:bg-[var(--bg-hover)] flex items-center gap-[6px] cursor-pointer transition-colors"
               >
-                <PlusTvIcon className="w-[28px] h-[28px] shrink-0 text-[var(--text-main)]" />
+                <PlusTvIcon className="w-[22px] h-[22px] shrink-0 text-[var(--text-main)]" />
                 <span>Add symbol</span>
               </button>
             </div>,

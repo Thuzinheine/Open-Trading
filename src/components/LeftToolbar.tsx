@@ -445,7 +445,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
       {openGroup && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="tv-animate-menu fixed left-[56px] w-[256px] max-h-[calc(100vh-64px)] overflow-y-auto bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] py-2 z-50"
+          className="tv-animate-menu fixed left-[56px] w-[236px] max-h-[calc(100vh-64px)] overflow-y-auto bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[9px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] py-1.5 z-50"
         >
           {openGroup.tools.map((tool, idx) => {
             const prevSection = idx > 0 ? openGroup.tools[idx - 1].section : null;
@@ -457,8 +457,8 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
               <React.Fragment key={tool.id}>
                 {showSection && (
                   <div
-                    className={`px-3.5 pt-2 pb-1 text-[11px] font-medium tracking-[0.04em] text-[var(--text-muted)] ${
-                      idx > 0 ? 'mt-1.5 border-t border-[var(--border)] pt-2.5' : ''
+                    className={`px-3 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] ${
+                      idx > 0 ? 'mt-1 border-t border-[var(--border)] pt-2' : ''
                     }`}
                   >
                     {tool.section}
@@ -466,21 +466,21 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
                 )}
                 <div
                   onClick={() => handlePickTool(tool.id)}
-                  className={`group/item px-3 py-1.5 mx-1.5 rounded-[5px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                  className={`group/item px-2.5 py-1 mx-1 rounded-[5px] flex items-center justify-between gap-2 cursor-pointer transition-colors ${
                     isSelected
                       ? 'bg-[var(--bg-active)] text-[var(--accent)] font-medium'
                       : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span className="shrink-0 opacity-90">
-                      {tool.renderIcon('w-[24px] h-[24px]')}
+                      {tool.renderIcon('w-[20px] h-[20px]')}
                     </span>
-                    <span className="text-[14px] truncate">{tool.label}</span>
+                    <span className="text-[12px] truncate">{tool.label}</span>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {tool.shortcut && (
-                      <span className="text-[12px] font-mono-num text-[var(--text-muted)]">
+                      <span className="text-[10.5px] font-mono-num text-[var(--text-muted)]">
                         {tool.shortcut}
                       </span>
                     )}
@@ -497,7 +497,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
                           : 'opacity-0 group-hover/item:opacity-100 text-[var(--text-muted)] hover:text-[var(--text-main)]'
                       }`}
                     >
-                      <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
+                      <Star className={`w-3 h-3 ${isFav ? 'fill-current' : ''}`} />
                     </button>
                   </div>
                 </div>
@@ -511,7 +511,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
       {openMenuId === 'magnet' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="tv-animate-menu fixed left-[56px] w-[212px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1.5 z-50 select-none"
+          className="tv-animate-menu fixed left-[56px] w-[198px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[9px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1 z-50 select-none"
         >
           <button
             type="button"
@@ -519,13 +519,13 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
               onChangeMagnetMode(magnetMode === 'weak' ? 'off' : 'weak');
               setOpenMenuId(null);
             }}
-            className={`w-full h-[38px] px-2.5 rounded-[6px] flex items-center gap-2.5 text-[14px] transition-colors cursor-pointer ${
+            className={`w-full h-[30px] px-2 rounded-[5px] flex items-center gap-2 text-[12px] transition-colors cursor-pointer ${
               magnetMode === 'weak'
-                ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f] font-normal'
+                ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f] font-medium'
                 : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            <MagnetTvIcon className="w-[24px] h-[24px] shrink-0" />
+            <MagnetTvIcon className="w-[19px] h-[19px] shrink-0" />
             <span>Weak magnet</span>
           </button>
 
@@ -535,36 +535,36 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
               onChangeMagnetMode(magnetMode === 'strong' ? 'off' : 'strong');
               setOpenMenuId(null);
             }}
-            className={`w-full h-[38px] px-2.5 mt-0.5 rounded-[6px] flex items-center gap-2.5 text-[14px] transition-colors cursor-pointer ${
+            className={`w-full h-[30px] px-2 mt-0.5 rounded-[5px] flex items-center gap-2 text-[12px] transition-colors cursor-pointer ${
               magnetMode === 'strong'
-                ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f] font-normal'
+                ? 'bg-[#222222] dark:bg-[#f2f2f2] text-white dark:text-[#0f0f0f] font-medium'
                 : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
             }`}
           >
-            <StrongMagnetTvIcon className="w-[24px] h-[24px] shrink-0" />
+            <StrongMagnetTvIcon className="w-[19px] h-[19px] shrink-0" />
             <span>Strong magnet</span>
           </button>
 
-          <div className="my-1.5 border-t border-[var(--border)]" />
+          <div className="my-1 border-t border-[var(--border)]" />
 
           <button
             type="button"
             role="switch"
             aria-checked={snapToIndicators}
             onClick={onToggleSnapToIndicators}
-            className="w-full h-[38px] px-2.5 rounded-[6px] flex items-center justify-between gap-2 text-[14px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+            className="w-full h-[30px] px-2 rounded-[5px] flex items-center justify-between gap-2 text-[12px] text-[var(--text-main)] hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
           >
             <span>Snap to indicators</span>
             <span
-              className={`relative inline-flex items-center w-[36px] h-[20px] rounded-full transition-colors shrink-0 ${
+              className={`relative inline-flex items-center w-[30px] h-[16px] rounded-full transition-colors shrink-0 ${
                 snapToIndicators
                   ? 'bg-[#222222] dark:bg-[var(--accent)]'
                   : 'bg-[#b2b5be] dark:bg-[#434651]'
               }`}
             >
               <span
-                className={`inline-block w-[16px] h-[16px] rounded-full bg-white shadow-sm transform transition-transform ${
-                  snapToIndicators ? 'translate-x-[18px]' : 'translate-x-[2px]'
+                className={`inline-block w-[12px] h-[12px] rounded-full bg-white shadow-sm transform transition-transform ${
+                  snapToIndicators ? 'translate-x-[15px]' : 'translate-x-[2px]'
                 }`}
               />
             </span>
@@ -576,7 +576,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
       {openMenuId === 'lock' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="tv-animate-menu fixed left-[56px] w-[216px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1.5 z-50 text-[14px]"
+          className="tv-animate-menu fixed left-[56px] w-[196px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[9px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1 z-50 text-[12px]"
         >
           <button
             type="button"
@@ -584,9 +584,9 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
               onToggleLockDrawings();
               setOpenMenuId(null);
             }}
-            className="w-full h-[36px] px-2.5 rounded-[6px] flex items-center gap-2.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+            className="w-full h-[30px] px-2 rounded-[5px] flex items-center gap-2 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
           >
-            <PadlockTvIcon className="w-[22px] h-[22px] shrink-0" locked={!lockDrawings} />
+            <PadlockTvIcon className="w-[18px] h-[18px] shrink-0" locked={!lockDrawings} />
             <span>{lockDrawings ? 'Unlock all drawings' : 'Lock all drawings'}</span>
           </button>
         </div>
@@ -596,7 +596,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
       {openMenuId === 'hide' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="tv-animate-menu fixed left-[56px] w-[216px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1.5 z-50 text-[14px]"
+          className="tv-animate-menu fixed left-[56px] w-[196px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[9px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1 z-50 text-[12px]"
         >
           <button
             type="button"
@@ -604,9 +604,9 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
               onToggleHideDrawings();
               setOpenMenuId(null);
             }}
-            className="w-full h-[36px] px-2.5 rounded-[6px] flex items-center gap-2.5 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+            className="w-full h-[30px] px-2 rounded-[5px] flex items-center gap-2 text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
           >
-            <EyeBrushIcon className="w-[22px] h-[22px] shrink-0" />
+            <EyeBrushIcon className="w-[18px] h-[18px] shrink-0" />
             <span>{drawingsHidden ? 'Show all drawings' : 'Hide all drawings'}</span>
           </button>
         </div>
@@ -616,7 +616,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
       {openMenuId === 'trash' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="tv-animate-menu fixed left-[56px] w-[224px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1.5 z-50 text-[14px]"
+          className="tv-animate-menu fixed left-[56px] w-[204px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[9px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1 z-50 text-[12px]"
         >
           {selectedDrawingId && (
             <button
@@ -625,7 +625,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
                 onDeleteSelectedDrawing();
                 setOpenMenuId(null);
               }}
-              className="w-full h-[36px] px-2.5 rounded-[6px] text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
+              className="w-full h-[30px] px-2 rounded-[5px] text-left hover:bg-[var(--bg-hover)] text-[var(--text-main)] cursor-pointer"
             >
               Remove selected drawing
             </button>
@@ -637,7 +637,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
               onClearDrawings();
               setOpenMenuId(null);
             }}
-            className="w-full h-[36px] px-2.5 rounded-[6px] text-left hover:bg-[var(--bg-hover)] text-[var(--down)] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+            className="w-full h-[30px] px-2 rounded-[5px] text-left hover:bg-[var(--bg-hover)] text-[var(--down)] disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
           >
             Remove {drawingsCount} {drawingsCount === 1 ? 'drawing' : 'drawings'}
           </button>
