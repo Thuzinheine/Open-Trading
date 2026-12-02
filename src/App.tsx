@@ -2251,7 +2251,7 @@ export default function App() {
   useEffect(() => {
     const updateTitle = (price: number) => {
       if (price > 0) {
-        document.title = `${currentSymbol} ${fmtPrice(price)} · TradePulse`;
+        document.title = `${currentSymbol} ${fmtPrice(price)} · Trade Plus`;
       }
     };
     updateTitle(currentPrice);
@@ -2303,6 +2303,18 @@ export default function App() {
     [handleSnapshotAction]
   );
   const handleToggleRightPanel = useCallback(() => setRightVisible((v) => !v), []);
+  const handleToggleRightTab = useCallback(
+    (tab: RightPanelTab) => {
+      if (rightVisible && rightTab === tab) {
+        setRightVisible(false);
+      } else {
+        setRightTab(tab);
+        setRightVisible(true);
+      }
+    },
+    [rightVisible, rightTab]
+  );
+  const activeAlertsCount = useMemo(() => alerts.filter((a) => a.active).length, [alerts]);
   const handleSaveWorkspace = useCallback(() => {
     saveWatchlistCollections(watchlists);
     saveChartSettings(chartSettingsRef.current);
@@ -2417,6 +2429,10 @@ export default function App() {
         barCount={candles.length}
         onSnapshot={handleSnapshotTopBar}
         onToggleRightPanel={handleToggleRightPanel}
+        rightVisible={rightVisible}
+        rightTab={rightTab}
+        activeAlertsCount={activeAlertsCount}
+        onToggleRightTab={handleToggleRightTab}
         onSaveWorkspace={handleSaveWorkspace}
         isTradeOpen={isTradeOpen}
         openPositionsCount={paperAccount.positions.length}

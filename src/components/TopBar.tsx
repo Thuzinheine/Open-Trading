@@ -11,7 +11,7 @@ import {
   Link2,
   ExternalLink,
 } from 'lucide-react';
-import { ChartType, Timeframe, WatchlistItem } from '../types/trading';
+import { ChartType, RightPanelTab, Timeframe, WatchlistItem } from '../types/trading';
 import { fmtPrice } from '../utils/binance';
 import { useTicker } from '../utils/tickerStore';
 import { RollingNumber } from './CoinLogo';
@@ -23,13 +23,15 @@ import {
   HexSettingsIcon,
   HollowCandlesIcon,
   IndicatorsChartIcon,
-  LayoutPaneIcon,
   PublishIdeaIcon,
   QuickSearchBoltIcon,
+  RailAlertsIcon,
+  RailObjectTreeIcon,
   RedoTvIcon,
   ReplayChevronsIcon,
   TvChevronDownIcon,
   UndoTvIcon,
+  WatchlistBookmarkIcon,
 } from './TradingViewIcons';
 
 export type SnapshotAction = 'download' | 'copy' | 'copy_link' | 'open_tab' | 'post_x';
@@ -56,6 +58,10 @@ interface TopBarProps {
   onSnapshot: (action: SnapshotAction) => void;
   onOpenSettings: () => void;
   onToggleRightPanel?: () => void;
+  rightVisible?: boolean;
+  rightTab?: RightPanelTab;
+  activeAlertsCount?: number;
+  onToggleRightTab?: (tab: RightPanelTab) => void;
   onSaveWorkspace?: () => void;
   isTradeOpen: boolean;
   openPositionsCount: number;
@@ -111,7 +117,10 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   onRedo,
   onSnapshot,
   onOpenSettings,
-  onToggleRightPanel,
+  rightVisible = true,
+  rightTab = 'watchlist',
+  activeAlertsCount = 0,
+  onToggleRightTab,
   onSaveWorkspace,
   isTradeOpen,
   openPositionsCount,
@@ -204,7 +213,7 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
         <button
           type="button"
           onClick={onOpenSettings}
-          title="TradePulse Workspace & Chart Settings"
+          title="Trade Plus Workspace & Chart Settings"
           className="tv-press relative w-[32px] h-[32px] rounded-[8px] bg-[#131722] dark:bg-[var(--bg-elevated)] border border-transparent dark:border-white/[0.1] hover:bg-[var(--accent)] dark:hover:border-[var(--accent)]/60 text-white text-[11px] font-bold tracking-tight inline-flex items-center justify-center cursor-pointer shadow-xs"
         >
           <span>TP</span>
@@ -458,15 +467,52 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
 
       {/* Right Action Cluster */}
       <div className="ml-auto flex items-center gap-0.5 shrink-0">
-        {/* Single-Pane Layout Toggle */}
-        <button
-          type="button"
-          onClick={onToggleRightPanel}
-          className="tv-press hidden xl:inline-flex h-[34px] w-[34px] rounded-[7px] hover:bg-[var(--bg-hover)] items-center justify-center text-[var(--text-main)] cursor-pointer"
-          title="Layout setup / Toggle Watchlist"
-        >
-          <LayoutPaneIcon className="w-[19px] h-[17px]" />
-        </button>
+        {/* Watchlist, Details & News / Alerts / Object Tree Panel Toggles */}
+        <div className="flex items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => onToggleRightTab?.('watchlist')}
+            className={`tv-press relative h-[34px] w-[34px] rounded-[7px] inline-flex items-center justify-center cursor-pointer transition-colors ${
+              rightVisible && rightTab === 'watchlist'
+                ? 'bg-[var(--bg-active-blue)] text-[var(--accent)]'
+                : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+            }`}
+            title="Watchlist, details, and news"
+          >
+            <WatchlistBookmarkIcon className="w-[36px] h-[36px] shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleRightTab?.('alerts')}
+            className={`tv-press relative h-[34px] w-[34px] rounded-[7px] inline-flex items-center justify-center cursor-pointer transition-colors ${
+              rightVisible && rightTab === 'alerts'
+                ? 'bg-[var(--bg-active-blue)] text-[var(--accent)]'
+                : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+            }`}
+            title="Alerts"
+          >
+            <RailAlertsIcon className="w-[36px] h-[36px] shrink-0" />
+            {activeAlertsCount > 0 && (
+              <span className="absolute top-[5px] right-[5px] z-[2] w-[7px] h-[7px] rounded-full bg-[var(--down)] border border-[var(--bg-surface)]" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onToggleRightTab?.('orderbook')}
+            className={`tv-press relative h-[34px] w-[34px] rounded-[7px] inline-flex items-center justify-center cursor-pointer transition-colors ${
+              rightVisible && rightTab === 'orderbook'
+                ? 'bg-[var(--bg-active-blue)] text-[var(--accent)]'
+                : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+            }`}
+            title="Object Tree, Order Book & Market Depth"
+          >
+            <RailObjectTreeIcon className="w-[36px] h-[36px] shrink-0" />
+          </button>
+        </div>
+
+        <div className="w-px h-[22px] bg-[var(--border)] mx-1 shrink-0" />
 
         {/* Saved Layout Label (Main / Save v) */}
         <div className="relative hidden lg:block" ref={saveRef}>

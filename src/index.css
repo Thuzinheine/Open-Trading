@@ -127,7 +127,15 @@ body,
   animation: livePulse 1.6s ease-in-out infinite;
 }
 
-/* TradingView-exact crisp centered '+' crosshair & dot cursors on the chart plot area */
+/* Hide any built-in lightweight-charts attribution logo element */
+#tv-attr-logo,
+a[href*="tradingview.com"] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Crisp centered '+' crosshair & dot cursors on the chart plot area */
 .tv-cursor-crosshair,
 .tv-cursor-crosshair .tv-lightweight-charts tr:first-child td:nth-child(2),
 .tv-cursor-crosshair .tv-lightweight-charts tr:first-child td:nth-child(2) * {

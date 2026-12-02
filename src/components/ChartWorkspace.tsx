@@ -2195,6 +2195,7 @@ export const ChartWorkspace = React.memo(
           textColor: isDarkMode ? '#e6eaf2' : '#131722',
           fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: 12,
+          attributionLogo: false,
         },
         grid: {
           vertLines: { color: isDarkMode ? '#131823' : '#f1f5f9' },
@@ -2767,6 +2768,7 @@ export const ChartWorkspace = React.memo(
           textColor: isDarkMode ? '#d6dce8' : '#131722',
           fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: 10,
+          attributionLogo: false,
         },
         grid: {
           vertLines: { color: isDarkMode ? '#131823' : '#f1f5f9' },
@@ -2938,6 +2940,7 @@ export const ChartWorkspace = React.memo(
           textColor: txtCol,
           fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: cv.scaleFontSize || 12,
+          attributionLogo: false,
         },
         grid: {
           vertLines: {
@@ -4350,7 +4353,7 @@ export const ChartWorkspace = React.memo(
         ctx.fillStyle = frameText;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
-        ctx.fillText(`Published on TradePulse, ${utcStr}`, padX, headerH / 2 + 1);
+        ctx.fillText(`Published on Trade Plus, ${utcStr}`, padX, headerH / 2 + 1);
 
         // 3. Chart pane background inside (padX, headerH, cssW, cssH)
         ctx.save();
@@ -4483,11 +4486,10 @@ export const ChartWorkspace = React.memo(
         ctx.lineWidth = 1;
         ctx.strokeRect(padX + 0.5, headerH + 0.5, cssW - 1, cssH - 1);
 
-        // 8. Bottom-left Brand Footer Mark (crisp monochrome mark + TradePulse wordmark)
+        // 8. Bottom-left Brand Footer Mark (crisp monochrome mark + Trade Plus wordmark)
         const footerCenterY = headerH + cssH + footerH / 2 + 1;
         const logoX = padX + 2;
         ctx.fillStyle = frameText;
-        // Minimal geometric TradingView-style mark (bar + dot + angled pulse slash)
         ctx.fillRect(logoX, footerCenterY - 5, 9, 2.6);
         ctx.fillRect(logoX + 4.4, footerCenterY - 5, 2.8, 10.5);
         ctx.beginPath();
@@ -4505,7 +4507,7 @@ export const ChartWorkspace = React.memo(
         ctx.fillStyle = frameText;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText('TradePulse', logoX + 22, footerCenterY + 0.5);
+        ctx.fillText('Trade Plus', logoX + 22, footerCenterY + 0.5);
 
         // Subtle right-aligned symbol/timeframe caption in footer
         ctx.font = `400 11px ${TV_SNAP_FONT}`;
@@ -8933,6 +8935,30 @@ export const ChartWorkspace = React.memo(
               </button>
             </div>
           )}
+
+          {/* Bottom-Left Trade Plus Watermark Logo (replaces TradingView attribution logo) */}
+          <div
+            data-ui-overlay="true"
+            style={{
+              left:
+                chartSettings.scales.scalesPlacement === 'left'
+                  ? `${Math.max(68, rightScaleWidth) + 10}px`
+                  : '10px',
+            }}
+            className="absolute bottom-[35px] z-[12] select-none pointer-events-auto"
+          >
+            <div
+              title="Trade Plus Charting Terminal"
+              className="group/tplogo h-[26px] px-[7px] rounded-full bg-[var(--bg-surface)]/85 dark:bg-[var(--bg-elevated)]/85 hover:bg-[var(--bg-surface)] dark:hover:bg-[var(--bg-elevated)] border border-[var(--border)]/80 dark:border-white/[0.08] shadow-2xs inline-flex items-center gap-1.5 transition-all duration-150 cursor-default"
+            >
+              <span className="inline-flex items-center justify-center text-[var(--text-main)] font-extrabold text-[11.5px] tracking-[-0.03em] leading-none">
+                TP
+              </span>
+              <span className="max-w-0 overflow-hidden group-hover/tplogo:max-w-[76px] transition-all duration-200 text-[11px] font-semibold text-[var(--text-main)] whitespace-nowrap leading-none">
+                Trade Plus
+              </span>
+            </div>
+          </div>
 
           {/* Floating Bottom-Center Chart Navigation Bar */}
           {!isReplayMode &&
