@@ -200,9 +200,24 @@ const WatchlistRow = React.memo<{
               <CoinLogo symbol={w.sym} color={w.color} letter={w.letter} size={16} />
             )}
 
-            <span className="font-medium text-[12px] text-[var(--text-main)] truncate">
-              {symbolDisplay === 'name' ? shortName : w.sym}
-            </span>
+            {symbolDisplay === 'name' ? (
+              <span className="font-medium text-[12px] text-[var(--text-main)] truncate">
+                {shortName}
+              </span>
+            ) : w.sym.endsWith('USDT') ? (
+              <span className="inline-flex items-baseline gap-[2px] truncate">
+                <span className="font-semibold text-[12px] text-[var(--text-main)] tracking-[-0.01em]">
+                  {w.sym.slice(0, -4)}
+                </span>
+                <span className="font-medium text-[10px] text-[var(--text-muted)]">
+                  USDT
+                </span>
+              </span>
+            ) : (
+              <span className="font-semibold text-[12px] text-[var(--text-main)] truncate">
+                {w.sym}
+              </span>
+            )}
           </div>
         </div>
 
@@ -2167,27 +2182,36 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
           {/* ORDER BOOK & RECENT TRADES TAB */}
           {activeTab === 'orderbook' && (
             <>
-              <div className="h-[42px] px-3 border-b border-[var(--border)] flex items-center justify-between shrink-0">
-                <span className="font-bold text-[13px] text-[var(--text-main)]">
+              <div className="h-[40px] px-3 border-b border-[var(--border)] flex items-center justify-between shrink-0">
+                <span className="font-semibold text-[12.5px] text-[var(--text-main)]">
                   {currentSymbol} Depth
                 </span>
-                <div className="flex items-center gap-1 bg-[var(--bg-elevated)] p-0.5 rounded border border-[var(--border)]">
+                <div className="relative grid grid-cols-2 p-0.5 rounded-[6px] bg-[var(--bg-elevated)] dark:bg-[#0b0e14] border border-[var(--border-subtle)]">
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      width: 'calc((100% - 4px) / 2)',
+                      transform: `translate3d(${obSubTab === 'book' ? '0%' : '100%'}, 0, 0)`,
+                      transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                    className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-[4.5px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] shadow-[0_1px_2px_rgba(0,0,0,0.08)] border border-black/[0.04] dark:border-white/[0.07]"
+                  />
                   <button
                     onClick={() => setObSubTab('book')}
-                    className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
+                    className={`relative z-[1] px-2.5 h-[22px] rounded-[4.5px] text-[11px] font-medium cursor-pointer transition-colors ${
                       obSubTab === 'book'
-                        ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
-                        : 'text-[var(--text-muted)]'
+                        ? 'text-[var(--accent)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
                     Order Book
                   </button>
                   <button
                     onClick={() => setObSubTab('trades')}
-                    className={`px-2 py-0.5 rounded text-[11px] font-semibold cursor-pointer ${
+                    className={`relative z-[1] px-2.5 h-[22px] rounded-[4.5px] text-[11px] font-medium cursor-pointer transition-colors ${
                       obSubTab === 'trades'
-                        ? 'bg-[var(--bg-surface)] text-[var(--accent)] shadow-xs'
-                        : 'text-[var(--text-muted)]'
+                        ? 'text-[var(--accent)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                     }`}
                   >
                     Trades
@@ -2197,7 +2221,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
 
               {obSubTab === 'book' ? (
                 <div className="flex-1 flex flex-col min-h-0">
-                  <div className="grid grid-cols-3 px-3 py-1.5 text-[11px] text-[var(--text-muted)] border-b border-[var(--border)] shrink-0">
+                  <div className="grid grid-cols-3 px-3 h-[24px] items-center text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] border-b border-[var(--border)] shrink-0">
                     <span>Price (USDT)</span>
                     <span className="text-right">Size</span>
                     <span className="text-right">Total</span>
@@ -2306,19 +2330,28 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
             </>
           )}
 
-          {/* ALERTS TAB (Exact TradingView Alerts / Log Panel) */}
+          {/* ALERTS TAB (Exact TradingView × OpenMarket Hybrid Alerts / Log Panel) */}
           {activeTab === 'alerts' && (
             <div className="flex-1 flex flex-col min-h-0">
               {/* Top Segmented Switch: Alerts | Log */}
               <div className="px-2.5 pt-2 pb-1.5 shrink-0">
-                <div className="grid grid-cols-2 p-[2px] rounded-[6px] bg-[#f0f3fa] dark:bg-[#2a2e39]">
+                <div className="relative grid grid-cols-2 p-0.5 rounded-[7px] bg-[var(--bg-elevated)] dark:bg-[#0b0e14] border border-[var(--border-subtle)]">
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      width: 'calc((100% - 4px) / 2)',
+                      transform: `translate3d(${alertsSubTab === 'alerts' ? '0%' : '100%'}, 0, 0)`,
+                      transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                    className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-[5.5px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] shadow-[0_1px_2px_rgba(0,0,0,0.08)] border border-black/[0.04] dark:border-white/[0.07]"
+                  />
                   <button
                     type="button"
                     onClick={() => setAlertsSubTab('alerts')}
-                    className={`py-1 text-[12px] rounded-[4px] transition-colors cursor-pointer ${
+                    className={`relative z-[1] h-[24px] text-[12px] rounded-[5.5px] transition-colors cursor-pointer ${
                       alertsSubTab === 'alerts'
-                        ? 'bg-[var(--bg-surface)] text-[var(--text-main)] font-medium shadow-xs'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal'
+                        ? 'text-[var(--text-main)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium'
                     }`}
                   >
                     Alerts
@@ -2326,10 +2359,10 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   <button
                     type="button"
                     onClick={() => setAlertsSubTab('log')}
-                    className={`py-1 text-[12px] rounded-[4px] transition-colors cursor-pointer ${
+                    className={`relative z-[1] h-[24px] text-[12px] rounded-[5.5px] transition-colors cursor-pointer ${
                       alertsSubTab === 'log'
-                        ? 'bg-[var(--bg-surface)] text-[var(--text-main)] font-medium shadow-xs'
-                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)] font-normal'
+                        ? 'text-[var(--text-main)] font-semibold'
+                        : 'text-[var(--text-muted)] hover:text-[var(--text-main)] font-medium'
                     }`}
                   >
                     Log

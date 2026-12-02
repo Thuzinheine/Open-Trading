@@ -71,21 +71,21 @@ const TvCheckbox: React.FC<{
   onChange: (checked: boolean) => void;
   label?: string;
 }> = ({ checked, onChange, label }) => (
-  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`w-[18px] h-[18px] rounded-[4px] border flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+      className={`w-[16px] h-[16px] rounded-[4px] border flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
         checked
           ? 'bg-[#131722] dark:bg-[var(--accent)] border-[#131722] dark:border-[var(--accent)] text-white'
           : 'bg-[var(--bg-surface)] border-[#b2b5be] dark:border-[#5d606b] hover:border-[var(--text-main)]'
       }`}
     >
-      {checked && <Check className="w-3 h-3" strokeWidth={3} />}
+      {checked && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
     </button>
-    {label && <span className="text-[13px] text-[var(--text-main)]">{label}</span>}
+    {label && <span className="text-[12px] text-[var(--text-main)]">{label}</span>}
   </label>
 );
 
@@ -375,7 +375,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
   const posPriceDecimals = posEntry >= 100 ? 2 : posEntry >= 1 ? 4 : 6;
 
   const inputCls =
-    'h-[34px] px-2.5 rounded-[7px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[13px] outline-none focus:border-[#131722] dark:focus:border-[var(--accent)] transition-colors';
+    'h-[30px] px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12px] outline-none focus:border-[#131722] dark:focus:border-[var(--accent)] transition-colors';
 
   const tabsList: { id: SettingsTab; label: string }[] = isPositionTool
     ? [
@@ -396,19 +396,24 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
         { id: 'visibility', label: 'Visibility' },
       ];
 
+  const activeTabIndex = Math.max(0, tabsList.findIndex((t) => t.id === tab));
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4 select-none pointer-events-none">
       <div
         style={{ transform: `translate3d(${modalOffset.x}px, ${modalOffset.y}px, 0)` }}
         className={`pointer-events-auto w-full ${
-          isFibTool ? 'max-w-[404px]' : 'max-w-[388px]'
-        } bg-[var(--bg-surface)] border border-[var(--border)] rounded-[12px] shadow-[0_12px_40px_rgba(0,0,0,0.18)] overflow-visible flex flex-col`}
-        onClick={(e) => {
-          e.stopPropagation();
-          if (activePopover !== 'none') setActivePopover('none');
-          if (templateMenuOpen) setTemplateMenuOpen(false);
-        }}
+          isFibTool ? 'max-w-[396px]' : 'max-w-[380px]'
+        }`}
       >
+        <div
+          className="tv-animate-modal w-full bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_16px_44px_rgba(15,23,42,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.65)] overflow-visible flex flex-col"
+          onClick={(e) => {
+            e.stopPropagation();
+            if (activePopover !== 'none') setActivePopover('none');
+            if (templateMenuOpen) setTemplateMenuOpen(false);
+          }}
+        >
         {/* Freely Draggable Header (TradingView Hand Grab Cursor) */}
         <div
           onMouseDown={(e) => {
@@ -420,10 +425,10 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
               origY: modalOffset.y,
             };
           }}
-          className="px-5 pt-4 pb-2 flex items-center justify-between cursor-grab active:cursor-grabbing"
+          className="px-4 pt-3.5 pb-2 flex items-center justify-between cursor-grab active:cursor-grabbing"
           title="Drag to move anywhere on chart"
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 min-w-0">
             {editingTitle ? (
               <input
                 autoFocus
@@ -434,20 +439,20 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') setEditingTitle(false);
                 }}
-                className="text-base font-bold bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--accent)] rounded-[6px] px-2 py-0.5 outline-none w-52"
+                className="text-[13.5px] font-semibold bg-[var(--bg-app)] text-[var(--text-main)] border border-[var(--accent)] rounded-[6px] px-2 py-0.5 outline-none w-48"
               />
             ) : (
               <>
-                <h2 className="text-[18px] font-bold tracking-tight text-[var(--text-main)] truncate">
+                <h2 className="text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text-main)] truncate">
                   {displayTitle}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setEditingTitle(true)}
                   title="Rename drawing"
-                  className="p-1 rounded hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                  className="tv-press p-1 rounded-[5px] hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
                 >
-                  <Pencil className="w-[15px] h-[15px]" strokeWidth={1.6} />
+                  <Pencil className="w-[13.5px] h-[13.5px]" strokeWidth={1.6} />
                 </button>
               </>
             )}
@@ -455,15 +460,27 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
           <button
             type="button"
             onClick={handleCancel}
-            className="w-7 h-7 rounded-md inline-flex items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+            className="tv-press w-7 h-7 rounded-[6px] inline-flex items-center justify-center hover:bg-[var(--bg-hover)] text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
           >
-            <X className="w-[18px] h-[18px]" strokeWidth={1.6} />
+            <X className="w-[16px] h-[16px]" strokeWidth={1.6} />
           </button>
         </div>
 
-        {/* Tabs (Clean TradingView inset hairline divider) */}
-        <div className="px-5">
-          <div className="border-b border-[var(--border)] flex items-center gap-5 text-[13.5px] font-semibold">
+        {/* Tabs (OpenMarket Segmented Pill Strip with Smooth Sliding Pill) */}
+        <div className="px-4 pb-1">
+          <div
+            style={{ gridTemplateColumns: `repeat(${tabsList.length}, minmax(0, 1fr))` }}
+            className="relative grid p-0.5 rounded-[7px] bg-[var(--bg-elevated)] dark:bg-[#0b0e14] border border-[var(--border-subtle)]"
+          >
+            <div
+              aria-hidden="true"
+              style={{
+                width: `calc((100% - 4px) / ${tabsList.length})`,
+                transform: `translate3d(${activeTabIndex * 100}%, 0, 0)`,
+                transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+              className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-[5.5px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] shadow-[0_1px_2px_rgba(0,0,0,0.08)] border border-black/[0.04] dark:border-white/[0.07]"
+            />
             {tabsList.map((t) => {
               const active = tab === t.id;
               return (
@@ -474,16 +491,13 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
                     setTab(t.id);
                     setActivePopover('none');
                   }}
-                  className={`relative pb-2 pt-1 transition-colors cursor-pointer ${
+                  className={`relative z-[1] h-[26px] text-[12px] font-medium transition-colors cursor-pointer rounded-[5.5px] ${
                     active
-                      ? 'text-[var(--text-main)]'
+                      ? 'text-[var(--text-main)] font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
                   {t.label}
-                  {active && (
-                    <span className="absolute left-0 right-0 -bottom-px h-[2.5px] rounded-t bg-[#131722] dark:bg-white" />
-                  )}
                 </button>
               );
             })}
@@ -492,7 +506,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
 
         {/* Tab Body (Fits content cleanly — no dead empty whitespace gap!) */}
         <div
-          className={`px-5 py-4 text-[13px] space-y-3.5 ${
+          className={`px-4 py-3.5 text-[12px] space-y-3 ${
             tab === 'visibility' ||
             tab === 'coordinates' ||
             tab === 'inputs' ||
@@ -1556,7 +1570,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
                           },
                         })
                       }
-                      className="h-[32px] px-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12.5px] outline-none focus:border-[var(--accent)] disabled:opacity-40"
+                      className="h-[30px] px-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12px] outline-none focus:border-[var(--accent)] disabled:opacity-40"
                     />
 
                     <VisibilityDualSlider
@@ -1589,7 +1603,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
                           },
                         })
                       }
-                      className="h-[32px] px-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12.5px] outline-none focus:border-[var(--accent)] disabled:opacity-40"
+                      className="h-[30px] px-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12px] outline-none focus:border-[var(--accent)] disabled:opacity-40"
                     />
                   </div>
                 );
@@ -1607,7 +1621,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
         </div>
 
         {/* Footer: Template ⌄ | Cancel | Ok */}
-        <div className="px-5 py-3.5 border-t border-[var(--border)] flex items-center justify-between gap-2 bg-[var(--bg-surface)] rounded-b-[12px]">
+        <div className="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between gap-2 bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] rounded-b-[10px]">
           <div className="relative">
             <button
               type="button"
@@ -1615,7 +1629,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
                 e.stopPropagation();
                 setTemplateMenuOpen((v) => !v);
               }}
-              className="h-[34px] px-3 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[13px] font-medium text-[var(--text-main)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="tv-press h-[30px] px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[12px] font-medium text-[var(--text-main)] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <span>Template</span>
               <ChevronDown className="w-3.5 h-3.5 text-[var(--text-muted)]" />
@@ -1624,7 +1638,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
             {templateMenuOpen && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute left-0 bottom-10 w-56 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1.5 z-40 text-xs"
+                className="tv-animate-menu absolute left-0 bottom-9 w-56 bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[9px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] py-1 z-40 text-[12px]"
               >
                 {showSaveTplInput ? (
                   <form onSubmit={handleCreateTemplate} className="px-2 py-1 flex items-center gap-1">
@@ -1742,7 +1756,7 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
             <button
               type="button"
               onClick={handleCancel}
-              className="h-[34px] px-4 rounded-[8px] border border-[#131722] dark:border-[var(--border)] bg-[var(--bg-surface)] text-[13px] font-medium text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              className="tv-press h-[30px] px-3.5 rounded-[6px] border border-[var(--border-control)] bg-transparent text-[12px] font-medium text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
               Cancel
             </button>
@@ -1754,11 +1768,12 @@ export const DrawingSettingsModal: React.FC<DrawingSettingsModalProps> = ({
                 }
                 onClose();
               }}
-              className="h-[34px] px-5 rounded-[8px] bg-[#131722] dark:bg-white text-white dark:text-[#131722] text-[13px] font-semibold hover:opacity-90 cursor-pointer"
+              className="tv-press h-[30px] px-4 rounded-[6px] bg-[#131722] dark:bg-[var(--accent)] text-white text-[12px] font-semibold hover:opacity-90 cursor-pointer"
             >
               Ok
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>

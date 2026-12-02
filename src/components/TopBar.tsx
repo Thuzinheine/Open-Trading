@@ -12,6 +12,8 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { ChartType, Timeframe, WatchlistItem } from '../types/trading';
+import { fmtPrice } from '../utils/binance';
+import { useTicker } from '../utils/tickerStore';
 import {
   AlertClockSparkleIcon,
   CameraTvIcon,
@@ -122,6 +124,8 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   const [snapMenuOpen, setSnapMenuOpen] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const liveTicker = useTicker(currentSymbol);
+  const isTickerUp = (liveTicker?.chg ?? 0) >= 0;
 
   const tfRef = useRef<HTMLDivElement>(null);
   const ctRef = useRef<HTMLDivElement>(null);
@@ -215,7 +219,7 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
       <button
         type="button"
         onClick={onOpenSearch}
-        className="tv-press h-[26px] min-w-[114px] pl-2.5 pr-[3px] rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border)]/80 dark:border-white/[0.06] flex items-center justify-between gap-1.5 font-semibold text-[12px] text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer ml-0.5 mr-0.5"
+        className="tv-press h-[26px] min-w-[110px] pl-2.5 pr-[3px] rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border)]/80 dark:border-white/[0.06] flex items-center justify-between gap-1.5 font-semibold text-[12px] text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer ml-0.5 mr-0.5"
         title="Symbol Search (Ctrl+K)"
       >
         <span className="font-mono-num tracking-[0.01em] truncate">{currentSymbol}</span>
@@ -223,6 +227,27 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
           <TwoCandlesPillIcon className="w-[14px] h-[14px]" />
         </span>
       </button>
+
+      {/* OpenMarket Top Bar Live Market Summary Strip (.tb-ms) */}
+      {liveTicker && (
+        <div
+          onClick={onOpenSearch}
+          title={`${currentSymbol} Live Price & 24h Change`}
+          className="hidden xl:inline-flex items-center gap-1.5 h-[24px] px-2 mr-0.5 rounded-[5px] hover:bg-[var(--bg-hover)]/70 cursor-pointer font-mono-num text-[11.5px] shrink-0 transition-colors"
+        >
+          <span className="font-semibold text-[var(--text-main)] tabular-nums">
+            {fmtPrice(liveTicker.last)}
+          </span>
+          <span
+            className={`text-[11px] font-medium tabular-nums ${
+              isTickerUp ? 'text-[var(--up)]' : 'text-[var(--down)]'
+            }`}
+          >
+            {isTickerUp ? '+' : '\u2212'}
+            {Math.abs(liveTicker.pct).toFixed(2)}%
+          </span>
+        </div>
+      )}
 
       {/* Compare / Add Symbol (+) */}
       <button
@@ -682,20 +707,22 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
           )}
         </button>
 
-        {/* Clean OpenMarket Trade Button */}
+        {/* OpenMarket Signature High-Craft Trade Button (.th-trade) */}
         <button
           type="button"
           onClick={onToggleTrade}
-          className={`tv-press h-[26px] px-2.5 ml-1 rounded-[7px] border text-[11.5px] font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`tv-press h-[26px] px-2.5 ml-1 rounded-[7px] border text-[11.5px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
             isTradeOpen
-              ? 'border-[var(--accent)] bg-[var(--bg-active-blue)] text-[var(--accent)]'
-              : 'border-[var(--border-control)] bg-[var(--bg-elevated)]/60 text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+              ? 'border-[var(--accent)] bg-[var(--bg-active-blue)] text-[var(--accent)] shadow-[0_1px_2px_rgba(37,99,235,0.12)]'
+              : 'border-black/[0.1] dark:border-white/[0.12] bg-[linear-gradient(135deg,#ffffff_0%,#f4f6fb_100%)] dark:bg-[linear-gradient(135deg,#1a202e_0%,#121620_100%)] text-[var(--text-main)] hover:border-[var(--accent)]/50 shadow-[0_1px_2px_rgba(15,23,42,0.05)]'
           }`}
           title="Paper Trading Panel"
         >
           <span>Trade</span>
           {openPositionsCount > 0 && (
-            <span className="font-mono-num text-[10.5px] font-semibold">({openPositionsCount})</span>
+            <span className="font-mono-num text-[10.5px] font-semibold text-[var(--accent)]">
+              ({openPositionsCount})
+            </span>
           )}
         </button>
       </div>

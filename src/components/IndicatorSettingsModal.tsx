@@ -76,8 +76,8 @@ const TvCheckbox: React.FC<{
   onChange: (checked: boolean) => void;
   label?: string;
 }> = ({ checked, onChange, label }) => (
-  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
-    <span className="relative inline-flex items-center justify-center w-[18px] h-[18px] shrink-0">
+  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+    <span className="relative inline-flex items-center justify-center w-[16px] h-[16px] shrink-0">
       <input
         type="checkbox"
         checked={checked}
@@ -85,14 +85,14 @@ const TvCheckbox: React.FC<{
         className="peer sr-only"
       />
       <span
-        className={`w-[18px] h-[18px] rounded-[4px] border transition-colors flex items-center justify-center ${
+        className={`w-[16px] h-[16px] rounded-[4px] border transition-colors flex items-center justify-center ${
           checked
-            ? 'bg-[#131722] dark:bg-white border-[#131722] dark:border-white text-white dark:text-[#131722]'
+            ? 'bg-[#131722] dark:bg-[var(--accent)] border-[#131722] dark:border-[var(--accent)] text-white'
             : 'bg-transparent border-[#9598a1] dark:border-[#5d606b] hover:border-[#131722] dark:hover:border-white'
         }`}
       >
         {checked && (
-          <svg viewBox="0 0 12 10" className="w-[11px] h-[11px]" fill="none">
+          <svg viewBox="0 0 12 10" className="w-[10px] h-[10px]" fill="none">
             <path
               d="M1.5 5.2L4.5 8.2L10.5 1.8"
               stroke="currentColor"
@@ -104,7 +104,7 @@ const TvCheckbox: React.FC<{
         )}
       </span>
     </span>
-    {label && <span className="text-[13px] text-[var(--text-main)]">{label}</span>}
+    {label && <span className="text-[12px] text-[var(--text-main)]">{label}</span>}
   </label>
 );
 
@@ -216,17 +216,17 @@ const ColorLineButton: React.FC<{
       <button
         type="button"
         onClick={onToggle}
-        className={`h-[32px] px-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] hover:border-[var(--text-muted)] inline-flex items-center gap-2 cursor-pointer transition-colors ${
+        className={`tv-press h-[30px] px-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] hover:border-[var(--text-muted)] inline-flex items-center gap-2 cursor-pointer transition-colors ${
           dimmed ? 'opacity-65' : ''
         }`}
       >
         {color && !color.startsWith('rgba(') && color !== 'transparent' ? (
           <span
-            className="w-[22px] h-[22px] rounded-[4px] border border-black/10 dark:border-white/10 shrink-0 block"
+            className="w-[20px] h-[20px] rounded-[4px] border border-black/10 dark:border-white/10 shrink-0 block"
             style={{ backgroundColor: color }}
           />
         ) : (
-          <span className="relative w-[22px] h-[22px] rounded-[4px] overflow-hidden shrink-0 block">
+          <span className="relative w-[20px] h-[20px] rounded-[4px] overflow-hidden shrink-0 block">
             <span className="absolute inset-0" style={CHECKERBOARD_BG} />
             <span className="absolute inset-0" style={{ backgroundColor: color }} />
             <span className="absolute inset-0 rounded-[4px] border border-black/10 dark:border-white/10 pointer-events-none" />
@@ -509,55 +509,69 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4 pointer-events-none">
       <div
-        onClick={(e) => {
-          e.stopPropagation();
-          if (activePicker) setActivePicker(null);
-          if (templateMenuOpen) {
-            setTemplateMenuOpen(false);
-            setShowSaveTpl(false);
-          }
-        }}
         style={{
           transform: `translate3d(${dragOffset.x}px, ${dragOffset.y}px, 0)`,
         }}
-        className="pointer-events-auto w-full max-w-[392px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[12px] shadow-[0_12px_40px_rgba(0,0,0,0.2)] flex flex-col select-none"
+        className="pointer-events-auto w-full max-w-[380px] select-none"
       >
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            if (activePicker) setActivePicker(null);
+            if (templateMenuOpen) {
+              setTemplateMenuOpen(false);
+              setShowSaveTpl(false);
+            }
+          }}
+          className="tv-animate-modal w-full bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_16px_44px_rgba(15,23,42,0.18)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.65)] flex flex-col"
+        >
         {/* Header (Freely Draggable) */}
         <div
           onMouseDown={handleHeaderDrag}
           title="Drag to move anywhere on chart"
-          className="px-5 pt-4 pb-2 flex items-center justify-between cursor-grab active:cursor-grabbing"
+          className="px-4 pt-3.5 pb-2 flex items-center justify-between cursor-grab active:cursor-grabbing"
         >
-          <h2 className="text-[19px] font-bold tracking-tight text-[var(--text-main)]">
-            {isVol ? 'Vol' : 'SMA/EMA'}
+          <h2 className="text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text-main)]">
+            {isVol ? 'Volume' : 'SMA / EMA'}
           </h2>
           <div className="flex items-center gap-1">
             <button
               type="button"
               onClick={() => setPinned((p) => !p)}
               title={pinned ? 'Unpin dialog' : 'Keep dialog floating over chart'}
-              className={`w-8 h-8 rounded-md inline-flex items-center justify-center cursor-pointer transition-colors ${
+              className={`tv-press w-7 h-7 rounded-[6px] inline-flex items-center justify-center cursor-pointer transition-colors ${
                 pinned
-                  ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                  ? 'bg-[var(--bg-active-blue)] text-[var(--accent)]'
                   : 'text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
               }`}
             >
-              <Pin className="w-[17px] h-[17px] rotate-45" strokeWidth={1.6} />
+              <Pin className="w-[15px] h-[15px] rotate-45" strokeWidth={1.6} />
             </button>
             <button
               type="button"
               onClick={handleCancel}
               title="Close"
-              className="w-8 h-8 rounded-md inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
+              className="tv-press w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
             >
-              <X className="w-[18px] h-[18px]" strokeWidth={1.6} />
+              <X className="w-[16px] h-[16px]" strokeWidth={1.6} />
             </button>
           </div>
         </div>
 
-        {/* Tabs: Inputs | Style | Visibility */}
-        <div className="px-5">
-          <div className="flex items-center gap-5 border-b border-[var(--border)]">
+        {/* Tabs: Inputs | Style | Visibility (OpenMarket Segmented Pill Strip) */}
+        <div className="px-4 pb-1">
+          <div className="relative grid grid-cols-3 p-0.5 rounded-[7px] bg-[var(--bg-elevated)] dark:bg-[#0b0e14] border border-[var(--border-subtle)]">
+            <div
+              aria-hidden="true"
+              style={{
+                width: 'calc((100% - 4px) / 3)',
+                transform: `translate3d(${
+                  tab === 'inputs' ? '0%' : tab === 'style' ? '100%' : '200%'
+                }, 0, 0)`,
+                transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+              className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-[5.5px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] shadow-[0_1px_2px_rgba(0,0,0,0.08)] border border-black/[0.04] dark:border-white/[0.07]"
+            />
             {(
               [
                 { id: 'inputs', label: 'Inputs' },
@@ -574,16 +588,13 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                     setTab(t.id);
                     setActivePicker(null);
                   }}
-                  className={`relative pb-2 pt-1 text-[13.5px] font-semibold cursor-pointer transition-colors ${
+                  className={`relative z-[1] h-[26px] text-[12px] font-medium cursor-pointer transition-colors rounded-[5.5px] ${
                     active
-                      ? 'text-[var(--text-main)]'
+                      ? 'text-[var(--text-main)] font-semibold'
                       : 'text-[var(--text-muted)] hover:text-[var(--text-main)]'
                   }`}
                 >
                   {t.label}
-                  {active && (
-                    <span className="absolute left-0 right-0 -bottom-px h-[2.5px] rounded-t bg-[#131722] dark:bg-white" />
-                  )}
                 </button>
               );
             })}
@@ -591,10 +602,10 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
         </div>
 
         {/* Scrollable Tab Body */}
-        <div className="px-5 py-4 max-h-[62vh] overflow-y-auto overflow-x-visible space-y-3 text-[13px]">
+        <div className="px-4 py-3.5 max-h-[62vh] overflow-y-auto overflow-x-visible space-y-2.5 text-[12px]">
           {/* ==================== INPUTS TAB ==================== */}
           {tab === 'inputs' && isVol && (
-            <div className="space-y-4">
+            <div className="space-y-3">
               <div className="flex items-center justify-between gap-4">
                 <span className="text-[var(--text-main)]">MA Length</span>
                 <input
@@ -607,7 +618,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                       maPeriod: Math.max(1, Math.min(500, parseInt(e.target.value, 10) || 1)),
                     })
                   }
-                  className="w-[108px] h-[34px] px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[13px] outline-none focus:border-[var(--accent)]"
+                  className="w-[104px] h-[30px] px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12px] outline-none focus:border-[var(--accent)]"
                 />
               </div>
 
@@ -622,7 +633,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
           )}
 
           {tab === 'inputs' && !isVol && (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {maLines.map((item) => {
                 const line = smaEmaCfg[item.key];
                 return (
@@ -639,7 +650,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                             period: Math.max(1, Math.min(1000, parseInt(e.target.value, 10) || 1)),
                           })
                         }
-                        className="w-[108px] h-[34px] px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[13px] outline-none focus:border-[var(--accent)]"
+                        className="w-[104px] h-[30px] px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12px] outline-none focus:border-[var(--accent)]"
                       />
                     </div>
                     <div className="flex items-center justify-between gap-4">
@@ -648,7 +659,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                         value={line.source}
                         options={SOURCE_OPTIONS}
                         onChange={(val) => patchMaLine(item.key, { source: val as PriceSource })}
-                        className="w-[108px]"
+                        className="w-[104px]"
                       />
                     </div>
                   </React.Fragment>
@@ -954,7 +965,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                           },
                         })
                       }
-                      className="h-[32px] px-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12.5px] outline-none focus:border-[var(--accent)] disabled:opacity-40"
+                      className="h-[30px] px-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12px] outline-none focus:border-[var(--accent)] disabled:opacity-40"
                     />
 
                     <DualRangeSlider
@@ -985,7 +996,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                           },
                         })
                       }
-                      className="h-[32px] px-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12.5px] outline-none focus:border-[var(--accent)] disabled:opacity-40"
+                      className="h-[30px] px-2 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[12px] outline-none focus:border-[var(--accent)] disabled:opacity-40"
                     />
                   </div>
                 );
@@ -1003,7 +1014,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
         </div>
 
         {/* Footer: Template ⌄ | Cancel | Ok */}
-        <div className="px-5 py-3.5 border-t border-[var(--border)] flex items-center justify-between gap-2">
+        <div className="px-4 py-3 border-t border-[var(--border)] flex items-center justify-between gap-2">
           <div className="relative">
             <button
               type="button"
@@ -1015,7 +1026,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                   return next;
                 });
               }}
-              className="h-[34px] px-3 rounded-[7px] border border-[var(--border)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[13px] font-medium text-[var(--text-main)] inline-flex items-center gap-1.5 cursor-pointer"
+              className="tv-press h-[30px] px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[12px] font-medium text-[var(--text-main)] inline-flex items-center gap-1.5 cursor-pointer"
             >
               <span>Template</span>
               <ChevronDown
@@ -1028,7 +1039,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
             {templateMenuOpen && (
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="absolute left-0 bottom-10 w-64 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border)] shadow-2xl z-50 text-[12.5px] text-[var(--text-main)]"
+                className="tv-animate-menu absolute left-0 bottom-9 w-60 py-1 rounded-[9px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] z-50 text-[12px] text-[var(--text-main)]"
               >
                 {/* Save As... */}
                 {showSaveTpl ? (
@@ -1194,7 +1205,7 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
             <button
               type="button"
               onClick={handleCancel}
-              className="h-[34px] px-4 rounded-[7px] border border-[var(--text-main)]/70 bg-transparent hover:bg-[var(--bg-hover)] text-[13px] font-medium text-[var(--text-main)] cursor-pointer"
+              className="tv-press h-[30px] px-3.5 rounded-[6px] border border-[var(--border-control)] bg-transparent hover:bg-[var(--bg-hover)] text-[12px] font-medium text-[var(--text-main)] cursor-pointer"
             >
               Cancel
             </button>
@@ -1206,11 +1217,12 @@ export const IndicatorSettingsModal: React.FC<IndicatorSettingsModalProps> = ({
                 }
                 onClose();
               }}
-              className="h-[34px] px-4 rounded-[7px] bg-[#131722] dark:bg-white text-white dark:text-[#131722] hover:opacity-90 text-[13px] font-semibold cursor-pointer"
+              className="tv-press h-[30px] px-4 rounded-[6px] bg-[#131722] dark:bg-[var(--accent)] text-white hover:opacity-90 text-[12px] font-semibold cursor-pointer"
             >
               Ok
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>

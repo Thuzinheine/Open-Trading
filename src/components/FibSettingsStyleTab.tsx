@@ -36,21 +36,21 @@ const FibCheckbox: React.FC<{
   onChange: (checked: boolean) => void;
   label?: string;
 }> = ({ checked, onChange, label }) => (
-  <label className="inline-flex items-center gap-2.5 cursor-pointer select-none">
+  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
     <button
       type="button"
       role="checkbox"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className={`w-[18px] h-[18px] rounded-[4px] border flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+      className={`w-[16px] h-[16px] rounded-[4px] border flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
         checked
           ? 'bg-[#131722] dark:bg-[var(--accent)] border-[#131722] dark:border-[var(--accent)] text-white'
           : 'bg-[var(--bg-surface)] border-[#b2b5be] dark:border-[#5d606b] hover:border-[var(--text-main)]'
       }`}
     >
-      {checked && <Check className="w-3 h-3" strokeWidth={3} />}
+      {checked && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
     </button>
-    {label && <span className="text-[13px] text-[var(--text-main)]">{label}</span>}
+    {label && <span className="text-[12px] text-[var(--text-main)]">{label}</span>}
   </label>
 );
 
@@ -180,7 +180,7 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
   const isOneColorOpen = popover?.kind === 'oneColor';
 
   return (
-    <div className="space-y-3 text-[13px]">
+    <div className="space-y-2.5 text-[12px]">
       {/* 1. Trend line: [✓] Trend line   [ ■ ---- ] */}
       <div className="grid grid-cols-[106px_1fr] items-center gap-2.5">
         <FibCheckbox
@@ -194,17 +194,17 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
             data-fib-pop-trigger="true"
             disabled={!trendEnabled}
             onClick={(e) => openPopover('trendLine', e.currentTarget, 266, 420)}
-            className={`h-[34px] px-2 rounded-[7px] border bg-[var(--bg-surface)] inline-flex items-center gap-2 transition-colors ${
+            className={`tv-press h-[30px] px-2 rounded-[6px] border bg-[var(--bg-surface)] inline-flex items-center gap-2 transition-colors ${
               !trendEnabled
                 ? 'opacity-40 cursor-not-allowed border-[var(--border)]'
                 : isTrendOpen
-                ? 'border-[#2962ff] ring-1 ring-[#2962ff]/25 cursor-pointer'
+                ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/25 cursor-pointer'
                 : 'border-[var(--border)] hover:border-[#9598a1] cursor-pointer'
             }`}
             title="Trend line color, opacity, thickness & style"
           >
             <span
-              className="w-[20px] h-[20px] rounded-[4px] border border-black/10 shrink-0"
+              className="w-[18px] h-[18px] rounded-[3.5px] border border-black/10 shrink-0"
               style={{ backgroundColor: trendColor }}
             />
             <LineStylePreview
@@ -226,9 +226,9 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
             data-fib-pop-trigger="true"
             onClick={(e) => openPopover('levelsWidth', e.currentTarget, 92, 166)}
             title="Levels line thickness"
-            className={`h-[34px] w-[72px] px-2.5 rounded-[7px] border bg-[var(--bg-surface)] inline-flex items-center justify-center transition-colors cursor-pointer ${
+            className={`tv-press h-[30px] w-[68px] px-2.5 rounded-[6px] border bg-[var(--bg-surface)] inline-flex items-center justify-center transition-colors cursor-pointer ${
               isLvlWidthOpen
-                ? 'border-[#2962ff] ring-1 ring-[#2962ff]/25'
+                ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/25'
                 : 'border-[var(--border)] hover:border-[#9598a1]'
             }`}
           >
@@ -244,9 +244,9 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
             data-fib-pop-trigger="true"
             onClick={(e) => openPopover('levelsStyle', e.currentTarget, 148, 128)}
             title="Levels line style"
-            className={`h-[34px] w-[36px] px-1.5 rounded-[7px] border bg-[var(--bg-surface)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors cursor-pointer ${
+            className={`tv-press h-[30px] w-[32px] px-1.5 rounded-[6px] border bg-[var(--bg-surface)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors cursor-pointer ${
               isLvlStyleOpen
-                ? 'border-[#2962ff] ring-1 ring-[#2962ff]/25'
+                ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/25'
                 : 'border-[var(--border)] hover:border-[#9598a1]'
             }`}
           >
@@ -263,7 +263,7 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
             type="button"
             data-fib-pop-trigger="true"
             onClick={(e) => openPopover('extend', e.currentTarget, 178, 86)}
-            className={`h-[34px] w-[166px] px-2.5 rounded-[7px] border bg-[var(--bg-surface)] text-[13px] text-[var(--text-main)] inline-flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+            className={`tv-press h-[30px] w-[160px] px-2.5 rounded-[6px] border bg-[var(--bg-surface)] text-[12px] text-[var(--text-main)] inline-flex items-center justify-between gap-2 transition-colors cursor-pointer ${
               isExtendOpen
                 ? 'border-[#131722] dark:border-[#d1d4dc]'
                 : 'border-[var(--border)] hover:border-[#9598a1]'
@@ -281,11 +281,11 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
       </div>
 
       {/* 4. Exact 24 Fibonacci Levels — 2-Column Grid (12 rows × 2 columns) */}
-      <div className="pt-1.5 grid grid-cols-2 gap-x-4 gap-y-2.5">
+      <div className="pt-1 grid grid-cols-2 gap-x-3.5 gap-y-2">
         {levels.map((lvl, idx) => {
           const isColorOpen = popover?.kind === 'levelColor' && popover.levelIndex === idx;
           return (
-            <div key={idx} className="flex items-center gap-2 min-w-0">
+            <div key={idx} className="flex items-center gap-1.5 min-w-0">
               <FibCheckbox
                 checked={lvl.enabled}
                 onChange={(v) => updateLevel(idx, { enabled: v })}
@@ -299,9 +299,9 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
                   const v = parseFloat(e.target.value);
                   if (!Number.isNaN(v)) updateLevel(idx, { ratio: v });
                 }}
-                className={`h-[34px] flex-1 min-w-0 px-2.5 rounded-[7px] border font-mono-num text-[13px] outline-none transition-colors ${
+                className={`h-[30px] flex-1 min-w-0 px-2 rounded-[6px] border font-mono-num text-[12px] outline-none transition-colors ${
                   lvl.enabled
-                    ? 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:border-[#2962ff]'
+                    ? 'border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] focus:border-[var(--accent)]'
                     : 'border-transparent bg-[#f0f3fa] dark:bg-[var(--bg-elevated)] text-[var(--text-muted)] cursor-default'
                 }`}
               />
@@ -310,14 +310,14 @@ export const FibSettingsStyleTab: React.FC<FibSettingsStyleTabProps> = ({ drawin
                 data-fib-pop-trigger="true"
                 onClick={(e) => openPopover('levelColor', e.currentTarget, 266, 336, idx)}
                 title={`Level ${lvl.ratio} color`}
-                className={`w-[34px] h-[34px] rounded-[7px] border bg-[var(--bg-surface)] p-[5px] flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                className={`tv-press w-[30px] h-[30px] rounded-[6px] border bg-[var(--bg-surface)] p-[4px] flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                   isColorOpen
-                    ? 'border-[#2962ff] ring-1 ring-[#2962ff]/25'
+                    ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]/25'
                     : 'border-[var(--border)] hover:border-[#9598a1]'
                 }`}
               >
                 <span
-                  className="w-full h-full rounded-[4px] border border-black/10 transition-opacity"
+                  className="w-full h-full rounded-[3.5px] border border-black/10 transition-opacity"
                   style={{
                     backgroundColor: lvl.color,
                     opacity: lvl.enabled ? 1 : 0.55,
