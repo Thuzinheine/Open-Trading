@@ -170,7 +170,7 @@ const WatchlistRow = React.memo<{
         onClick={() => onSelectSymbol(w.sym)}
         onContextMenu={(e) => onOpenContextMenu(e, w.sym)}
         style={gridColsStyle}
-        className={`group relative grid items-center pl-0 pr-2 h-[29px] text-[12px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
+        className={`group relative grid items-center pl-0 pr-2 h-[31px] text-[12.5px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
           isDragging ? 'opacity-40' : ''
         } ${
           isActive
@@ -195,26 +195,26 @@ const WatchlistRow = React.memo<{
             <FlagRibbon color={w.flagColor} width={11} height={12} />
           </button>
 
-          <div className="flex items-center gap-[5px] min-w-0">
+          <div className="flex items-center gap-[6px] min-w-0">
             {showLogo && (
-              <CoinLogo symbol={w.sym} color={w.color} letter={w.letter} size={16} />
+              <CoinLogo symbol={w.sym} color={w.color} letter={w.letter} size={17} />
             )}
 
             {symbolDisplay === 'name' ? (
-              <span className="font-medium text-[12px] text-[var(--text-main)] truncate">
+              <span className="font-medium text-[12.5px] text-[var(--text-main)] truncate">
                 {shortName}
               </span>
             ) : w.sym.endsWith('USDT') ? (
               <span className="inline-flex items-baseline gap-[2px] truncate">
-                <span className="font-semibold text-[12px] text-[var(--text-main)] tracking-[-0.01em]">
+                <span className="font-semibold text-[12.5px] text-[var(--text-main)] tracking-[-0.01em]">
                   {w.sym.slice(0, -4)}
                 </span>
-                <span className="font-medium text-[10px] text-[var(--text-muted)]">
+                <span className="font-medium text-[11px] text-[var(--text-muted)]">
                   USDT
                 </span>
               </span>
             ) : (
-              <span className="font-semibold text-[12px] text-[var(--text-main)] truncate">
+              <span className="font-semibold text-[12.5px] text-[var(--text-main)] truncate">
                 {w.sym}
               </span>
             )}
@@ -222,7 +222,7 @@ const WatchlistRow = React.memo<{
         </div>
 
         {cols.last && (
-          <span className="text-right font-mono-num text-[12px] text-[var(--text-main)] font-normal tabular-nums px-1 whitespace-nowrap">
+          <span className="text-right font-mono-num text-[12.5px] text-[var(--text-main)] font-normal tabular-nums px-1 whitespace-nowrap">
             {t ? (
               <SplitPrice
                 formatted={fmtPrice(t.last)}
@@ -237,7 +237,7 @@ const WatchlistRow = React.memo<{
 
         {cols.chg && (
           <span
-            className={`text-right font-mono-num text-[12px] font-normal tabular-nums px-1 whitespace-nowrap ${
+            className={`text-right font-mono-num text-[12.5px] font-normal tabular-nums px-1 whitespace-nowrap ${
               t ? (isUp ? 'text-[#089981]' : 'text-[#f23645]') : 'text-[var(--text-muted)]'
             }`}
           >
@@ -254,7 +254,7 @@ const WatchlistRow = React.memo<{
 
         {cols.chgPct && (
           <span
-            className={`text-right font-mono-num text-[12px] font-normal tabular-nums px-1 whitespace-nowrap ${
+            className={`text-right font-mono-num text-[12.5px] font-normal tabular-nums px-1 whitespace-nowrap ${
               t ? (isUp ? 'text-[#089981]' : 'text-[#f23645]') : 'text-[var(--text-muted)]'
             }`}
           >
@@ -270,7 +270,7 @@ const WatchlistRow = React.memo<{
         )}
 
         {cols.volume && (
-          <span className="text-right font-mono-num font-normal tabular-nums text-[#5a5a5a] dark:text-[var(--text-muted)] text-[12px] px-1 truncate">
+          <span className="text-right font-mono-num font-normal tabular-nums text-[#5a5a5a] dark:text-[var(--text-muted)] text-[12.5px] px-1 truncate">
             <span className="wl-cell__value">
               {t ? fmtCompact(t.baseVol ?? (t.last > 0 ? t.vol / t.last : 0)) : '-'}
             </span>
@@ -278,7 +278,7 @@ const WatchlistRow = React.memo<{
         )}
 
         {cols.extHours && (
-          <span className="text-right font-mono-num font-normal tabular-nums text-[#5a5a5a] dark:text-[var(--text-muted)] text-[12px] px-1 truncate">
+          <span className="text-right font-mono-num font-normal tabular-nums text-[#5a5a5a] dark:text-[var(--text-muted)] text-[12.5px] px-1 truncate">
             <span className="wl-cell__value">
               {t && t.low > 0 ? `${(((t.high - t.low) / t.low) * 100).toFixed(1)}%` : '-'}
             </span>
@@ -1213,8 +1213,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
           {/* WATCHLIST TAB */}
           {activeTab === 'watchlist' && activeList && (
             <>
-              {/* Watchlist Header (OpenMarket 40px Header) */}
-              <div className="h-[40px] px-2.5 flex items-center justify-between shrink-0 relative">
+              {/* Watchlist Header */}
+              <div className="h-[44px] px-2.5 flex items-center justify-between shrink-0 relative">
                 {/* Left: Main v Dropdown */}
                 <div className="relative" ref={listMenuRef}>
                   <button
@@ -1223,11 +1223,11 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                       setListMenuOpen((v) => !v);
                       setMoreMenuOpen(false);
                     }}
-                    className={`h-[28px] px-2 -ml-1 rounded-[5px] inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--text-main)] transition-colors cursor-pointer ${
+                    className={`h-[32px] px-2 -ml-1 rounded-[6px] inline-flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-main)] transition-colors cursor-pointer ${
                       listMenuOpen ? 'bg-[var(--bg-hover)]' : 'hover:bg-[var(--bg-hover)]'
                     }`}
                   >
-                    <FlagRibbon color={activeList.color || '#f23645'} width={11} height={12} />
+                    <FlagRibbon color={activeList.color || '#f23645'} width={12} height={13} />
                     <span className="max-w-[132px] truncate">{activeList.name}</span>
                     <TvChevronDownIcon
                       className={`w-[8px] h-[4px] text-[var(--text-main)] transition-transform ${
@@ -1780,10 +1780,10 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                 </button>
               </div>
 
-              {/* Resizable Column Headers (OpenMarket 24px Height, 10px Uppercase Micro-Typography) */}
+              {/* Resizable Column Headers (Symbol, Last, Chg, Chg% aligned with UI typography) */}
               <div
                 style={gridColsStyle}
-                className="grid items-stretch h-[24px] px-2 text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] border-b border-[var(--border)] shrink-0"
+                className="grid items-stretch h-[28px] px-2 text-[12px] font-medium text-[var(--text-muted)] border-b border-[var(--border)] shrink-0"
               >
                 <div className="relative flex items-center min-w-0 pr-1">
                   <button

@@ -27,10 +27,11 @@ export const ScaleBadgesLayer: React.FC<{
   scaleFontSize: number;
 }> = React.memo(({ badges, scalesPlacement, rightScaleWidth, scaleFontSize }) => {
   if (!badges.length) return null;
-  const widthPx = `${Math.max(62, rightScaleWidth - 1)}px`;
+  const widthPx = `${Math.max(68, rightScaleWidth - 1)}px`;
   const isLeft = scalesPlacement === 'left';
   const sideClass = isLeft ? 'left-0' : 'right-0';
-  const fs = scaleFontSize || 11;
+  const fs = scaleFontSize || 12;
+  const pricePillFs = Math.max(11, Math.min(12, fs - 0.5));
 
   return (
     <>
@@ -39,36 +40,50 @@ export const ScaleBadgesLayer: React.FC<{
           return (
             <div
               key={badge.id}
-              className={`absolute ${sideClass} z-[10] pointer-events-none select-none flex flex-col ${
-                isLeft ? 'items-end pr-[3px]' : 'items-start pl-[3px]'
+              className={`absolute ${sideClass} z-[10] pointer-events-none select-none flex ${
+                isLeft ? 'justify-end pr-[1px]' : 'justify-start pl-[1px]'
               }`}
               style={{
                 top: `${badge.top}px`,
                 width: widthPx,
-                fontSize: '10.5px',
+                fontSize: `${pricePillFs}px`,
                 fontFamily:
                   '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
                 fontVariantNumeric: 'tabular-nums',
                 fontFeatureSettings: '"tnum" 1',
               }}
             >
-              <div
-                className="h-[17px] px-[7px] rounded-full text-white inline-flex items-center justify-center shadow-2xs"
-                style={{ backgroundColor: badge.bgColor }}
-              >
-                <span className="font-bold leading-none whitespace-nowrap tracking-[-0.01em]">
-                  {badge.text}
-                </span>
-              </div>
-              {badge.subText && (
+              {!isLeft && (
+                <span
+                  className="w-[3px] h-[1.5px] mt-[8.5px] mr-[1px] shrink-0 rounded-full opacity-80"
+                  style={{ backgroundColor: badge.bgColor }}
+                />
+              )}
+              <div className="inline-flex flex-col items-stretch min-w-[58px]">
                 <div
-                  className="mt-[1px] h-[15px] px-[7px] rounded-full bg-[#eceff3] dark:bg-[#1e2433] inline-flex items-center justify-center"
-                  style={{ color: badge.bgColor }}
+                  className="h-[19px] px-[7px] rounded-full text-white inline-flex items-center justify-center"
+                  style={{ backgroundColor: badge.bgColor }}
                 >
-                  <span className="font-semibold leading-none whitespace-nowrap tracking-[-0.01em]">
-                    {badge.subText}
+                  <span className="font-bold leading-none whitespace-nowrap tracking-[-0.01em]">
+                    {badge.text}
                   </span>
                 </div>
+                {badge.subText && (
+                  <div
+                    className="mt-[1px] h-[17px] px-[6px] w-full rounded-full bg-[#e8eaed] dark:bg-[#1e2433] inline-flex items-center justify-center"
+                    style={{ color: badge.bgColor }}
+                  >
+                    <span className="font-medium leading-none whitespace-nowrap tracking-[-0.01em]">
+                      {badge.subText}
+                    </span>
+                  </div>
+                )}
+              </div>
+              {isLeft && (
+                <span
+                  className="w-[3px] h-[1.5px] mt-[8.5px] ml-[1px] shrink-0 rounded-full opacity-80"
+                  style={{ backgroundColor: badge.bgColor }}
+                />
               )}
             </div>
           );
@@ -85,7 +100,7 @@ export const ScaleBadgesLayer: React.FC<{
               backgroundColor: badge.bgColor,
               paddingLeft: '6px',
               paddingRight: '3px',
-              fontSize: `${fs}px`,
+              fontSize: `${pricePillFs}px`,
               fontFamily:
                 '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
               fontVariantNumeric: 'tabular-nums',

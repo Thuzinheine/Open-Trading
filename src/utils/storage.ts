@@ -100,7 +100,7 @@ export const DEFAULT_VOLUME_INDICATOR: VolumeIndicatorConfig = {
   maLineWidth: 1,
   maLineStyle: 'solid',
   precision: 'default',
-  labelsOnPriceScale: false,
+  labelsOnPriceScale: true,
   valuesInStatusLine: true,
   inputsInStatusLine: true,
   visibility: cloneVisibility(),
@@ -427,8 +427,16 @@ export function loadIndicators(): IndicatorConfig {
       if (mergedInd.volume.maColor === '#9c27b0') {
         mergedInd.volume.maColor = '#787b86';
       }
-      mergedInd.volume.labelsOnPriceScale = false;
       localStorage.setItem('tp_ind_palette_v1', '1');
+      safeWrite(KEYS.INDICATORS, mergedInd);
+    }
+    if (!localStorage.getItem('tp_ind_vol_scale_restore_v1')) {
+      mergedInd.volume.enabled = true;
+      mergedInd.volume.showVolume = true;
+      mergedInd.volume.showMa = true;
+      mergedInd.volume.labelsOnPriceScale = true;
+      mergedInd.volume.valuesInStatusLine = true;
+      localStorage.setItem('tp_ind_vol_scale_restore_v1', '1');
       safeWrite(KEYS.INDICATORS, mergedInd);
     }
   } catch {}
@@ -700,7 +708,7 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
     watermarkMode: 'replay',
     watermarkColor: 'rgba(120, 123, 134, 0.14)',
     scaleTextColor: '',
-    scaleFontSize: 11,
+    scaleFontSize: 12,
     scaleLineColor: '',
     navigationButtons: 'hover',
     paneButtons: 'hover',
@@ -761,10 +769,10 @@ export function loadChartSettings(): ChartSettings {
     events: { ...DEFAULT_CHART_SETTINGS.events, ...stored.events },
   };
   try {
-    if (!localStorage.getItem('tp_scale_font_v4')) {
-      merged.canvas.scaleFontSize = 11;
+    if (!localStorage.getItem('tp_scale_font_v5')) {
+      merged.canvas.scaleFontSize = 12;
       merged.canvas.scaleTextColor = '';
-      localStorage.setItem('tp_scale_font_v4', '1');
+      localStorage.setItem('tp_scale_font_v5', '1');
       safeWrite(KEYS.CHART_SETTINGS, merged);
     }
     if (

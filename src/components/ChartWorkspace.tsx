@@ -1878,8 +1878,8 @@ export const ChartWorkspace = React.memo(
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       const cssH = canvas.clientHeight || Math.round(canvas.height / dpr);
       const maxBottom = Math.max(40, cssH - 27);
-      const pillH = 17;
-      const halfPill = 8.5;
+      const pillH = 19;
+      const halfPill = 9.5;
 
       type RawBadge = {
         id: string;
@@ -1893,7 +1893,7 @@ export const ChartWorkspace = React.memo(
       };
 
       const fmtScalePrice = (v: number | undefined, p = prec) =>
-        v !== undefined && Number.isFinite(v) ? v.toFixed(p) : '';
+        v !== undefined && Number.isFinite(v) ? fmtPrice(v, p) : '';
 
       // 1. Unified Current Price (+ Candle Time) badge
       let priceBadge: RawBadge | null = null;
@@ -1906,7 +1906,7 @@ export const ChartWorkspace = React.memo(
         const priceBg = isBull ? symCfg.upColor : symCfg.downColor;
         const cdText =
           !isReplayMode && sc.countdownToBarClose ? countdownStrRef.current : '';
-        const h = cdText ? 33 : pillH;
+        const h = cdText ? 37 : pillH;
         const top = Math.max(2, Math.min(maxBottom - h, Math.round(py - halfPill)));
         priceBadge = {
           id: 'current_price',
@@ -2194,7 +2194,7 @@ export const ChartWorkspace = React.memo(
           background: { type: ColorType.Solid, color: 'transparent' },
           textColor: isDarkMode ? '#e6eaf2' : '#131722',
           fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          fontSize: 11,
+          fontSize: 12,
         },
         grid: {
           vertLines: { color: isDarkMode ? '#131823' : '#f1f5f9' },
@@ -2209,7 +2209,7 @@ export const ChartWorkspace = React.memo(
           borderColor: isDarkMode ? '#1e2433' : '#e2e8f0',
           mode: PriceScaleMode.Normal,
           autoScale: true,
-          minimumWidth: 66,
+          minimumWidth: 74,
           scaleMargins: { top: 0.06, bottom: 0.07 },
         },
         timeScale: {
@@ -2394,7 +2394,7 @@ export const ChartWorkspace = React.memo(
               const tagEl = crosshairTagElRef.current;
               const txtEl = crosshairPriceTextElRef.current;
               if (tagEl && txtEl) {
-                txtEl.textContent = priceNum.toFixed(prec);
+                txtEl.textContent = fmtPrice(priceNum, prec);
                 tagEl.style.transform = `translate3d(0, ${yPos}px, 0)`;
                 tagEl.style.visibility = 'visible';
               }
@@ -2937,7 +2937,7 @@ export const ChartWorkspace = React.memo(
           background: { type: ColorType.Solid, color: 'transparent' },
           textColor: txtCol,
           fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          fontSize: cv.scaleFontSize || 11,
+          fontSize: cv.scaleFontSize || 12,
         },
         grid: {
           vertLines: {
@@ -2968,7 +2968,7 @@ export const ChartWorkspace = React.memo(
           borderColor: borderCol,
           autoScale: sc.autoScale,
           invertScale: sc.invertScale,
-          minimumWidth: 66,
+          minimumWidth: 74,
           ...(includeRightMode ? { mode: priceMode } : {}),
           scaleMargins: { top: marginTop, bottom: marginBottom },
         },
@@ -2977,7 +2977,7 @@ export const ChartWorkspace = React.memo(
           borderColor: borderCol,
           autoScale: sc.autoScale,
           invertScale: sc.invertScale,
-          minimumWidth: 66,
+          minimumWidth: 74,
           ...(includeLeftMode ? { mode: priceMode } : {}),
           scaleMargins: { top: marginTop, bottom: marginBottom },
         },
@@ -3438,7 +3438,7 @@ export const ChartWorkspace = React.memo(
       const priceFormat = {
         type: 'custom' as const,
         minMove,
-        formatter: (price: number) => (Number.isFinite(price) ? price.toFixed(prec) : ''),
+        formatter: (price: number) => (Number.isFinite(price) ? fmtPrice(price, prec) : ''),
       };
 
       const sePrec =
@@ -3446,7 +3446,7 @@ export const ChartWorkspace = React.memo(
       const sePriceFormat = {
         type: 'custom' as const,
         minMove: Math.pow(10, -sePrec),
-        formatter: (price: number) => (Number.isFinite(price) ? price.toFixed(sePrec) : ''),
+        formatter: (price: number) => (Number.isFinite(price) ? fmtPrice(price, sePrec) : ''),
       };
 
       const applyMaOpts = (
@@ -4696,7 +4696,7 @@ export const ChartWorkspace = React.memo(
         symCfg.precision === 'default'
           ? getPrecision(refClose)
           : parseInt(symCfg.precision, 10);
-      txtEl.textContent = priceVal.toFixed(prec);
+      txtEl.textContent = fmtPrice(priceVal, prec);
       tagEl.style.transform = `translate3d(0, ${Math.round(sy - 9.5)}px, 0)`;
       tagEl.style.visibility = 'visible';
     }, []);
@@ -8595,7 +8595,7 @@ export const ChartWorkspace = React.memo(
             badges={scaleBadges}
             scalesPlacement={chartSettings.scales.scalesPlacement}
             rightScaleWidth={rightScaleWidth}
-            scaleFontSize={chartSettings.canvas.scaleFontSize || 11}
+            scaleFontSize={chartSettings.canvas.scaleFontSize || 12}
           />
 
           {/* Hover-Only TradingView Alert Floating Pill (disappears immediately when mouse moves away) */}
@@ -8663,11 +8663,11 @@ export const ChartWorkspace = React.memo(
             } z-[15] pointer-events-none bg-[#131722] dark:bg-[#1e2638] text-white select-none rounded-none flex items-center overflow-hidden will-change-transform`}
             style={{
               visibility: 'hidden',
-              height: '18px',
-              width: `${Math.max(62, rightScaleWidth - 1)}px`,
+              height: '19px',
+              width: `${Math.max(68, rightScaleWidth - 1)}px`,
               paddingLeft: '6px',
               paddingRight: '3px',
-              fontSize: `${chartSettings.canvas.scaleFontSize || 11}px`,
+              fontSize: `${Math.max(11, Math.min(12, (chartSettings.canvas.scaleFontSize || 12) - 0.5))}px`,
               fontFamily:
                 '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
               fontVariantNumeric: 'tabular-nums',
