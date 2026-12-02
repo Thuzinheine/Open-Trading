@@ -71,14 +71,14 @@ export function cloneVisibility(v?: Partial<DrawingVisibility>): DrawingVisibili
 export const DEFAULT_SMA_EMA_INDICATOR: SmaEmaBundleConfig = {
   enabled: true,
   hidden: false,
-  sma1: { enabled: false, period: 50, source: 'close', color: '#4db6ac', lineWidth: 1, lineStyle: 'solid' },
-  sma2: { enabled: false, period: 150, source: 'close', color: '#f48fb1', lineWidth: 1, lineStyle: 'solid' },
-  sma3: { enabled: false, period: 200, source: 'close', color: '#7986cb', lineWidth: 1, lineStyle: 'solid' },
-  ema1: { enabled: true, period: 10, source: 'close', color: '#f23645', lineWidth: 1, lineStyle: 'solid' },
-  ema2: { enabled: true, period: 20, source: 'close', color: '#1d54d4', lineWidth: 1, lineStyle: 'solid' },
-  ema3: { enabled: false, period: 200, source: 'close', color: '#81c784', lineWidth: 1, lineStyle: 'solid' },
+  sma1: { enabled: false, period: 50, source: 'close', color: '#089981', lineWidth: 1, lineStyle: 'solid' },
+  sma2: { enabled: false, period: 150, source: 'close', color: '#f23645', lineWidth: 1, lineStyle: 'solid' },
+  sma3: { enabled: false, period: 200, source: 'close', color: '#787b86', lineWidth: 1, lineStyle: 'solid' },
+  ema1: { enabled: true, period: 10, source: 'close', color: '#089981', lineWidth: 1, lineStyle: 'solid' },
+  ema2: { enabled: true, period: 20, source: 'close', color: '#787b86', lineWidth: 1, lineStyle: 'solid' },
+  ema3: { enabled: false, period: 200, source: 'close', color: '#131722', lineWidth: 1, lineStyle: 'solid' },
   plotsBackground: true,
-  bgColor0: 'rgba(41, 98, 255, 0.14)',
+  bgColor0: 'rgba(8, 153, 129, 0.14)',
   bgColor1: 'rgba(242, 54, 69, 0.14)',
   precision: 'default',
   labelsOnPriceScale: true,
@@ -96,11 +96,11 @@ export const DEFAULT_VOLUME_INDICATOR: VolumeIndicatorConfig = {
   growingColor: 'rgba(8, 153, 129, 0.48)',
   fallingColor: 'rgba(242, 54, 69, 0.48)',
   showMa: true,
-  maColor: '#9c27b0',
+  maColor: '#787b86',
   maLineWidth: 1,
   maLineStyle: 'solid',
   precision: 'default',
-  labelsOnPriceScale: true,
+  labelsOnPriceScale: false,
   valuesInStatusLine: true,
   inputsInStatusLine: true,
   visibility: cloneVisibility(),
@@ -108,9 +108,9 @@ export const DEFAULT_VOLUME_INDICATOR: VolumeIndicatorConfig = {
 
 export const DEFAULT_INDICATORS: IndicatorConfig = {
   smaEma: DEFAULT_SMA_EMA_INDICATOR,
-  bb: { enabled: false, hidden: false, period: 20, stdDev: 2, color: '#06b6d4' },
+  bb: { enabled: false, hidden: false, period: 20, stdDev: 2, color: '#787b86' },
   volume: DEFAULT_VOLUME_INDICATOR,
-  rsi: { enabled: false, hidden: false, period: 14, color: '#9c27b0' },
+  rsi: { enabled: false, hidden: false, period: 14, color: '#787b86' },
 };
 
 export const BUILT_IN_INDICATOR_TEMPLATES: IndicatorTemplate[] = [
@@ -409,12 +409,31 @@ export function loadIndicators(): IndicatorConfig {
     visibility: cloneVisibility(storedVol?.visibility),
   };
 
-  return {
+  const mergedInd: IndicatorConfig = {
     smaEma,
     bb: { ...DEFAULT_INDICATORS.bb, ...storedBb },
     volume,
     rsi: { ...DEFAULT_INDICATORS.rsi, ...storedRsi },
   };
+
+  try {
+    if (!localStorage.getItem('tp_ind_palette_v1')) {
+      if (mergedInd.smaEma.ema2.color === '#1d54d4' || mergedInd.smaEma.ema2.color === '#2962ff') {
+        mergedInd.smaEma.ema1.color = '#089981';
+        mergedInd.smaEma.ema2.color = '#787b86';
+        mergedInd.smaEma.bgColor0 = 'rgba(8, 153, 129, 0.14)';
+        mergedInd.smaEma.bgColor1 = 'rgba(242, 54, 69, 0.14)';
+      }
+      if (mergedInd.volume.maColor === '#9c27b0') {
+        mergedInd.volume.maColor = '#787b86';
+      }
+      mergedInd.volume.labelsOnPriceScale = false;
+      localStorage.setItem('tp_ind_palette_v1', '1');
+      safeWrite(KEYS.INDICATORS, mergedInd);
+    }
+  } catch {}
+
+  return mergedInd;
 }
 
 export function saveIndicators(cfg: IndicatorConfig): void {
@@ -612,14 +631,14 @@ export const DEFAULT_CHART_SETTINGS: ChartSettings = {
   symbol: {
     colorBasedOnPrevClose: false,
     bodyEnabled: true,
-    upColor: '#2962ff',
+    upColor: '#089981',
     downColor: '#f23645',
     bordersEnabled: true,
-    borderUpColor: '#000000',
-    borderDownColor: '#000000',
+    borderUpColor: '#089981',
+    borderDownColor: '#f23645',
     wickEnabled: true,
-    wickUpColor: '#000000',
-    wickDownColor: '#000000',
+    wickUpColor: '#089981',
+    wickDownColor: '#f23645',
     precision: 'default',
     timezone: 'local',
   },
@@ -756,20 +775,19 @@ export function loadChartSettings(): ChartSettings {
       merged.canvas.marginBottom = 7;
       localStorage.setItem('tp_chart_margins_tv_v1', '1');
     }
-    if (!localStorage.getItem('tp_candle_default_v3')) {
+    if (!localStorage.getItem('tp_palette_green_red_v1')) {
       const s = merged.symbol;
-      if (
-        s.borderUpColor === '#2962ff' &&
-        s.borderDownColor === '#f23645' &&
-        s.wickUpColor === '#2962ff' &&
-        s.wickDownColor === '#f23645'
-      ) {
-        merged.symbol.borderUpColor = '#000000';
-        merged.symbol.borderDownColor = '#000000';
-        merged.symbol.wickUpColor = '#000000';
-        merged.symbol.wickDownColor = '#000000';
+      if (s.upColor === '#2962ff') {
+        s.upColor = '#089981';
       }
-      localStorage.setItem('tp_candle_default_v3', '1');
+      if (s.borderUpColor === '#000000' || s.borderUpColor === '#2962ff') {
+        s.borderUpColor = '#089981';
+        s.borderDownColor = '#f23645';
+        s.wickUpColor = '#089981';
+        s.wickDownColor = '#f23645';
+      }
+      localStorage.setItem('tp_palette_green_red_v1', '1');
+      safeWrite(KEYS.CHART_SETTINGS, merged);
     }
   } catch {}
   return merged;

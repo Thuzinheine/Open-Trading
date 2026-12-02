@@ -28,38 +28,92 @@ export const ScaleBadgesLayer: React.FC<{
 }> = React.memo(({ badges, scalesPlacement, rightScaleWidth, scaleFontSize }) => {
   if (!badges.length) return null;
   const widthPx = `${Math.max(62, rightScaleWidth - 1)}px`;
-  const sideClass = scalesPlacement === 'left' ? 'left-0' : 'right-0';
+  const isLeft = scalesPlacement === 'left';
+  const sideClass = isLeft ? 'left-0' : 'right-0';
+  const fs = scaleFontSize || 10;
 
   return (
     <>
-      {badges.map((badge) => (
-        <div
-          key={badge.id}
-          className={`absolute ${sideClass} z-[9] pointer-events-none text-white select-none rounded-none flex flex-col justify-center overflow-hidden`}
-          style={{
-            top: `${badge.top}px`,
-            height: `${badge.height}px`,
-            width: widthPx,
-            backgroundColor: badge.bgColor,
-            paddingLeft: '6px',
-            paddingRight: '3px',
-            fontSize: `${scaleFontSize || 10}px`,
-            fontFamily:
-              '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-            fontVariantNumeric: 'tabular-nums',
-            fontFeatureSettings: '"tnum" 1',
-          }}
-        >
-          <span className="font-medium leading-[13px] whitespace-nowrap tracking-[-0.01em]">
-            {badge.text}
-          </span>
-          {badge.subText && (
-            <span className="font-normal leading-[12px] whitespace-nowrap tracking-[-0.01em] opacity-95">
-              {badge.subText}
-            </span>
-          )}
-        </div>
-      ))}
+      {badges.map((badge) => {
+        if (badge.kind === 'price') {
+          return (
+            <div
+              key={badge.id}
+              className={`absolute ${sideClass} z-[10] pointer-events-none select-none flex flex-col ${
+                isLeft ? 'items-end pr-[3px]' : 'items-start pl-[3px]'
+              }`}
+              style={{
+                top: `${badge.top}px`,
+                width: widthPx,
+                fontSize: `${fs}px`,
+                fontFamily:
+                  '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                fontVariantNumeric: 'tabular-nums',
+                fontFeatureSettings: '"tnum" 1',
+              }}
+            >
+              <div
+                className="h-[17px] px-[7px] rounded-full text-white inline-flex items-center justify-center shadow-2xs"
+                style={{ backgroundColor: badge.bgColor }}
+              >
+                <span className="font-bold leading-none whitespace-nowrap tracking-[-0.01em]">
+                  {badge.text}
+                </span>
+              </div>
+              {badge.subText && (
+                <div
+                  className="mt-[1px] h-[15px] px-[7px] rounded-full bg-[#eceff3] dark:bg-[#1e2433] inline-flex items-center justify-center"
+                  style={{ color: badge.bgColor }}
+                >
+                  <span className="font-semibold leading-none whitespace-nowrap tracking-[-0.01em]">
+                    {badge.subText}
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        return (
+          <div
+            key={badge.id}
+            className={`absolute ${sideClass} z-[9] pointer-events-none select-none flex items-center ${
+              isLeft ? 'justify-end pr-[2px]' : 'justify-start pl-[2px]'
+            }`}
+            style={{
+              top: `${badge.top}px`,
+              height: `${badge.height}px`,
+              width: widthPx,
+              fontSize: `${fs}px`,
+              fontFamily:
+                '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              fontVariantNumeric: 'tabular-nums',
+              fontFeatureSettings: '"tnum" 1',
+            }}
+          >
+            {!isLeft && (
+              <span
+                className="w-0 h-0 border-y-[4px] border-y-transparent border-r-[4px] shrink-0 -mr-[1px]"
+                style={{ borderRightColor: badge.bgColor }}
+              />
+            )}
+            <div
+              className="h-[17px] px-[6px] rounded-[4px] text-white inline-flex items-center"
+              style={{ backgroundColor: badge.bgColor }}
+            >
+              <span className="font-semibold leading-none whitespace-nowrap tracking-[-0.01em]">
+                {badge.text}
+              </span>
+            </div>
+            {isLeft && (
+              <span
+                className="w-0 h-0 border-y-[4px] border-y-transparent border-l-[4px] shrink-0 -ml-[1px]"
+                style={{ borderLeftColor: badge.bgColor }}
+              />
+            )}
+          </div>
+        );
+      })}
     </>
   );
 });

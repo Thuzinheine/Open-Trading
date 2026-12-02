@@ -472,8 +472,8 @@ export const ChartWorkspace = React.memo(
     const onUpdateAlertPriceRef = useRef(onUpdateAlertPrice);
     onUpdateAlertPriceRef.current = onUpdateAlertPrice;
 
-    // UI states (Auto Scale + Logarithmic ON by default just like TradingView)
-    const [scaleMode, setScaleMode] = useState<ScaleMode>('log');
+    // UI states (Auto Scale + Regular Linear Scale ON by default for uniform price spacing like OpenMarket)
+    const [scaleMode, setScaleMode] = useState<ScaleMode>('regular');
     const [scalePriceChartOnly, setScalePriceChartOnly] = useState(false);
     const [scaleMenuOpen, setScaleMenuOpen] = useState(false);
     const [scaleSubmenu, setScaleSubmenu] = useState<'none' | 'labels' | 'lines'>('none');
@@ -1892,6 +1892,9 @@ export const ChartWorkspace = React.memo(
         height: number;
       };
 
+      const fmtScalePrice = (v: number | undefined, p = prec) =>
+        v !== undefined && Number.isFinite(v) ? v.toFixed(p) : '';
+
       // 1. Unified Current Price (+ Candle Time) badge
       let priceBadge: RawBadge | null = null;
       const rawPriceY = series.priceToCoordinate(liveDisplayClose);
@@ -1903,12 +1906,12 @@ export const ChartWorkspace = React.memo(
         const priceBg = isBull ? symCfg.upColor : symCfg.downColor;
         const cdText =
           !isReplayMode && sc.countdownToBarClose ? countdownStrRef.current : '';
-        const h = cdText ? 29 : pillH;
+        const h = cdText ? 33 : pillH;
         const top = Math.max(2, Math.min(maxBottom - h, Math.round(py - halfPill)));
         priceBadge = {
           id: 'current_price',
           kind: 'price',
-          text: fmtPrice(lastBar.close, prec),
+          text: fmtScalePrice(lastBar.close, prec),
           subText: cdText || undefined,
           bgColor: priceBg,
           idealY: py,
@@ -1926,7 +1929,7 @@ export const ChartWorkspace = React.memo(
           value: number | undefined,
           color: string,
           coordSeries: ISeriesApi<'Candlestick' | 'Line' | 'Histogram'> | null = series,
-          formatter: (v: number) => string = (v) => fmtPrice(v, prec)
+          formatter: (v: number) => string = (v) => fmtScalePrice(v, prec)
         ) => {
           if (!enabled || value === undefined || !Number.isFinite(value) || !coordSeries) return;
           const y = coordSeries.priceToCoordinate(value);
@@ -1947,7 +1950,7 @@ export const ChartWorkspace = React.memo(
         const tfNow = intervalRef.current;
         const se = ind.smaEma;
         const sePrec = se.precision === 'default' ? prec : parseInt(se.precision, 10);
-        const seFmt = (v: number) => fmtPrice(v, sePrec);
+        const seFmt = (v: number) => fmtScalePrice(v, sePrec);
         const seShowScale =
           se.enabled &&
           !se.hidden &&
@@ -2034,7 +2037,7 @@ export const ChartWorkspace = React.memo(
           indRaw.push({
             id,
             kind: 'indicator',
-            text: fmtPrice(price, prec),
+            text: fmtScalePrice(price, prec),
             bgColor,
             idealY: iy,
             top: Math.max(2, Math.min(maxBottom - pillH, Math.round(iy - halfPill))),
@@ -2204,7 +2207,7 @@ export const ChartWorkspace = React.memo(
         },
         rightPriceScale: {
           borderColor: isDarkMode ? '#1e2433' : '#e2e8f0',
-          mode: PriceScaleMode.Logarithmic,
+          mode: PriceScaleMode.Normal,
           autoScale: true,
           minimumWidth: 66,
           scaleMargins: { top: 0.06, bottom: 0.07 },
@@ -2231,27 +2234,27 @@ export const ChartWorkspace = React.memo(
       });
 
       const candleSeries = chart.addCandlestickSeries({
-        upColor: '#2962ff',
+        upColor: '#089981',
         downColor: '#f23645',
-        borderUpColor: '#000000',
-        borderDownColor: '#000000',
-        wickUpColor: '#000000',
-        wickDownColor: '#000000',
+        borderUpColor: '#089981',
+        borderDownColor: '#f23645',
+        wickUpColor: '#089981',
+        wickDownColor: '#f23645',
         borderVisible: true,
         lastValueVisible: false,
       });
 
       const lineSeries = chart.addLineSeries({
-        color: '#2962ff',
+        color: '#089981',
         lineWidth: 2,
         visible: false,
         lastValueVisible: false,
       });
 
       const areaSeries = chart.addAreaSeries({
-        lineColor: '#2962ff',
-        topColor: 'rgba(41, 98, 255, 0.28)',
-        bottomColor: 'rgba(41, 98, 255, 0.01)',
+        lineColor: '#089981',
+        topColor: 'rgba(8, 153, 129, 0.26)',
+        bottomColor: 'rgba(8, 153, 129, 0.01)',
         lineWidth: 2,
         visible: false,
         lastValueVisible: false,
@@ -2391,7 +2394,7 @@ export const ChartWorkspace = React.memo(
               const tagEl = crosshairTagElRef.current;
               const txtEl = crosshairPriceTextElRef.current;
               if (tagEl && txtEl) {
-                txtEl.textContent = fmtPrice(priceNum, prec);
+                txtEl.textContent = priceNum.toFixed(prec);
                 tagEl.style.transform = `translate3d(0, ${yPos}px, 0)`;
                 tagEl.style.visibility = 'visible';
               }
@@ -2848,7 +2851,7 @@ export const ChartWorkspace = React.memo(
       const bg2 = cv.backgroundColor2 || (isDarkMode ? '#131823' : '#f1f5f9');
       const vGridCol = cv.vertGridColor || (isDarkMode ? '#131823' : '#f1f5f9');
       const hGridCol = cv.horzGridColor || (isDarkMode ? '#131823' : '#f1f5f9');
-      const txtCol = cv.scaleTextColor || (isDarkMode ? '#d6dce8' : '#131722');
+      const txtCol = cv.scaleTextColor || (isDarkMode ? '#8b94a7' : '#787b86');
       const borderCol = cv.scaleLineColor || (isDarkMode ? '#1e2433' : '#e2e8f0');
 
       const chStyle =
@@ -3435,7 +3438,7 @@ export const ChartWorkspace = React.memo(
       const priceFormat = {
         type: 'custom' as const,
         minMove,
-        formatter: (price: number) => fmtPrice(price, prec),
+        formatter: (price: number) => (Number.isFinite(price) ? price.toFixed(prec) : ''),
       };
 
       const sePrec =
@@ -3443,7 +3446,7 @@ export const ChartWorkspace = React.memo(
       const sePriceFormat = {
         type: 'custom' as const,
         minMove: Math.pow(10, -sePrec),
-        formatter: (price: number) => fmtPrice(price, sePrec),
+        formatter: (price: number) => (Number.isFinite(price) ? price.toFixed(sePrec) : ''),
       };
 
       const applyMaOpts = (
@@ -4693,7 +4696,7 @@ export const ChartWorkspace = React.memo(
         symCfg.precision === 'default'
           ? getPrecision(refClose)
           : parseInt(symCfg.precision, 10);
-      txtEl.textContent = fmtPrice(priceVal, prec);
+      txtEl.textContent = priceVal.toFixed(prec);
       tagEl.style.transform = `translate3d(0, ${Math.round(sy - 9.5)}px, 0)`;
       tagEl.style.visibility = 'visible';
     }, []);

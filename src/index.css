@@ -7,19 +7,19 @@
   --bg-surface: #ffffff;
   --bg-panel: #f8fafc;
   --bg-elevated: #f1f5f9;
-  --bg-hover: #f0f3fa;
-  --bg-active: #e9ecf2;
-  --bg-active-blue: rgba(37, 99, 235, 0.1);
+  --bg-hover: #f1f5f9;
+  --bg-active: #e2e8f0;
+  --bg-active-blue: rgba(19, 23, 34, 0.08);
   --border: #e2e8f0;
   --border-subtle: #f1f5f9;
   --border-control: #cbd5e1;
   --text-main: #131722;
-  --text-muted: #64748b;
-  --accent: #2563eb;
+  --text-muted: #5a5a5a;
+  --accent: #131722;
   --up: #089981;
   --down: #f23645;
-  --purple: #9c27b0;
-  --amber: #f59e0b;
+  --purple: #787b86;
+  --amber: #787b86;
 }
 
 .dark {
@@ -29,14 +29,14 @@
   --bg-panel: #0f1219;
   --bg-elevated: #161b26;
   --bg-hover: #1b2130;
-  --bg-active: #21283a;
-  --bg-active-blue: rgba(59, 130, 246, 0.16);
+  --bg-active: #232a3b;
+  --bg-active-blue: rgba(255, 255, 255, 0.1);
   --border: #1e2433;
   --border-subtle: rgba(255, 255, 255, 0.05);
   --border-control: #2d364a;
   --text-main: #e6eaf2;
   --text-muted: #8b94a7;
-  --accent: #3b82f6;
+  --accent: #e6eaf2;
 }
 
 * {
@@ -104,11 +104,11 @@ body,
 }
 
 @keyframes flashUp {
-  0% { background-color: rgba(20, 96, 221, 0.28); }
+  0% { background-color: rgba(8, 153, 129, 0.32); }
   100% { background-color: transparent; }
 }
 @keyframes flashDown {
-  0% { background-color: rgba(255, 0, 60, 0.26); }
+  0% { background-color: rgba(242, 54, 69, 0.32); }
   100% { background-color: transparent; }
 }
 .animate-flash-up {
