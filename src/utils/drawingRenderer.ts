@@ -213,7 +213,7 @@ function drawRoundedRect(
 const TV_FONT_STACK =
   '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const TV_MONO_STACK =
-  '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+  '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
 function drawPriceTag(ctx: CanvasRenderingContext2D, x: number, y: number, price: number, color: string) {
   const lbl = fmtPrice(price);

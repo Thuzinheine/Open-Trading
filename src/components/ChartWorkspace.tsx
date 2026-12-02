@@ -1582,7 +1582,7 @@ export const ChartWorkspace = React.memo(
                 { y: pb.y, price: axisTarget.p2.price },
               ];
               ctx.font =
-                '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+                '500 11px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
 
@@ -1642,7 +1642,7 @@ export const ChartWorkspace = React.memo(
               };
 
               ctx.font =
-                '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+                '500 11px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
 
@@ -1698,7 +1698,7 @@ export const ChartWorkspace = React.memo(
 
             ctx.save();
             ctx.font =
-              '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+              '500 11px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
             const tw = ctx.measureText(label).width;
             const padX = 7;
             const pillW = Math.ceil(tw + padX * 2);
@@ -1761,7 +1761,7 @@ export const ChartWorkspace = React.memo(
 
               ctx.save();
               ctx.font =
-                '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+                '500 11px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
               const tw = ctx.measureText(label).width;
               const pillW = Math.ceil(tw + 14);
               const pillH = 20;
@@ -2199,7 +2199,7 @@ export const ChartWorkspace = React.memo(
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
           textColor: isDarkMode ? '#d6dce8' : '#131722',
-          fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          fontFamily: '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: 11,
         },
         grid: {
@@ -2771,7 +2771,7 @@ export const ChartWorkspace = React.memo(
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
           textColor: isDarkMode ? '#d6dce8' : '#131722',
-          fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          fontFamily: '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: 10,
         },
         grid: {
@@ -2942,7 +2942,7 @@ export const ChartWorkspace = React.memo(
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
           textColor: txtCol,
-          fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+          fontFamily: '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: cv.scaleFontSize || 11,
         },
         grid: {
@@ -8675,8 +8675,9 @@ export const ChartWorkspace = React.memo(
               paddingRight: '3px',
               fontSize: `${chartSettings.canvas.scaleFontSize || 11}px`,
               fontFamily:
-                '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
+                '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
               fontVariantNumeric: 'tabular-nums',
+              fontFeatureSettings: '"tnum" 1, "lnum" 1, "zero" 0',
             }}
           >
             <span
