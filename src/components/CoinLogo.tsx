@@ -489,7 +489,12 @@ export function syncRollingDomText(
     return sizer;
   };
 
-  if (!animate || !prevText || prevText.length !== nextText.length || container.children.length !== nextText.length) {
+  if (!animate) {
+    container.textContent = nextText;
+    return;
+  }
+
+  if (!prevText || prevText.length !== nextText.length || container.children.length !== nextText.length) {
     container.textContent = '';
     const frag = document.createDocumentFragment();
     for (let i = 0; i < nextText.length; i++) {

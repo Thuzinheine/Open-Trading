@@ -40,11 +40,13 @@ export const ScaleBadgesLayer: React.FC<{
           return (
             <div
               key={badge.id}
-              className={`absolute ${sideClass} z-[10] pointer-events-none select-none flex ${
+              data-scale-badge-id={badge.id}
+              className={`absolute top-0 ${sideClass} z-[10] pointer-events-none select-none flex ${
                 isLeft ? 'justify-end pr-[1px]' : 'justify-start pl-[1px]'
               }`}
               style={{
-                top: `${badge.top}px`,
+                transform: `translate3d(0, ${badge.top}px, 0)`,
+                willChange: 'transform',
                 width: widthPx,
                 fontSize: `${pricePillFs}px`,
                 fontFamily:
@@ -92,9 +94,11 @@ export const ScaleBadgesLayer: React.FC<{
         return (
           <div
             key={badge.id}
-            className={`absolute ${sideClass} z-[9] pointer-events-none select-none text-white rounded-none flex items-center overflow-hidden`}
+            data-scale-badge-id={badge.id}
+            className={`absolute top-0 ${sideClass} z-[9] pointer-events-none select-none text-white rounded-none flex items-center overflow-hidden`}
             style={{
-              top: `${badge.top}px`,
+              transform: `translate3d(0, ${badge.top}px, 0)`,
+              willChange: 'transform',
               height: `${badge.height}px`,
               width: widthPx,
               backgroundColor: badge.bgColor,

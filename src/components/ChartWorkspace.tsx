@@ -56,6 +56,7 @@ import {
   NavScrollRecentIcon,
   TvChevronDownIcon,
 } from './TradingViewIcons';
+import { CloudRibbonRun, WebGL2CloudRenderer } from '../utils/webglChartAccel';
 import {
   AnchorPoint,
   CandleBar,
@@ -688,6 +689,10 @@ export const ChartWorkspace = React.memo(
     const scaleBadgesRef = useRef(scaleBadges);
     scaleBadgesRef.current = scaleBadges;
     const scaleBadgesSigRef = useRef('');
+    const scaleBadgesStructSigRef = useRef('');
+    const webglCloudRef = useRef<WebGL2CloudRenderer | null>(null);
+    const overlayWasEmptyRef = useRef(false);
+    const wrapBoundsCacheRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
     const [showScrollToRecent, setShowScrollToRecent] = useState(false);
     const showScrollToRecentRef = useRef(false);
     const [rightScaleWidth, setRightScaleWidth] = useState(70);
@@ -851,8 +856,10 @@ export const ChartWorkspace = React.memo(
       }
     }, [activeTool, onSelectDrawingId]);
 
-    // Helper: Convert time <-> logical using effectiveCandles
+    // Helper: Convert time <-> logical using effectiveCandles (O(1) map lookup first)
     const timeToLogical = useCallback((t: number): number | null => {
+      const exactIdx = timeToIdxMapRef.current.get(t);
+      if (exactIdx !== undefined) return exactIdx;
       const arr = displayCandlesRef.current;
       if (!arr.length) return null;
       const step = INTERVAL_SECONDS[intervalRef.current] || 86400;
@@ -1260,55 +1267,50 @@ export const ChartWorkspace = React.memo(
       };
     }, []);
 
-    // Draw EMA Cloud + Optional Session/Events Break Lines (invoked by unified RAF loop)
+    // Draw EMA Cloud + Optional Session/Events Break Lines via WebGL2 GPU acceleration & O(1) logical indexing
     const paintEmaCloud = useCallback(() => {
       const canvas = cloudCanvasRef.current;
       const chart = chartRef.current;
       const series = candleSeriesRef.current;
       if (!canvas || !chart || !series) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+
+      if (!webglCloudRef.current) {
+        webglCloudRef.current = new WebGL2CloudRenderer(canvas);
+      }
+      const renderer = webglCloudRef.current;
 
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       const cssW = canvas.clientWidth || Math.round(canvas.width / dpr);
       const cssH = canvas.clientHeight || Math.round(canvas.height / dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, cssW, cssH);
 
       const ts = chart.timeScale();
       const range = ts.getVisibleLogicalRange();
-      if (!range) return;
+      if (!range) {
+        renderer.clear(cssW, cssH, dpr);
+        return;
+      }
 
-      // Vertical Session / Day Breaks (Events tab -> Session breaks)
+      // Vertical Session / Day Breaks (Events tab -> Session breaks) using O(1) logicalToCoordinate
       const csCfg = chartSettingsRef.current;
       const bars = displayCandlesRef.current;
+      const sessionBreakXs: number[] = [];
       if (csCfg.events.sessionBreaks && bars.length > 2) {
         const bStart = Math.max(1, Math.floor(range.from));
         const bEnd = Math.min(bars.length - 1, Math.ceil(range.to));
-        ctx.save();
-        ctx.strokeStyle = csCfg.events.sessionBreaksColor || '#787b86';
-        ctx.globalAlpha = 0.45;
-        ctx.lineWidth = 1;
-        ctx.setLineDash([4, 4]);
+        const isMonthlyBreak = ['1d', '1w'].includes(intervalRef.current);
         for (let i = bStart; i <= bEnd; i++) {
-          const prevD = new Date(bars[i - 1].time * 1000).getUTCDate();
-          const curD = new Date(bars[i].time * 1000).getUTCDate();
-          const prevM = new Date(bars[i - 1].time * 1000).getUTCMonth();
-          const curM = new Date(bars[i].time * 1000).getUTCMonth();
-          const isBreak = ['1d', '1w'].includes(intervalRef.current)
-            ? prevM !== curM
-            : prevD !== curD;
+          const prevD = new Date(bars[i - 1].time * 1000);
+          const curD = new Date(bars[i].time * 1000);
+          const isBreak = isMonthlyBreak
+            ? prevD.getUTCMonth() !== curD.getUTCMonth()
+            : prevD.getUTCDate() !== curD.getUTCDate();
           if (isBreak) {
-            const x = ts.timeToCoordinate(bars[i].time as UTCTimestamp);
+            const x = ts.logicalToCoordinate(i as unknown as Logical);
             if (x !== null) {
-              ctx.beginPath();
-              ctx.moveTo(Number(x), 0);
-              ctx.lineTo(Number(x), cssH);
-              ctx.stroke();
+              sessionBreakXs.push(Number(x));
             }
           }
         }
-        ctx.restore();
       }
 
       const cfg = indicatorsRef.current;
@@ -1319,71 +1321,72 @@ export const ChartWorkspace = React.memo(
         se.enabled &&
         !se.hidden &&
         isVisibilityActiveOnTimeframe(se.visibility, intervalRef.current);
-      if (
-        !seVisible ||
-        !se.plotsBackground ||
-        !se.ema1.enabled ||
-        !se.ema2.enabled ||
-        fast.length < 2 ||
-        slow.length < 2
-      ) {
-        return;
-      }
 
-      const startIdx = Math.max(0, Math.floor(range.from) - 1);
-      const endIdx = Math.min(fast.length - 1, slow.length - 1, Math.ceil(range.to) + 1);
-      if (endIdx <= startIdx) return;
-
+      const runs: CloudRibbonRun[] = [];
       const bullColor = se.bgColor0 || 'rgba(41, 98, 255, 0.14)';
       const bearColor = se.bgColor1 || 'rgba(242, 54, 69, 0.14)';
 
-      let runBull: boolean | null = null;
-      let runPts: { x: number; yf: number; ys: number }[] = [];
+      if (
+        seVisible &&
+        se.plotsBackground &&
+        se.ema1.enabled &&
+        se.ema2.enabled &&
+        fast.length >= 2 &&
+        slow.length >= 2
+      ) {
+        const startIdx = Math.max(0, Math.floor(range.from) - 1);
+        const endIdx = Math.min(fast.length - 1, slow.length - 1, Math.ceil(range.to) + 1);
+        if (endIdx > startIdx) {
+          const alignedWithBars = fast.length === bars.length && slow.length === bars.length;
+          let runBull: boolean | null = null;
+          let runPts: { x: number; yf: number; ys: number }[] = [];
 
-      const flushRun = () => {
-        if (runPts.length < 2 || runBull === null) {
-          runPts = [];
-          return;
-        }
-        ctx.fillStyle = runBull ? bullColor : bearColor;
-        ctx.beginPath();
-        ctx.moveTo(runPts[0].x, runPts[0].yf);
-        for (let k = 1; k < runPts.length; k++) {
-          ctx.lineTo(runPts[k].x, runPts[k].yf);
-        }
-        for (let k = runPts.length - 1; k >= 0; k--) {
-          ctx.lineTo(runPts[k].x, runPts[k].ys);
-        }
-        ctx.closePath();
-        ctx.fill();
-        runPts = [];
-      };
+          const flushRun = () => {
+            if (runPts.length >= 2 && runBull !== null) {
+              runs.push({ isBull: runBull, pts: runPts });
+            }
+            runPts = [];
+          };
 
-      for (let i = startIdx; i <= endIdx; i++) {
-        const x = ts.timeToCoordinate(fast[i].time as UTCTimestamp);
-        const yf = series.priceToCoordinate(fast[i].value);
-        const ys = series.priceToCoordinate(slow[i].value);
-        if (x === null || yf === null || ys === null) {
+          for (let i = startIdx; i <= endIdx; i++) {
+            const x = alignedWithBars
+              ? ts.logicalToCoordinate(i as unknown as Logical)
+              : ts.timeToCoordinate(fast[i].time as UTCTimestamp);
+            const yf = series.priceToCoordinate(fast[i].value);
+            const ys = series.priceToCoordinate(slow[i].value);
+            if (x === null || yf === null || ys === null) {
+              flushRun();
+              runBull = null;
+              continue;
+            }
+            const pt = { x: Number(x), yf: Number(yf), ys: Number(ys) };
+            const isBull = fast[i].value >= slow[i].value;
+            if (runPts.length === 0) {
+              runBull = isBull;
+              runPts.push(pt);
+            } else if (isBull === runBull) {
+              runPts.push(pt);
+            } else {
+              runPts.push(pt);
+              flushRun();
+              runBull = isBull;
+              runPts.push(pt);
+            }
+          }
           flushRun();
-          runBull = null;
-          continue;
-        }
-        const pt = { x: Number(x), yf: Number(yf), ys: Number(ys) };
-        const isBull = fast[i].value >= slow[i].value;
-        if (runPts.length === 0) {
-          runBull = isBull;
-          runPts.push(pt);
-        } else if (isBull === runBull) {
-          runPts.push(pt);
-        } else {
-          // Include transition bridge point so adjacent bull/bear polygons meet seamlessly
-          runPts.push(pt);
-          flushRun();
-          runBull = isBull;
-          runPts.push(pt);
         }
       }
-      flushRun();
+
+      renderer.render({
+        cssW,
+        cssH,
+        dpr,
+        runs,
+        bullColorCss: bullColor,
+        bearColorCss: bearColor,
+        sessionBreakXs,
+        sessionBreakColorCss: csCfg.events.sessionBreaksColor || '#787b86',
+      });
     }, []);
 
     // Redraw Drawing Canvases (invoked by unified RAF loop):
@@ -1392,8 +1395,44 @@ export const ChartWorkspace = React.memo(
     const paintOverlay = useCallback(() => {
       const canvas = drawCanvasRef.current;
       const underCanvas = underDrawCanvasRef.current;
+      if (!canvas) return;
+
+      const hasVisibleDrawings =
+        !drawingsHiddenRef.current &&
+        (drawingsRef.current.length > 0 ||
+          dragOverrideRef.current !== null ||
+          tempShapeRef.current !== null ||
+          (!isCursorTool(activeToolRef.current) && drawCursorRef.current !== null));
+      const hasAlertsToDraw =
+        chartSettingsRef.current.alerts.alertLines && alertsRef.current.length > 0;
+      const hasAnythingToDraw =
+        hasVisibleDrawings ||
+        hasAlertsToDraw ||
+        lockedCursorTimeRef.current !== null ||
+        zoomBoxRef.current !== null;
+
+      if (!hasAnythingToDraw) {
+        if (overlayWasEmptyRef.current) return;
+        overlayWasEmptyRef.current = true;
+        const dpr = Math.max(1, window.devicePixelRatio || 1);
+        const cssW = canvas.clientWidth || Math.round(canvas.width / dpr);
+        const cssH = canvas.clientHeight || Math.round(canvas.height / dpr);
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, cssW, cssH);
+        }
+        const underCtx = underCanvas ? underCanvas.getContext('2d') : null;
+        if (underCanvas && underCtx) {
+          underCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          underCtx.clearRect(0, 0, cssW, cssH);
+        }
+        return;
+      }
+      overlayWasEmptyRef.current = false;
+
       const bridge = buildCoordBridge();
-      if (!canvas || !bridge) return;
+      if (!bridge) return;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       const underCtx = underCanvas ? underCanvas.getContext('2d') : null;
@@ -2159,6 +2198,30 @@ export const ChartWorkspace = React.memo(
       if (sig !== scaleBadgesSigRef.current) {
         scaleBadgesSigRef.current = sig;
         scaleBadgesRef.current = nextBadges;
+
+        const structSig = nextBadges
+          .map((b) => `${b.id}:${b.text}:${b.subText || ''}:${b.bgColor}:${b.height}`)
+          .join('|');
+
+        // Fast-path during chart panning: if only vertical `top` positions changed, update GPU transforms directly in DOM without triggering a React re-render!
+        if (structSig === scaleBadgesStructSigRef.current && wrapperRef.current) {
+          let allMatched = true;
+          for (let i = 0; i < nextBadges.length; i++) {
+            const b = nextBadges[i];
+            const el = wrapperRef.current.querySelector<HTMLElement>(
+              `[data-scale-badge-id="${b.id}"]`
+            );
+            if (el) {
+              el.style.transform = `translate3d(0, ${b.top}px, 0)`;
+            } else {
+              allMatched = false;
+              break;
+            }
+          }
+          if (allMatched) return;
+        }
+
+        scaleBadgesStructSigRef.current = structSig;
         setScaleBadges(nextBadges);
       }
     }, [isReplayMode]);
@@ -2509,6 +2572,16 @@ export const ChartWorkspace = React.memo(
         syncOverlayCanvas(cloudCanvasRef.current);
         syncOverlayCanvas(underDrawCanvasRef.current);
         syncOverlayCanvas(drawCanvasRef.current);
+        overlayWasEmptyRef.current = false;
+        const rect = wrapperRef.current?.getBoundingClientRect();
+        if (rect) {
+          wrapBoundsCacheRef.current = {
+            left: rect.left,
+            top: rect.top,
+            width: rect.width,
+            height: rect.height,
+          };
+        }
         // Repaint canvases immediately after backing-store resize to prevent 1-frame flash
         frameHandlersRef.current.paintEmaCloud();
         frameHandlersRef.current.paintOverlay();
@@ -6079,15 +6152,25 @@ export const ChartWorkspace = React.memo(
     frameHandlersRef.current.runHoverHitTest = runHoverHitTest;
 
     const handleWrapperMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-      // Track exact TradingView localized hover zones (Price Axis for USDT/A/L, Bottom-Center for Zoom/Scroll/Reset)
-      const wrapRect = wrapperRef.current?.getBoundingClientRect();
+      // While user is actively dragging/panning the chart or price/time scale with mouse button held down,
+      // skip hover zone state toggles and drawing/alert hit-testing for locked 60/120fps panning!
+      if (e.buttons !== 0 && !dragEditRef.current && !draggingAlertRef.current) {
+        return;
+      }
+
+      // Use cached wrapper bounds from ResizeObserver to avoid synchronous getBoundingClientRect() layout reflows
+      const cached = wrapBoundsCacheRef.current;
+      const wrapRect =
+        cached && cached.width > 0 && cached.height > 0
+          ? cached
+          : wrapperRef.current?.getBoundingClientRect();
       if (wrapRect && wrapRect.width > 0 && wrapRect.height > 0) {
         const relX = e.clientX - wrapRect.left;
         const relY = e.clientY - wrapRect.top;
         const placement = chartSettingsRef.current.scales.scalesPlacement;
         const scaleW = Math.max(
           58,
-          chartRef.current?.priceScale(placement).width() || rightScaleWidthRef.current || 66
+          rightScaleWidthRef.current || chartRef.current?.priceScale(placement).width() || 66
         );
 
         const inPriceScale =
