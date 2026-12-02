@@ -57,25 +57,34 @@ export const ScaleBadgesLayer: React.FC<{
             >
               {!isLeft && (
                 <span
+                  data-scale-badge-tick={badge.id}
                   className="w-[3px] h-[1.5px] mt-[8.5px] mr-[1px] shrink-0 rounded-full opacity-80"
                   style={{ backgroundColor: badge.bgColor }}
                 />
               )}
               <div className="inline-flex flex-col items-stretch min-w-[58px]">
                 <div
+                  data-scale-badge-bg={badge.id}
                   className="h-[19px] px-[7px] rounded-full text-white inline-flex items-center justify-center"
                   style={{ backgroundColor: badge.bgColor }}
                 >
-                  <span className="font-bold leading-none whitespace-nowrap tracking-[-0.01em]">
+                  <span
+                    data-scale-badge-text={badge.id}
+                    className="font-bold leading-none whitespace-nowrap tracking-[-0.01em]"
+                  >
                     {badge.text}
                   </span>
                 </div>
                 {badge.subText && (
                   <div
+                    data-scale-badge-subbox={badge.id}
                     className="mt-[1px] h-[17px] px-[6px] w-full rounded-full bg-[#e8eaed] dark:bg-[#1e2433] inline-flex items-center justify-center"
                     style={{ color: badge.bgColor }}
                   >
-                    <span className="font-medium leading-none whitespace-nowrap tracking-[-0.01em]">
+                    <span
+                      data-scale-badge-subtext={badge.id}
+                      className="font-medium leading-none whitespace-nowrap tracking-[-0.01em]"
+                    >
                       {badge.subText}
                     </span>
                   </div>
@@ -83,6 +92,7 @@ export const ScaleBadgesLayer: React.FC<{
               </div>
               {isLeft && (
                 <span
+                  data-scale-badge-tick={badge.id}
                   className="w-[3px] h-[1.5px] mt-[8.5px] ml-[1px] shrink-0 rounded-full opacity-80"
                   style={{ backgroundColor: badge.bgColor }}
                 />
@@ -95,6 +105,7 @@ export const ScaleBadgesLayer: React.FC<{
           <div
             key={badge.id}
             data-scale-badge-id={badge.id}
+            data-scale-badge-bg={badge.id}
             className={`absolute top-0 ${sideClass} z-[9] pointer-events-none select-none text-white rounded-none flex items-center overflow-hidden`}
             style={{
               transform: `translate3d(0, ${badge.top}px, 0)`,
@@ -111,7 +122,10 @@ export const ScaleBadgesLayer: React.FC<{
               fontFeatureSettings: '"tnum" 1',
             }}
           >
-            <span className="font-semibold leading-none whitespace-nowrap tracking-[-0.01em]">
+            <span
+              data-scale-badge-text={badge.id}
+              className="font-semibold leading-none whitespace-nowrap tracking-[-0.01em]"
+            >
               {badge.text}
             </span>
           </div>

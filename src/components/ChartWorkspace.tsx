@@ -148,6 +148,8 @@ export interface ChartWorkspaceHandle {
   captureSnapshot: () => Promise<SnapshotCaptureResult | null>;
   setScaleMode: (mode: ScaleMode) => void;
   toggleScaleMode: (mode: 'log' | 'pct') => void;
+  pushLiveBar: (bar: CandleBar, volBar?: VolumeBar, closeTimeMs?: number) => void;
+  isPanning: () => boolean;
 }
 
 interface ChartWorkspaceProps {
@@ -523,6 +525,7 @@ export const ChartWorkspace = React.memo(
       overlay: false,
       cloud: false,
       badges: false,
+      legend: false,
       hoverHit: false,
       draftPreview: false,
       dragEdit: false,
@@ -551,6 +554,8 @@ export const ChartWorkspace = React.memo(
       paintEmaCloud: () => {},
       paintOverlay: () => {},
       syncScaleBadges: () => {},
+      syncLegendDom: () => {},
+      pushLiveBar: (_bar: CandleBar, _volBar?: VolumeBar, _closeTimeMs?: number) => {},
       runHoverHitTest: (_x: number, _y: number, _inUiOverlay: boolean) => {},
       runDraftPreview: (_sx: number, _sy: number, _shiftHeld: boolean) => {},
       runDragEdit: (_sx: number, _sy: number, _shiftHeld: boolean) => {},
@@ -680,11 +685,17 @@ export const ChartWorkspace = React.memo(
     const rsiLegendValElRef = useRef<HTMLSpanElement>(null);
     const rsiPaneValElRef = useRef<HTMLSpanElement>(null);
 
-    const [clockStr, setClockStr] = useState('--:--:--');
+    const clockElRef = useRef<HTMLSpanElement>(null);
     const clockStrRef = useRef('--:--:--');
-    const [countdownStr, setCountdownStr] = useState('');
     const countdownStrRef = useRef('');
-    countdownStrRef.current = countdownStr;
+    const candleCloseMsRef = useRef<number>(candleCloseMs);
+    if (candleCloseMs > 0) candleCloseMsRef.current = candleCloseMs;
+    const isUserPanningRef = useRef(false);
+    const deferredLiveBarRef = useRef<{
+      bar: CandleBar;
+      volBar?: VolumeBar;
+      closeTimeMs?: number;
+    } | null>(null);
     const [scaleBadges, setScaleBadges] = useState<ScaleBadgeItem[]>([]);
     const scaleBadgesRef = useRef(scaleBadges);
     scaleBadgesRef.current = scaleBadges;
@@ -1212,7 +1223,7 @@ export const ChartWorkspace = React.memo(
         );
       }
 
-      // 3. Single coalesced canvas & scale-badge paint pass
+      // 3. Single coalesced canvas, scale-badge & legend paint pass
       if (dirty.cloud) {
         dirty.cloud = false;
         frameHandlersRef.current.paintEmaCloud();
@@ -1225,6 +1236,10 @@ export const ChartWorkspace = React.memo(
         dirty.badges = false;
         frameHandlersRef.current.syncScaleBadges();
       }
+      if (dirty.legend) {
+        dirty.legend = false;
+        frameHandlersRef.current.syncLegendDom();
+      }
 
       // 4. Continue RAF loop only when animation or freshly queued dirty flags remain
       if (
@@ -1232,6 +1247,7 @@ export const ChartWorkspace = React.memo(
         dirty.cloud ||
         dirty.overlay ||
         dirty.badges ||
+        dirty.legend ||
         dirty.hoverHit ||
         dirty.draftPreview ||
         dirty.dragEdit ||
@@ -1247,6 +1263,7 @@ export const ChartWorkspace = React.memo(
         if (flags.overlay) dirty.overlay = true;
         if (flags.cloud) dirty.cloud = true;
         if (flags.badges) dirty.badges = true;
+        if (flags.legend) dirty.legend = true;
         if (flags.hoverHit) dirty.hoverHit = true;
         if (flags.draftPreview) dirty.draftPreview = true;
         if (flags.dragEdit) dirty.dragEdit = true;
@@ -2200,22 +2217,48 @@ export const ChartWorkspace = React.memo(
         scaleBadgesRef.current = nextBadges;
 
         const structSig = nextBadges
-          .map((b) => `${b.id}:${b.text}:${b.subText || ''}:${b.bgColor}:${b.height}`)
+          .map((b) => `${b.id}:${b.kind}:${b.height}:${Boolean(b.subText)}`)
           .join('|');
 
-        // Fast-path during chart panning: if only vertical `top` positions changed, update GPU transforms directly in DOM without triggering a React re-render!
+        // Zero-React-render fast-path: whenever the mounted badge IDs/kinds/heights are unchanged,
+        // update vertical GPU transform, textContent, countdown subText, and colors directly in the DOM!
         if (structSig === scaleBadgesStructSigRef.current && wrapperRef.current) {
           let allMatched = true;
+          const wrap = wrapperRef.current;
           for (let i = 0; i < nextBadges.length; i++) {
             const b = nextBadges[i];
-            const el = wrapperRef.current.querySelector<HTMLElement>(
-              `[data-scale-badge-id="${b.id}"]`
-            );
-            if (el) {
-              el.style.transform = `translate3d(0, ${b.top}px, 0)`;
-            } else {
+            const el = wrap.querySelector<HTMLElement>(`[data-scale-badge-id="${b.id}"]`);
+            if (!el) {
               allMatched = false;
               break;
+            }
+            el.style.transform = `translate3d(0, ${b.top}px, 0)`;
+            const txtEl = el.querySelector<HTMLElement>(`[data-scale-badge-text="${b.id}"]`);
+            if (txtEl && txtEl.textContent !== b.text) {
+              txtEl.textContent = b.text;
+            }
+            const bgEl =
+              b.kind === 'indicator'
+                ? el
+                : el.querySelector<HTMLElement>(`[data-scale-badge-bg="${b.id}"]`);
+            if (bgEl) {
+              bgEl.style.backgroundColor = b.bgColor;
+            }
+            if (b.kind === 'price') {
+              const tickEl = el.querySelector<HTMLElement>(`[data-scale-badge-tick="${b.id}"]`);
+              if (tickEl) tickEl.style.backgroundColor = b.bgColor;
+              if (b.subText !== undefined) {
+                const subBoxEl = el.querySelector<HTMLElement>(
+                  `[data-scale-badge-subbox="${b.id}"]`
+                );
+                if (subBoxEl) subBoxEl.style.color = b.bgColor;
+                const subTxtEl = el.querySelector<HTMLElement>(
+                  `[data-scale-badge-subtext="${b.id}"]`
+                );
+                if (subTxtEl && subTxtEl.textContent !== b.subText) {
+                  subTxtEl.textContent = b.subText;
+                }
+              }
             }
           }
           if (allMatched) return;
@@ -2230,6 +2273,7 @@ export const ChartWorkspace = React.memo(
     frameHandlersRef.current.paintEmaCloud = paintEmaCloud;
     frameHandlersRef.current.paintOverlay = paintOverlay;
     frameHandlersRef.current.syncScaleBadges = syncScaleBadges;
+    frameHandlersRef.current.syncLegendDom = syncLegendDom;
 
     // Stable RAF-coalesced public schedulers
     const drawEmaCloud = useCallback(() => {
@@ -2482,7 +2526,7 @@ export const ChartWorkspace = React.memo(
           if (hoverBarTimeRef.current !== null || hoverBarIdxRef.current !== null) {
             hoverBarTimeRef.current = null;
             hoverBarIdxRef.current = null;
-            syncLegendDom();
+            scheduleFrame({ legend: true });
           }
           return;
         }
@@ -2492,7 +2536,7 @@ export const ChartWorkspace = React.memo(
           const idx = timeToIdxMapRef.current.get(t);
           if (idx !== undefined) {
             hoverBarIdxRef.current = idx;
-            syncLegendDom();
+            scheduleFrame({ legend: true });
           }
         }
       });
@@ -2513,7 +2557,9 @@ export const ChartWorkspace = React.memo(
           const isAway = range.to < lastIdx - 1 || range.from > lastIdx - 1;
           if (showScrollToRecentRef.current !== isAway) {
             showScrollToRecentRef.current = isAway;
-            setShowScrollToRecent(isAway);
+            if (!isUserPanningRef.current) {
+              setShowScrollToRecent(isAway);
+            }
           }
           const rw = chart.priceScale('right').width();
           if (rw > 0 && Math.abs(rightScaleWidthRef.current - rw) >= 0.5) {
@@ -2724,9 +2770,19 @@ export const ChartWorkspace = React.memo(
         }
       };
       const onPointerDownWrap = (e: PointerEvent) => {
+        if (e.button === 0) {
+          isUserPanningRef.current = true;
+          candleAnimRef.current = null;
+        }
         cancelScrollGlide();
         const rect = chartContainerRef.current?.getBoundingClientRect();
         if (!rect || rect.width <= 0) return;
+        wrapBoundsCacheRef.current = {
+          left: rect.left,
+          top: rect.top,
+          width: rect.width,
+          height: rect.height,
+        };
         const placement = chartSettingsRef.current.scales.scalesPlacement;
         const scaleW = chart.priceScale(placement).width() || rightScaleWidthRef.current || 66;
         const relX = e.clientX - rect.left;
@@ -2741,6 +2797,20 @@ export const ChartWorkspace = React.memo(
         }
       };
       const onWindowPointerUp = () => {
+        const wasPanning = isUserPanningRef.current;
+        isUserPanningRef.current = false;
+        if (wasPanning) {
+          setShowScrollToRecent(showScrollToRecentRef.current);
+          if (deferredLiveBarRef.current) {
+            const pending = deferredLiveBarRef.current;
+            deferredLiveBarRef.current = null;
+            frameHandlersRef.current.pushLiveBar(
+              pending.bar,
+              pending.volBar,
+              pending.closeTimeMs
+            );
+          }
+        }
         if (!draggingPriceScaleRef.current) return;
         draggingPriceScaleRef.current = false;
         requestAnimationFrame(() => {
@@ -2765,7 +2835,11 @@ export const ChartWorkspace = React.memo(
         scheduleScaleSync();
       };
       const onPointerDrag = (e: PointerEvent) => {
-        if (e.buttons !== 0) scheduleScaleSync();
+        // Horizontal chart panning already triggers subscribeVisibleLogicalRangeChange;
+        // only schedule explicit scale sync here when dragging the Y-axis price scale!
+        if (e.buttons !== 0 && draggingPriceScaleRef.current) {
+          scheduleScaleSync();
+        }
       };
       const wrapEl = wrapperRef.current;
       const containerEl = chartContainerRef.current;
@@ -3314,53 +3388,13 @@ export const ChartWorkspace = React.memo(
             as.update(prevClosePt);
           }
 
-          const seedBar =
-            curAnim && curAnim.time === lastRawCandle.time
-              ? {
-                  close: curAnim.displayedClose,
-                  high: curAnim.displayedHigh,
-                  low: curAnim.displayedLow,
-                }
-              : prevLiveBarRef.current && prevLiveBarRef.current.time === lastRawCandle.time
-              ? {
-                  close: prevLiveBarRef.current.close,
-                  high: prevLiveBarRef.current.high,
-                  low: prevLiveBarRef.current.low,
-                }
-              : {
-                  close: lastRawCandle.open,
-                  high: lastRawCandle.open,
-                  low: lastRawCandle.open,
-                };
-
-          const eps = Math.max(Math.abs(lastRawCandle.close) * 1e-7, 1e-10);
-          const needsAnim =
-            Math.abs(lastRawCandle.close - seedBar.close) > eps ||
-            Math.abs(lastRawCandle.high - seedBar.high) > eps ||
-            Math.abs(lastRawCandle.low - seedBar.low) > eps;
-
-          candleAnimRef.current = {
-            time: lastRawCandle.time,
-            open: lastRawCandle.open,
-            displayedHigh: needsAnim ? seedBar.high : lastRawCandle.high,
-            displayedLow: needsAnim ? seedBar.low : lastRawCandle.low,
-            displayedClose: needsAnim ? seedBar.close : lastRawCandle.close,
-            targetHigh: lastRawCandle.high,
-            targetLow: lastRawCandle.low,
-            targetClose: lastRawCandle.close,
-            prevBarClose,
-            lastFrameTs: nowTs,
-            active: needsAnim,
-          };
+          candleAnimRef.current = null;
           prevLiveBarRef.current = lastRawCandle;
 
-          // When no price delta needs interpolation (e.g. brand-new flat bar or volume-only tick), push immediately
-          if (!needsAnim) {
-            cs.update(formatPlottedBar(lastRawCandle, prevBarClose) as never);
-            const closePt = { time: lastRawCandle.time as UTCTimestamp, value: lastRawCandle.close };
-            ls.update(closePt);
-            as.update(closePt);
-          }
+          cs.update(formatPlottedBar(lastRawCandle, prevBarClose) as never);
+          const closePt = { time: lastRawCandle.time as UTCTimestamp, value: lastRawCandle.close };
+          ls.update(closePt);
+          as.update(closePt);
           if (lastStyledVol) vs.update(lastStyledVol as never);
 
           const cache = indCacheRef.current;
@@ -4080,7 +4114,7 @@ export const ChartWorkspace = React.memo(
       };
     }, []);
 
-    // Live Clock (with Timezone & 12h/24h format) + Candle Countdown
+    // Live Clock (with Timezone & 12h/24h format) + Candle Countdown (100% imperative DOM updates, zero React re-renders)
     useEffect(() => {
       syncBinanceServerTime();
       const tick = () => {
@@ -4111,12 +4145,15 @@ export const ChartWorkspace = React.memo(
         }
         if (nextClock !== clockStrRef.current) {
           clockStrRef.current = nextClock;
-          setClockStr(nextClock);
+          if (clockElRef.current) {
+            clockElRef.current.textContent = nextClock;
+          }
         }
 
-        const remainingMs = candleCloseMs + 1 - now;
+        const closeMs = candleCloseMsRef.current;
+        const remainingMs = closeMs + 1 - now;
         let nextCd = '';
-        if (candleCloseMs > 0 && remainingMs > -1000 && !isReplayMode && chartSettings.scales.countdownToBarClose) {
+        if (closeMs > 0 && remainingMs > -1000 && !isReplayMode && chartSettings.scales.countdownToBarClose) {
           const secLeft = Math.max(0, Math.floor(remainingMs / 1000));
           if (secLeft >= 86400) {
             const days = Math.floor(secLeft / 86400);
@@ -4136,8 +4173,9 @@ export const ChartWorkspace = React.memo(
 
         if (nextCd !== countdownStrRef.current) {
           countdownStrRef.current = nextCd;
-          setCountdownStr(nextCd);
-          updateCountdownPos();
+          if (!isUserPanningRef.current) {
+            updateCountdownPos();
+          }
         }
       };
       tick();
@@ -4361,6 +4399,191 @@ export const ChartWorkspace = React.memo(
       [chartSettings.scales.autoScale, chartSettings.scales.scalesPlacement]
     );
 
+    // Zero-React imperative live bar updater (invoked directly by App.tsx on sub-second trade & kline ticks)
+    const pushLiveBarImperative = useCallback(
+      (bar: CandleBar, volBar?: VolumeBar, closeTimeMs?: number) => {
+        if (closeTimeMs && closeTimeMs > 0) {
+          candleCloseMsRef.current = closeTimeMs;
+        }
+        if (isReplayMode) return;
+        if (isUserPanningRef.current) {
+          deferredLiveBarRef.current = { bar, volBar, closeTimeMs };
+          return;
+        }
+
+        const arr = displayCandlesRef.current;
+        const vols = displayVolumesRef.current;
+        const cs = candleSeriesRef.current;
+        const ls = lineSeriesRef.current;
+        const as = areaSeriesRef.current;
+        const vs = volumeSeriesRef.current;
+        const vms = volMaSeriesRef.current;
+        const s1 = sma1SeriesRef.current;
+        const s2 = sma2SeriesRef.current;
+        const s3 = sma3SeriesRef.current;
+        const e1 = ema1SeriesRef.current;
+        const e2 = ema2SeriesRef.current;
+        const e3 = ema3SeriesRef.current;
+        const bbu = bbUpperSeriesRef.current;
+        const bbm = bbMidSeriesRef.current;
+        const bbl = bbLowerSeriesRef.current;
+        if (!arr.length || !cs || !ls || !as || !vs || !vms || !s1 || !s2 || !s3 || !e1 || !e2 || !e3 || !bbu || !bbm || !bbl) {
+          return;
+        }
+
+        const lastIdx = arr.length - 1;
+        const lastExisting = arr[lastIdx];
+        if (!lastExisting || bar.time !== lastExisting.time) return;
+
+        arr[lastIdx] = bar;
+        const ind = indicatorsRef.current;
+        const volCfg = ind.volume;
+        const seCfg = ind.smaEma;
+        const symCfg = chartSettingsRef.current.symbol;
+        const prevBarClose = lastIdx > 0 ? arr[lastIdx - 1].close : bar.open;
+
+        if (volBar && vols.length > lastIdx) {
+          const isVolUp = volCfg.colorBasedOnPrevClose
+            ? bar.close >= prevBarClose
+            : bar.close >= bar.open;
+          const styledVol: VolumeBar = {
+            time: volBar.time,
+            value: volBar.value,
+            color: isVolUp ? volCfg.growingColor : volCfg.fallingColor,
+          };
+          vols[lastIdx] = styledVol;
+          try {
+            vs.update(styledVol as never);
+          } catch {}
+        } else if (vols.length > lastIdx) {
+          const curV = vols[lastIdx];
+          const isVolUp = volCfg.colorBasedOnPrevClose
+            ? bar.close >= prevBarClose
+            : bar.close >= bar.open;
+          const nextCol = isVolUp ? volCfg.growingColor : volCfg.fallingColor;
+          if (curV && curV.color !== nextCol) {
+            const styledVol: VolumeBar = { ...curV, color: nextCol };
+            vols[lastIdx] = styledVol;
+            try {
+              vs.update(styledVol as never);
+            } catch {}
+          }
+        }
+
+        const plottedBar = symCfg.colorBasedOnPrevClose
+          ? (() => {
+              const up = bar.close >= prevBarClose;
+              return {
+                ...bar,
+                color: symCfg.bodyEnabled
+                  ? up
+                    ? symCfg.upColor
+                    : symCfg.downColor
+                  : 'transparent',
+                borderColor: up ? symCfg.borderUpColor : symCfg.borderDownColor,
+                wickColor: up ? symCfg.wickUpColor : symCfg.wickDownColor,
+              };
+            })()
+          : bar;
+
+        try {
+          cs.update(plottedBar as never);
+          const closePt = { time: bar.time as UTCTimestamp, value: bar.close };
+          ls.update(closePt);
+          as.update(closePt);
+
+          const cache = indCacheRef.current;
+          const pSma1 = seCfg.sma1.enabled
+            ? updateIncrementalSMA(cache.sma1, arr, seCfg.sma1.period, seCfg.sma1.source)
+            : null;
+          const pSma2 = seCfg.sma2.enabled
+            ? updateIncrementalSMA(cache.sma2, arr, seCfg.sma2.period, seCfg.sma2.source)
+            : null;
+          const pSma3 = seCfg.sma3.enabled
+            ? updateIncrementalSMA(cache.sma3, arr, seCfg.sma3.period, seCfg.sma3.source)
+            : null;
+          const pEma1 = seCfg.ema1.enabled
+            ? updateIncrementalEMA(cache.ema1, arr, seCfg.ema1.period, seCfg.ema1.source)
+            : null;
+          const pEma2 = seCfg.ema2.enabled
+            ? updateIncrementalEMA(cache.ema2, arr, seCfg.ema2.period, seCfg.ema2.source)
+            : null;
+          const pEma3 = seCfg.ema3.enabled
+            ? updateIncrementalEMA(cache.ema3, arr, seCfg.ema3.period, seCfg.ema3.source)
+            : null;
+          const pVolMa = updateIncrementalVolumeSMA(cache.volMa, vols, volCfg.maPeriod);
+          const pBb = ind.bb.enabled
+            ? updateIncrementalBB(cache.bb, arr, ind.bb.period, ind.bb.stdDev)
+            : null;
+          const pRsi =
+            ind.rsi.enabled && !ind.rsi.hidden
+              ? updateIncrementalRSI(cache.rsiState, arr, ind.rsi.period)
+              : null;
+
+          if (pSma1) {
+            cache.sma1Map.set(pSma1.time, pSma1.value);
+            s1.update(pSma1 as never);
+          }
+          if (pSma2) {
+            cache.sma2Map.set(pSma2.time, pSma2.value);
+            s2.update(pSma2 as never);
+          }
+          if (pSma3) {
+            cache.sma3Map.set(pSma3.time, pSma3.value);
+            s3.update(pSma3 as never);
+          }
+          if (pEma1) {
+            cache.ema1Map.set(pEma1.time, pEma1.value);
+            e1.update(pEma1 as never);
+          }
+          if (pEma2) {
+            cache.ema2Map.set(pEma2.time, pEma2.value);
+            e2.update(pEma2 as never);
+          }
+          if (pEma3) {
+            cache.ema3Map.set(pEma3.time, pEma3.value);
+            e3.update(pEma3 as never);
+          }
+          if (pVolMa) {
+            cache.volMaMap.set(pVolMa.time, pVolMa.value);
+            vms.update(pVolMa as never);
+          }
+          if (pBb) {
+            cache.bbUpMap.set(pBb.upper.time, pBb.upper.value);
+            cache.bbMidMap.set(pBb.middle.time, pBb.middle.value);
+            cache.bbLoMap.set(pBb.lower.time, pBb.lower.value);
+            bbu.update(pBb.upper as never);
+            bbm.update(pBb.middle as never);
+            bbl.update(pBb.lower as never);
+          }
+          if (pRsi) {
+            cache.rsiMap.set(pRsi.time, pRsi.value);
+            if (rsiSeriesRef.current && ind.rsi.enabled && !ind.rsi.hidden) {
+              rsiSeriesRef.current.update(pRsi as never);
+            }
+          }
+
+          indValuesRef.current = {
+            sma1: pSma1?.value ?? cache.sma1[cache.sma1.length - 1]?.value,
+            sma2: pSma2?.value ?? cache.sma2[cache.sma2.length - 1]?.value,
+            sma3: pSma3?.value ?? cache.sma3[cache.sma3.length - 1]?.value,
+            ema1: pEma1?.value ?? cache.ema1[cache.ema1.length - 1]?.value,
+            ema2: pEma2?.value ?? cache.ema2[cache.ema2.length - 1]?.value,
+            ema3: pEma3?.value ?? cache.ema3[cache.ema3.length - 1]?.value,
+            bbUpper: pBb?.upper.value ?? cache.bb.upper[cache.bb.upper.length - 1]?.value,
+            bbMid: pBb?.middle.value ?? cache.bb.middle[cache.bb.middle.length - 1]?.value,
+            bbLower: pBb?.lower.value ?? cache.bb.lower[cache.bb.lower.length - 1]?.value,
+            volMa: pVolMa?.value ?? cache.volMa[cache.volMa.length - 1]?.value,
+            rsi: pRsi?.value ?? cache.rsiState.points[cache.rsiState.points.length - 1]?.value,
+          };
+        } catch {}
+
+        scheduleFrame({ cloud: true, badges: true, legend: true });
+      },
+      [isReplayMode, scheduleFrame]
+    );
+    frameHandlersRef.current.pushLiveBar = pushLiveBarImperative;
+
     // Imperative handle
     useImperativeHandle(ref, () => ({
       resetZoom: () =>
@@ -4373,6 +4596,8 @@ export const ChartWorkspace = React.memo(
       fitContent: () => {
         chartRef.current?.timeScale().fitContent();
       },
+      pushLiveBar: pushLiveBarImperative,
+      isPanning: () => isUserPanningRef.current,
       captureSnapshot: async (): Promise<SnapshotCaptureResult | null> => {
         const chart = chartRef.current;
         if (!chart) return null;
@@ -9694,8 +9919,11 @@ export const ChartWorkspace = React.memo(
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="font-mono-num text-[11px] font-medium tracking-[0.02em] text-[var(--text-main)] px-1.5 py-0.5 rounded-[4px] hover:bg-[var(--bg-hover)] transition-colors">
-              {clockStr}
+            <span
+              ref={clockElRef}
+              className="font-mono-num text-[11px] font-medium tracking-[0.02em] text-[var(--text-main)] px-1.5 py-0.5 rounded-[4px] hover:bg-[var(--bg-hover)] transition-colors"
+            >
+              {clockStrRef.current}
             </span>
             <div className="hidden sm:block w-px h-[15px] bg-[var(--border)]" />
             <div className="hidden sm:flex items-center gap-0.5">

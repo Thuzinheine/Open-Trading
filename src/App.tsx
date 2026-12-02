@@ -261,11 +261,21 @@ export default function App() {
   const chartPollBusyRef = useRef<boolean>(false);
   const tickerPollBusyRef = useRef<boolean>(false);
   const candleCloseMsRef = useRef<number>(0);
-  candleCloseMsRef.current = candleCloseMs;
+  if (candleCloseMs > 0 && candleCloseMsRef.current === 0) {
+    candleCloseMsRef.current = candleCloseMs;
+  }
   const candlesRef = useRef<CandleBar[]>([]);
   candlesRef.current = candles;
   const volumesRef = useRef<VolumeBar[]>([]);
   volumesRef.current = volumes;
+  const wsStatusRef = useRef<'live' | 'connecting' | 'error'>(wsStatus);
+  wsStatusRef.current = wsStatus;
+  const setWsStatusSafe = useCallback((next: 'live' | 'connecting' | 'error') => {
+    if (wsStatusRef.current !== next) {
+      wsStatusRef.current = next;
+      setWsStatus(next);
+    }
+  }, []);
   const currentSymRef = useRef(currentSymbol);
   currentSymRef.current = currentSymbol;
   const intervalRef = useRef(interval);
@@ -312,6 +322,11 @@ export default function App() {
     saveToolPrefs({ magnetMode, snapToIndicators, stayInDrawingMode, lockDrawings });
   }, [magnetMode, snapToIndicators, stayInDrawingMode, lockDrawings]);
 
+  const alertsLiveRef = useRef(alerts);
+  alertsLiveRef.current = alerts;
+  const paperLiveRef = useRef(paperAccount);
+  paperLiveRef.current = paperAccount;
+
   // Evaluate Price Alerts, Limit Orders, and TP/SL on live ticks
   const evaluatePriceTriggers = useCallback(
     (sym: string, newPrice: number) => {
@@ -319,34 +334,45 @@ export default function App() {
       prevPriceMapRef.current[sym] = newPrice;
       if (prevPrice === undefined || prevPrice === newPrice) return;
 
-      setAlerts((prev) => {
-        let changed = false;
-        const next = prev.map((al) => {
-          if (!al.active || al.symbol !== sym) return al;
-          const crossedUp = prevPrice < al.price && newPrice >= al.price;
-          const crossedDown = prevPrice > al.price && newPrice <= al.price;
-          const hit =
-            (al.condition === 'above' && crossedUp) ||
-            (al.condition === 'below' && crossedDown) ||
-            (al.condition === 'crossing' && (crossedUp || crossedDown));
+      const hasMatchingAlert = alertsLiveRef.current.some(
+        (al) => al.active && al.symbol === sym
+      );
+      if (hasMatchingAlert) {
+        setAlerts((prev) => {
+          let changed = false;
+          const next = prev.map((al) => {
+            if (!al.active || al.symbol !== sym) return al;
+            const crossedUp = prevPrice < al.price && newPrice >= al.price;
+            const crossedDown = prevPrice > al.price && newPrice <= al.price;
+            const hit =
+              (al.condition === 'above' && crossedUp) ||
+              (al.condition === 'below' && crossedDown) ||
+              (al.condition === 'crossing' && (crossedUp || crossedDown));
 
-          if (hit) {
-            changed = true;
-            const alertCfg = chartSettingsRef.current.alerts;
-            if (alertCfg.alertVolumeEnabled) {
-              playAlertChime(alertCfg.alertVolume / 100);
+            if (hit) {
+              changed = true;
+              const alertCfg = chartSettingsRef.current.alerts;
+              if (alertCfg.alertVolumeEnabled) {
+                playAlertChime(alertCfg.alertVolume / 100);
+              }
+              pushToast(
+                `Alert Triggered: ${sym} @ $${fmtPrice(newPrice)}`,
+                al.note || `Crossed target $${fmtPrice(al.price)}`,
+                'warning'
+              );
+              return { ...al, active: false, triggeredAt: Date.now() };
             }
-            pushToast(
-              `Alert Triggered: ${sym} @ $${fmtPrice(newPrice)}`,
-              al.note || `Crossed target $${fmtPrice(al.price)}`,
-              'warning'
-            );
-            return { ...al, active: false, triggeredAt: Date.now() };
-          }
-          return al;
+            return al;
+          });
+          return changed ? next : prev;
         });
-        return changed ? next : prev;
-      });
+      }
+
+      const curPaper = paperLiveRef.current;
+      const hasOrderOrPosForSym =
+        curPaper.limitOrders.some((o) => o.symbol === sym) ||
+        curPaper.positions.some((p) => p.symbol === sym && (p.takeProfit || p.stopLoss));
+      if (!hasOrderOrPosForSym) return;
 
       setPaperAccount((acc) => {
         let updated = false;
@@ -496,10 +522,18 @@ export default function App() {
         return;
       }
 
-      setCandles((prev) => freshC.concat(prev));
-      setVolumes((prev) => freshV.concat(prev));
-
       if (rawOlder.length < 1000) hasMoreHistoryRef.current = false;
+
+      const commitPrepended = () => {
+        if (gen !== loadGenRef.current) return;
+        if (chartWorkspaceRef.current?.isPanning()) {
+          window.setTimeout(commitPrepended, 120);
+          return;
+        }
+        setCandles((prev) => freshC.concat(prev));
+        setVolumes((prev) => freshV.concat(prev));
+      };
+      commitPrepended();
     } catch {
       // ignore transient pagination error
     } finally {
@@ -556,42 +590,37 @@ export default function App() {
         return;
       }
 
-      let candleDirectionChanged = false;
-      let isBullNow = true;
-
-      setCandles((prev) => {
-        if (!prev.length) return prev;
-        const last = prev[prev.length - 1];
-        const nextHigh = Math.max(last.high, price);
-        const nextLow = Math.min(last.low, price);
-        if (last.close === price && last.high === nextHigh && last.low === nextLow) {
-          return prev;
-        }
-        const wasBull = last.close >= last.open;
-        isBullNow = price >= last.open;
-        candleDirectionChanged = wasBull !== isBullNow;
-        const next = prev.slice();
-        next[next.length - 1] = {
-          ...last,
-          high: nextHigh,
-          low: nextLow,
-          close: price,
-        };
-        return next;
-      });
-
-      if (candleDirectionChanged) {
-        setVolumes((prev) => {
-          if (!prev.length) return prev;
-          const next = prev.slice();
-          const lastV = next[next.length - 1];
-          next[next.length - 1] = {
-            ...lastV,
-            color: isBullNow ? 'rgba(8, 153, 129, 0.48)' : 'rgba(242, 54, 69, 0.48)',
-          };
-          return next;
-        });
+      const curCandles = candlesRef.current;
+      const curVolumes = volumesRef.current;
+      if (!curCandles.length) return;
+      const lastIdx = curCandles.length - 1;
+      const last = curCandles[lastIdx];
+      const nextHigh = Math.max(last.high, price);
+      const nextLow = Math.min(last.low, price);
+      if (last.close === price && last.high === nextHigh && last.low === nextLow) {
+        return;
       }
+
+      const nextBar: CandleBar = {
+        ...last,
+        high: nextHigh,
+        low: nextLow,
+        close: price,
+      };
+      curCandles[lastIdx] = nextBar;
+
+      let nextVolBar: VolumeBar | undefined;
+      if (curVolumes.length > lastIdx) {
+        const lastV = curVolumes[lastIdx];
+        const isBullNow = price >= last.open;
+        const nextCol = isBullNow ? 'rgba(8, 153, 129, 0.48)' : 'rgba(242, 54, 69, 0.48)';
+        if (lastV.color !== nextCol) {
+          nextVolBar = { ...lastV, color: nextCol };
+          curVolumes[lastIdx] = nextVolBar;
+        }
+      }
+
+      chartWorkspaceRef.current?.pushLiveBar(nextBar, nextVolBar);
     },
     [evaluatePriceTriggers]
   );
@@ -616,7 +645,9 @@ export default function App() {
         return;
       }
       const latestBar = incomingCandles[incomingCandles.length - 1];
-      if (closeTimeMs > 0) setCandleCloseMs(closeTimeMs);
+      if (closeTimeMs > 0) {
+        candleCloseMsRef.current = closeTimeMs;
+      }
 
       tickerStore.setTicker(sym, (cur) => {
         if (!cur) return cur;
@@ -642,6 +673,39 @@ export default function App() {
       evaluatePriceTriggers(sym, latestBar.close);
 
       if (isReplayRef.current) return;
+
+      const curCandles = candlesRef.current;
+      const curVolumes = volumesRef.current;
+
+      // Fast zero-React path when all incoming bars belong to existing candles (e.g. live intra-bar kline tick)
+      if (
+        curCandles.length > 0 &&
+        incomingCandles[incomingCandles.length - 1].time === curCandles[curCandles.length - 1].time
+      ) {
+        const lastIdx = curCandles.length - 1;
+        const lastC = curCandles[lastIdx];
+        const incLastC = incomingCandles[incomingCandles.length - 1];
+        const incLastV = incomingVolumes[incomingVolumes.length - 1];
+        const lastV = curVolumes[lastIdx];
+
+        const cChanged =
+          lastC.open !== incLastC.open ||
+          lastC.high !== incLastC.high ||
+          lastC.low !== incLastC.low ||
+          lastC.close !== incLastC.close;
+        const vChanged =
+          Boolean(incLastV && lastV) &&
+          (lastV.value !== incLastV.value || lastV.color !== incLastV.color);
+
+        if (cChanged) curCandles[lastIdx] = incLastC;
+        if (vChanged && incLastV) curVolumes[lastIdx] = incLastV;
+        if (cChanged || vChanged) {
+          chartWorkspaceRef.current?.pushLiveBar(incLastC, incLastV, closeTimeMs);
+        }
+        return;
+      }
+
+      if (closeTimeMs > 0) setCandleCloseMs(closeTimeMs);
 
       setCandles((prev) => {
         if (!prev.length) return incomingCandles;
@@ -704,14 +768,14 @@ export default function App() {
       }
       pendingTradePriceRef.current = null;
 
-      setWsStatus('connecting');
+      setWsStatusSafe('connecting');
       const lower = sym.toLowerCase();
       const sock = createBinanceSocket(
         `/stream?streams=${lower}@kline_${tf}/${lower}@aggTrade`,
         {
           onOpen: () => {
             if (expectedGen !== loadGenRef.current) return;
-            setWsStatus('live');
+            setWsStatusSafe('live');
           },
           onMessage: (raw) => {
             if (expectedGen !== loadGenRef.current) return;
@@ -725,7 +789,7 @@ export default function App() {
                 const tradePrice = parseFloat(msg.p);
                 if (!Number.isFinite(tradePrice)) return;
                 lastChartTickMsRef.current = Date.now();
-                setWsStatus('live');
+                setWsStatusSafe('live');
 
                 // Coalesce rapid trade bursts smoothly (~5 updates/sec max)
                 pendingTradePriceRef.current = { sym: msg.s, price: tradePrice };
@@ -746,7 +810,7 @@ export default function App() {
               if (msg.k && msg.s === currentSymRef.current) {
                 const k = msg.k;
                 lastChartTickMsRef.current = Date.now();
-                setWsStatus('live');
+                setWsStatusSafe('live');
                 const tSec = Math.floor(k.t / 1000);
                 const bar: CandleBar = {
                   time: tSec,
@@ -768,17 +832,17 @@ export default function App() {
             } catch {}
           },
           onError: () => {
-            if (expectedGen === loadGenRef.current) setWsStatus('connecting');
+            if (expectedGen === loadGenRef.current) setWsStatusSafe('connecting');
           },
           onClose: () => {
-            if (expectedGen === loadGenRef.current) setWsStatus('connecting');
+            if (expectedGen === loadGenRef.current) setWsStatusSafe('connecting');
           },
         }
       );
 
       klineWsRef.current = sock;
     },
-    [applyKlineBars, applyLiveTradePrice]
+    [applyKlineBars, applyLiveTradePrice, setWsStatusSafe]
   );
 
   // Shared fast kline fetcher (limit=300 for 3-4x faster initial render, deduplicated across hover/click)
