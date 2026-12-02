@@ -39,7 +39,7 @@ import {
 } from '../types/trading';
 import { createBinanceSocket, fmtCompact, fmtPrice } from '../utils/binance';
 import { useTicker, useTickerMap } from '../utils/tickerStore';
-import { CoinLogo, FLAG_COLORS, FLAG_PALETTE, FlagRibbon, getCoinSector, SplitPrice } from './CoinLogo';
+import { CoinLogo, FLAG_COLORS, FLAG_PALETTE, FlagRibbon, getCoinSector, RollingNumber, SplitPrice } from './CoinLogo';
 import {
   AppsCircleIcon,
   CompareCirclePlusIcon,
@@ -241,7 +241,14 @@ const WatchlistRow = React.memo<{
               t ? (isUp ? 'text-[#089981]' : 'text-[#f23645]') : 'text-[var(--text-muted)]'
             }`}
           >
-            {t ? `${t.chg < 0 ? '\u2212' : ''}${fmtPrice(Math.abs(t.chg))}` : '-'}
+            {t ? (
+              <RollingNumber
+                value={`${t.chg < 0 ? '\u2212' : ''}${fmtPrice(Math.abs(t.chg))}`}
+                className="justify-end"
+              />
+            ) : (
+              '-'
+            )}
           </span>
         )}
 
@@ -251,7 +258,14 @@ const WatchlistRow = React.memo<{
               t ? (isUp ? 'text-[#089981]' : 'text-[#f23645]') : 'text-[var(--text-muted)]'
             }`}
           >
-            {t ? `${t.pct < 0 ? '\u2212' : ''}${Math.abs(t.pct).toFixed(2)}%` : '-'}
+            {t ? (
+              <RollingNumber
+                value={`${t.pct < 0 ? '\u2212' : ''}${Math.abs(t.pct).toFixed(2)}%`}
+                className="justify-end"
+              />
+            ) : (
+              '-'
+            )}
           </span>
         )}
 
@@ -316,13 +330,16 @@ const SymbolDetailsLiveHero = React.memo<{
         </span>
         {curTicker && (
           <span
-            className={`text-[12.5px] font-semibold font-mono-num tabular-nums ${
+            className={`text-[12px] font-semibold font-mono-num tabular-nums inline-flex items-center gap-1.5 ${
               curIsUp ? 'text-[#089981]' : 'text-[#f23645]'
             }`}
           >
-            {curIsUp ? '+' : '\u2212'}
-            {fmtPrice(Math.abs(curTicker.chg))} {curIsUp ? '+' : '\u2212'}
-            {Math.abs(curTicker.pct).toFixed(2)}%
+            <RollingNumber
+              value={`${curIsUp ? '+' : '\u2212'}${fmtPrice(Math.abs(curTicker.chg))}`}
+            />
+            <RollingNumber
+              value={`${curIsUp ? '+' : '\u2212'}${Math.abs(curTicker.pct).toFixed(2)}%`}
+            />
           </span>
         )}
       </div>

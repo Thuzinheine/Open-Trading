@@ -121,7 +121,7 @@ import {
 import { ALL_TOOLS_MAP } from '../utils/drawingToolsCatalog';
 import { SettingsTab } from './DrawingSettingsModal';
 import { ColorPalettePopover } from './ColorPalettePopover';
-import { CoinLogo, FlagRibbon } from './CoinLogo';
+import { CoinLogo, FlagRibbon, syncRollingDomText } from './CoinLogo';
 import {
   ChartBottomNav,
   ChartQuickOrderButtons,
@@ -752,28 +752,19 @@ export const ChartWorkspace = React.memo(
           ? 'var(--text-main)'
           : rawOhlcColor;
 
-      if (ohlcOpenElRef.current) {
-        ohlcOpenElRef.current.textContent = fmtPrice(bar.open);
-        ohlcOpenElRef.current.style.color = ohlcValColor;
-      }
-      if (ohlcHighElRef.current) {
-        ohlcHighElRef.current.textContent = fmtPrice(bar.high);
-        ohlcHighElRef.current.style.color = ohlcValColor;
-      }
-      if (ohlcLowElRef.current) {
-        ohlcLowElRef.current.textContent = fmtPrice(bar.low);
-        ohlcLowElRef.current.style.color = ohlcValColor;
-      }
-      if (ohlcCloseElRef.current) {
-        ohlcCloseElRef.current.textContent = fmtPrice(bar.close);
-        ohlcCloseElRef.current.style.color = ohlcValColor;
-      }
+      const shouldRollOhlc = hoverIdx === null;
+      syncRollingDomText(ohlcOpenElRef.current, fmtPrice(bar.open), ohlcValColor, shouldRollOhlc);
+      syncRollingDomText(ohlcHighElRef.current, fmtPrice(bar.high), ohlcValColor, shouldRollOhlc);
+      syncRollingDomText(ohlcLowElRef.current, fmtPrice(bar.low), ohlcValColor, shouldRollOhlc);
+      syncRollingDomText(ohlcCloseElRef.current, fmtPrice(bar.close), ohlcValColor, shouldRollOhlc);
       if (ohlcDiffElRef.current) {
         const sign = diff >= 0 ? '+' : '\u2212';
-        ohlcDiffElRef.current.textContent = `${sign}${fmtPrice(Math.abs(diff))} (${sign}${Math.abs(
-          pct
-        ).toFixed(2)}%)`;
-        ohlcDiffElRef.current.style.color = ohlcValColor;
+        syncRollingDomText(
+          ohlcDiffElRef.current,
+          `${sign}${fmtPrice(Math.abs(diff))} (${sign}${Math.abs(pct).toFixed(2)}%)`,
+          ohlcValColor,
+          shouldRollOhlc
+        );
       }
       if (ohlcVolElRef.current) {
         ohlcVolElRef.current.textContent = vol !== undefined ? fmtCompact(vol) : '-';
@@ -1582,13 +1573,13 @@ export const ChartWorkspace = React.memo(
                 { y: pb.y, price: axisTarget.p2.price },
               ];
               ctx.font =
-                '500 11px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
+                '500 10px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
 
               pricePoints.forEach((pt) => {
                 if (pt.y < -10 || pt.y > plotHeight + 10) return;
-                const pillH = 19;
+                const pillH = 18;
                 const pillY = Math.max(0, Math.min(plotHeight - pillH, Math.round(pt.y - pillH / 2)));
                 const pillW = Math.max(42, scaleW - 6);
                 const pillX = placement === 'left' ? scaleX + 6 : scaleX;
@@ -1642,7 +1633,7 @@ export const ChartWorkspace = React.memo(
               };
 
               ctx.font =
-                '500 11px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
+                '500 10px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
 
@@ -1654,8 +1645,8 @@ export const ChartWorkspace = React.memo(
                 if (pt.x < plotLeft - 45 || pt.x > plotLeft + plotWidth + 45) return;
                 const label = formatAxisTime(pt.time);
                 const tw = ctx.measureText(label).width;
-                const pillW = Math.ceil(tw + 14);
-                const pillH = 20;
+                const pillW = Math.ceil(tw + 12);
+                const pillH = 18;
                 const pillX = Math.max(
                   plotLeft,
                   Math.min(plotLeft + plotWidth - pillW, Math.round(pt.x - pillW / 2))
@@ -1698,11 +1689,11 @@ export const ChartWorkspace = React.memo(
 
             ctx.save();
             ctx.font =
-              '500 11px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
+              '500 10px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
             const tw = ctx.measureText(label).width;
-            const padX = 7;
+            const padX = 6;
             const pillW = Math.ceil(tw + padX * 2);
-            const pillH = 20;
+            const pillH = 18;
             const pillX = Math.max(
               plotLeft + 2,
               Math.min(plotLeft + plotWidth - pillW - 2, Math.round(cx - pillW / 2))
@@ -1761,10 +1752,10 @@ export const ChartWorkspace = React.memo(
 
               ctx.save();
               ctx.font =
-                '500 11px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
+                '500 10px "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
               const tw = ctx.measureText(label).width;
-              const pillW = Math.ceil(tw + 14);
-              const pillH = 20;
+              const pillW = Math.ceil(tw + 12);
+              const pillH = 18;
               const pillX = Math.max(
                 plotLeft + 2,
                 Math.min(plotLeft + plotWidth - pillW - 2, Math.round(lx - pillW / 2))
@@ -1887,8 +1878,8 @@ export const ChartWorkspace = React.memo(
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       const cssH = canvas.clientHeight || Math.round(canvas.height / dpr);
       const maxBottom = Math.max(40, cssH - 27);
-      const pillH = 18;
-      const halfPill = 9;
+      const pillH = 17;
+      const halfPill = 8.5;
 
       type RawBadge = {
         id: string;
@@ -1912,7 +1903,7 @@ export const ChartWorkspace = React.memo(
         const priceBg = isBull ? symCfg.upColor : symCfg.downColor;
         const cdText =
           !isReplayMode && sc.countdownToBarClose ? countdownStrRef.current : '';
-        const h = cdText ? 32 : pillH;
+        const h = cdText ? 29 : pillH;
         const top = Math.max(2, Math.min(maxBottom - h, Math.round(py - halfPill)));
         priceBadge = {
           id: 'current_price',
@@ -2200,7 +2191,7 @@ export const ChartWorkspace = React.memo(
           background: { type: ColorType.Solid, color: 'transparent' },
           textColor: isDarkMode ? '#d6dce8' : '#131722',
           fontFamily: '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          fontSize: 11,
+          fontSize: 10,
         },
         grid: {
           vertLines: { color: isDarkMode ? '#131823' : '#f1f5f9' },
@@ -2943,7 +2934,7 @@ export const ChartWorkspace = React.memo(
           background: { type: ColorType.Solid, color: 'transparent' },
           textColor: txtCol,
           fontFamily: '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-          fontSize: cv.scaleFontSize || 11,
+          fontSize: cv.scaleFontSize || 10,
         },
         grid: {
           vertLines: {
@@ -4460,7 +4451,7 @@ export const ChartWorkspace = React.memo(
         const badges = scaleBadgesRef.current;
         const badgeW = Math.max(64, scaleW - 1);
         const badgeX = placement === 'left' ? padX : padX + cssW - badgeW;
-        const badgeFontPx = chartSettings.canvas.scaleFontSize || 11;
+        const badgeFontPx = chartSettings.canvas.scaleFontSize || 10;
 
         for (const badge of badges) {
           const by = headerH + badge.top;
@@ -6283,21 +6274,21 @@ export const ChartWorkspace = React.memo(
                     )}
                     {chartSettings.statusLine.title && (
                       <span className="inline-flex items-baseline gap-[4px]">
-                        <span className="font-condensed font-semibold text-[14px] tracking-[0.01em] text-[var(--text-main)]">
+                        <span className="font-semibold text-[12px] tracking-[-0.01em] text-[var(--text-main)]">
                           {chartSettings.statusLine.titleMode === 'ticker'
                             ? symbol
                             : chartSettings.statusLine.titleMode === 'description'
                             ? `${symbolMeta.name} (${symbol})`
                             : symbolMeta.name}
                         </span>
-                        <span className="text-[11px] text-[var(--text-muted)] font-normal">·</span>
-                        <span className="font-mono-num text-[11.5px] font-semibold tracking-[0.04em] text-[var(--text-main)]">
+                        <span className="text-[10.5px] text-[var(--text-muted)] font-normal">·</span>
+                        <span className="font-mono-num text-[11px] font-semibold tracking-[0.03em] text-[var(--text-main)]">
                           {interval.toUpperCase()}
                         </span>
                         {chartSettings.statusLine.titleMode !== 'ticker' && (
                           <>
-                            <span className="text-[11px] text-[var(--text-muted)] font-normal">·</span>
-                            <span className="text-[11.5px] font-normal text-[var(--text-muted)]">
+                            <span className="text-[10.5px] text-[var(--text-muted)] font-normal">·</span>
+                            <span className="text-[11px] font-normal text-[var(--text-muted)]">
                               {chartSettings.statusLine.titleMode === 'description'
                                 ? 'Binance Spot'
                                 : 'Binance'}
@@ -6385,29 +6376,29 @@ export const ChartWorkspace = React.memo(
                 (chartSettings.statusLine.ohlcValues ||
                   chartSettings.statusLine.barChangeValues ||
                   chartSettings.statusLine.volume) && (
-                  <div className="inline-flex items-center gap-[7px] font-mono-num text-[11px] leading-[16px] text-[var(--text-main)]">
+                  <div className="inline-flex items-center gap-[8px] font-mono-num text-[10.5px] leading-[16px] text-[var(--text-main)]">
                     {chartSettings.statusLine.ohlcValues && (
                       <>
-                        <span>
-                          <span className="font-medium text-[var(--text-muted)] mr-0.5">O</span>
-                          <span ref={ohlcOpenElRef} />
+                        <span className="inline-flex items-center">
+                          <span className="font-normal text-[var(--text-muted)] mr-[3px]">O</span>
+                          <span ref={ohlcOpenElRef} className="font-medium inline-flex items-center" />
                         </span>
-                        <span>
-                          <span className="font-medium text-[var(--text-muted)] mr-0.5">H</span>
-                          <span ref={ohlcHighElRef} />
+                        <span className="inline-flex items-center">
+                          <span className="font-normal text-[var(--text-muted)] mr-[3px]">H</span>
+                          <span ref={ohlcHighElRef} className="font-medium inline-flex items-center" />
                         </span>
-                        <span>
-                          <span className="font-medium text-[var(--text-muted)] mr-0.5">L</span>
-                          <span ref={ohlcLowElRef} />
+                        <span className="inline-flex items-center">
+                          <span className="font-normal text-[var(--text-muted)] mr-[3px]">L</span>
+                          <span ref={ohlcLowElRef} className="font-medium inline-flex items-center" />
                         </span>
-                        <span>
-                          <span className="font-medium text-[var(--text-muted)] mr-0.5">C</span>
-                          <span ref={ohlcCloseElRef} />
+                        <span className="inline-flex items-center">
+                          <span className="font-normal text-[var(--text-muted)] mr-[3px]">C</span>
+                          <span ref={ohlcCloseElRef} className="font-medium inline-flex items-center" />
                         </span>
                       </>
                     )}
                     {chartSettings.statusLine.barChangeValues && (
-                      <span ref={ohlcDiffElRef} className="font-medium" />
+                      <span ref={ohlcDiffElRef} className="font-medium inline-flex items-center" />
                     )}
                     {chartSettings.statusLine.volume && (
                       <span className="text-[var(--text-muted)]">
@@ -8601,7 +8592,7 @@ export const ChartWorkspace = React.memo(
             badges={scaleBadges}
             scalesPlacement={chartSettings.scales.scalesPlacement}
             rightScaleWidth={rightScaleWidth}
-            scaleFontSize={chartSettings.canvas.scaleFontSize || 11}
+            scaleFontSize={chartSettings.canvas.scaleFontSize || 10}
           />
 
           {/* Hover-Only TradingView Alert Floating Pill (disappears immediately when mouse moves away) */}
@@ -8669,11 +8660,11 @@ export const ChartWorkspace = React.memo(
             } z-[15] pointer-events-none bg-[#131722] dark:bg-[#1e2638] text-white select-none rounded-none flex items-center overflow-hidden will-change-transform`}
             style={{
               visibility: 'hidden',
-              height: '19px',
-              width: `${Math.max(64, rightScaleWidth - 1)}px`,
-              paddingLeft: '7px',
+              height: '18px',
+              width: `${Math.max(62, rightScaleWidth - 1)}px`,
+              paddingLeft: '6px',
               paddingRight: '3px',
-              fontSize: `${chartSettings.canvas.scaleFontSize || 11}px`,
+              fontSize: `${chartSettings.canvas.scaleFontSize || 10}px`,
               fontFamily:
                 '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
               fontVariantNumeric: 'tabular-nums',
@@ -8682,7 +8673,7 @@ export const ChartWorkspace = React.memo(
           >
             <span
               ref={crosshairPriceTextElRef}
-              className="font-semibold leading-none whitespace-nowrap tracking-[-0.01em]"
+              className="font-medium leading-none whitespace-nowrap tracking-[-0.01em]"
             />
           </div>
 

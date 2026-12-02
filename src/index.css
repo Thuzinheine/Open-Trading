@@ -226,14 +226,101 @@ body,
   transform: scale(0.96);
 }
 
+/* OpenMarket Digital-Clock Vertical Odometer Digit Roll (.roll-slot & .roll-char) */
+.roll-slot {
+  display: inline-block;
+  position: relative;
+  height: 1.26em;
+  margin-block: -0.13em;
+  overflow: hidden;
+  text-align: center;
+  vertical-align: middle;
+  transition: width 160ms ease;
+}
+
+.roll-char {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  will-change: transform, opacity;
+}
+
+@keyframes rollIn-down {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes rollOut-down {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes rollIn-up {
+  0% {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes rollOut-up {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+
+.animate-roll-in-down {
+  animation: rollIn-down 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-roll-out-down {
+  animation: rollOut-down 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-roll-in-up {
+  animation: rollIn-up 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-roll-out-up {
+  animation: rollOut-up 210ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tv-animate-modal,
   .tv-animate-menu,
-  .tv-animate-tab {
+  .tv-animate-tab,
+  .animate-roll-in-down,
+  .animate-roll-out-down,
+  .animate-roll-in-up,
+  .animate-roll-out-up {
     animation: none !important;
   }
   .tv-press:active {
     transform: none;
   }
 }
+
 

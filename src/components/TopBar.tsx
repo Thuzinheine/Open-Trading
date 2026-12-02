@@ -14,6 +14,7 @@ import {
 import { ChartType, Timeframe, WatchlistItem } from '../types/trading';
 import { fmtPrice } from '../utils/binance';
 import { useTicker } from '../utils/tickerStore';
+import { CoinLogo, RollingNumber } from './CoinLogo';
 import {
   AlertClockSparkleIcon,
   CameraTvIcon,
@@ -28,7 +29,6 @@ import {
   RedoTvIcon,
   ReplayChevronsIcon,
   TvChevronDownIcon,
-  TwoCandlesPillIcon,
   UndoTvIcon,
 } from './TradingViewIcons';
 
@@ -93,6 +93,7 @@ const CHART_TYPES: { value: ChartType; label: string; icon: React.ReactNode }[] 
 
 export const TopBar: React.FC<TopBarProps> = React.memo(({
   currentSymbol,
+  symbolMeta,
   interval,
   onIntervalChange,
   onPrefetchInterval,
@@ -215,36 +216,42 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
         </button>
       </div>
 
-      {/* OpenMarket Crisp Symbol Search Trigger (.tb-symbol__name: 12px, weight 600) */}
+      {/* OpenMarket Crisp Symbol Search Trigger (.tb-symbol: bold BTCUSDT, no candle icon) */}
       <button
         type="button"
         onClick={onOpenSearch}
-        className="tv-press h-[26px] min-w-[110px] pl-2.5 pr-[3px] rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border)]/80 dark:border-white/[0.06] flex items-center justify-between gap-1.5 font-semibold text-[12px] text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer ml-0.5 mr-0.5"
+        className="tv-press h-[28px] px-2.5 rounded-[7px] bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border)]/80 dark:border-white/[0.06] inline-flex items-center gap-1.5 font-bold text-[12.5px] text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer ml-0.5 mr-1"
         title="Symbol Search (Ctrl+K)"
       >
-        <span className="font-mono-num tracking-[0.01em] truncate">{currentSymbol}</span>
-        <span className="w-[20px] h-[20px] rounded-full bg-[var(--bg-surface)] border border-[var(--border)]/50 inline-flex items-center justify-center text-[var(--text-main)] shrink-0">
-          <TwoCandlesPillIcon className="w-[14px] h-[14px]" />
-        </span>
+        <CoinLogo
+          symbol={currentSymbol}
+          color={symbolMeta?.color}
+          letter={symbolMeta?.letter}
+          size={17}
+        />
+        <span className="font-mono-num font-bold tracking-[0.01em] truncate">{currentSymbol}</span>
       </button>
 
-      {/* OpenMarket Top Bar Live Market Summary Strip (.tb-ms) */}
+      {/* OpenMarket Top Bar Live Market Summary Strip (.tb-ms: 16px bold price + 11px pill with digital clock roll) */}
       {liveTicker && (
         <div
           onClick={onOpenSearch}
           title={`${currentSymbol} Live Price & 24h Change`}
-          className="hidden xl:inline-flex items-center gap-1.5 h-[24px] px-2 mr-0.5 rounded-[5px] hover:bg-[var(--bg-hover)]/70 cursor-pointer font-mono-num text-[11.5px] shrink-0 transition-colors"
+          className="inline-flex items-center gap-2 h-[28px] px-1.5 mr-0.5 rounded-[7px] hover:bg-[var(--bg-hover)]/70 cursor-pointer font-mono-num shrink-0 transition-colors"
         >
-          <span className="font-semibold text-[var(--text-main)] tabular-nums">
-            {fmtPrice(liveTicker.last)}
+          <span className="text-[16px] font-bold leading-none tracking-[-0.01em] text-[var(--text-main)] tabular-nums inline-flex items-center">
+            <RollingNumber value={fmtPrice(liveTicker.last)} />
           </span>
           <span
-            className={`text-[11px] font-medium tabular-nums ${
-              isTickerUp ? 'text-[var(--up)]' : 'text-[var(--down)]'
+            className={`hidden sm:inline-flex items-center px-[7px] py-[2.5px] rounded-[5px] text-[11px] font-semibold leading-[1.15] tabular-nums ${
+              isTickerUp
+                ? 'bg-[#089981]/12 text-[#089981]'
+                : 'bg-[#f23645]/12 text-[#f23645]'
             }`}
           >
-            {isTickerUp ? '+' : '\u2212'}
-            {Math.abs(liveTicker.pct).toFixed(2)}%
+            <RollingNumber
+              value={`${isTickerUp ? '+' : '\u2212'}${Math.abs(liveTicker.pct).toFixed(2)}%`}
+            />
           </span>
         </div>
       )}

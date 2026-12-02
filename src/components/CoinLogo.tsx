@@ -362,6 +362,74 @@ export const FlagRibbon: React.FC<FlagRibbonProps> = ({
   );
 };
 
+export function getRollCharWidth(ch: string): string {
+  if (ch >= '0' && ch <= '9') return '0.6em';
+  if (ch === '.' || ch === ',') return '0.27em';
+  if (ch === '+' || ch === '-' || ch === '\u2212') return '0.54em';
+  if (ch === '%') return '0.76em';
+  if (ch === '(' || ch === ')') return '0.34em';
+  if (ch === ' ') return '0.3em';
+  return '0.66em';
+}
+
+const RollCharSlot: React.FC<{
+  ch: string;
+  colorClass?: string;
+}> = React.memo(({ ch, colorClass = '' }) => {
+  const prevRef = React.useRef(ch);
+  const outRef = React.useRef<{ ch: string; seq: number }>({ ch: '', seq: 0 });
+
+  if (prevRef.current !== ch) {
+    outRef.current = { ch: prevRef.current, seq: outRef.current.seq + 1 };
+    prevRef.current = ch;
+  }
+
+  const { ch: outCh, seq } = outRef.current;
+  const isPunct = ch === '.' || ch === ',' || ch === ' ';
+
+  return (
+    <span className={`roll-slot ${colorClass}`} style={{ width: getRollCharWidth(ch) }}>
+      {!isPunct && seq > 0 && outCh && (
+        <span
+          key={`out-${seq}`}
+          aria-hidden="true"
+          className="roll-char animate-roll-out-down pointer-events-none"
+        >
+          {outCh}
+        </span>
+      )}
+      <span
+        key={`in-${seq}`}
+        className={`roll-char ${!isPunct && seq > 0 ? 'animate-roll-in-down' : ''}`}
+      >
+        {ch}
+      </span>
+    </span>
+  );
+});
+
+export interface RollingNumberProps {
+  value: string;
+  className?: string;
+}
+
+export const RollingNumber: React.FC<RollingNumberProps> = React.memo(({ value, className = '' }) => {
+  if (!value || value === '-') {
+    return <span className={className}>-</span>;
+  }
+
+  const dotIdx = value.indexOf('.');
+  const anchor = dotIdx !== -1 ? dotIdx : value.length;
+
+  return (
+    <span className={`inline-flex items-center whitespace-nowrap ${className}`} aria-label={value}>
+      {Array.from(value).map((ch, idx) => (
+        <RollCharSlot key={idx - anchor} ch={ch} />
+      ))}
+    </span>
+  );
+});
+
 interface SplitPriceProps {
   formatted: string;
   prevFormatted?: string;
@@ -370,7 +438,7 @@ interface SplitPriceProps {
   highlightTail?: number;
 }
 
-export const SplitPrice: React.FC<SplitPriceProps> = ({
+export const SplitPrice: React.FC<SplitPriceProps> = React.memo(({
   formatted,
   prevFormatted,
   isUp,
@@ -383,7 +451,6 @@ export const SplitPrice: React.FC<SplitPriceProps> = ({
 
   let splitAt = -1;
 
-  // TradingView-style diff highlighting: color from the first changed digit onward
   if (prevFormatted && prevFormatted !== formatted && prevFormatted.length === formatted.length) {
     for (let i = 0; i < formatted.length; i++) {
       if (formatted[i] !== prevFormatted[i]) {
@@ -396,19 +463,100 @@ export const SplitPrice: React.FC<SplitPriceProps> = ({
   if (splitAt === -1) {
     const dotIdx = formatted.indexOf('.');
     if (dotIdx === -1) {
-      return <span className={className}>{formatted}</span>;
+      splitAt = formatted.length;
+    } else {
+      const decimals = formatted.slice(dotIdx + 1);
+      const tailLen = highlightTail ?? (decimals.length >= 3 ? 2 : 1);
+      splitAt = Math.max(dotIdx + 1, formatted.length - tailLen);
     }
-    const decimals = formatted.slice(dotIdx + 1);
-    const tailLen = highlightTail ?? (decimals.length >= 3 ? 2 : 1);
-    splitAt = Math.max(dotIdx + 1, formatted.length - tailLen);
   }
 
-  const head = formatted.slice(0, splitAt);
-  const tail = formatted.slice(splitAt);
+  const dotIdx = formatted.indexOf('.');
+  const anchor = dotIdx !== -1 ? dotIdx : formatted.length;
+  const tailColor = isUp ? 'text-[#089981]' : 'text-[#f23645]';
+
   return (
-    <span className={className}>
-      {head && <span>{head}</span>}
-      <span className={isUp ? 'text-[#089981]' : 'text-[#f23645]'}>{tail}</span>
+    <span className={`inline-flex items-center whitespace-nowrap ${className}`} aria-label={formatted}>
+      {Array.from(formatted).map((ch, idx) => (
+        <RollCharSlot
+          key={idx - anchor}
+          ch={ch}
+          colorClass={idx >= splitAt ? tailColor : ''}
+        />
+      ))}
     </span>
   );
-};
+});
+
+/**
+ * High-frequency imperative DOM updater for main chart OHLC values.
+ * Animates only the changed digit slots top-to-bottom like a digital clock without React re-renders.
+ */
+export function syncRollingDomText(
+  container: HTMLElement | null,
+  nextText: string,
+  color?: string,
+  animate = true
+): void {
+  if (!container) return;
+  if (color) {
+    container.style.color = color;
+  }
+  const prevText = container.getAttribute('data-roll-val') || '';
+  if (prevText === nextText) return;
+  container.setAttribute('data-roll-val', nextText);
+
+  if (!animate || !prevText || prevText.length !== nextText.length || container.children.length !== nextText.length) {
+    container.textContent = '';
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < nextText.length; i++) {
+      const ch = nextText[i];
+      const slot = document.createElement('span');
+      slot.className = 'roll-slot';
+      slot.style.width = getRollCharWidth(ch);
+      slot.setAttribute('data-ch', ch);
+
+      const charEl = document.createElement('span');
+      charEl.className = 'roll-char';
+      charEl.textContent = ch;
+      slot.appendChild(charEl);
+      frag.appendChild(slot);
+    }
+    container.appendChild(frag);
+    return;
+  }
+
+  for (let i = 0; i < nextText.length; i++) {
+    const ch = nextText[i];
+    const slot = container.children[i] as HTMLElement | undefined;
+    if (!slot) continue;
+    const oldCh = slot.getAttribute('data-ch') || '';
+    if (oldCh === ch) continue;
+
+    slot.setAttribute('data-ch', ch);
+    slot.style.width = getRollCharWidth(ch);
+
+    const isPunct = ch === '.' || ch === ',' || ch === ' ';
+    if (isPunct) {
+      slot.textContent = '';
+      const charEl = document.createElement('span');
+      charEl.className = 'roll-char';
+      charEl.textContent = ch;
+      slot.appendChild(charEl);
+      continue;
+    }
+
+    slot.textContent = '';
+    const outEl = document.createElement('span');
+    outEl.className = 'roll-char animate-roll-out-down pointer-events-none';
+    outEl.textContent = oldCh;
+
+    const inEl = document.createElement('span');
+    inEl.className = 'roll-char animate-roll-in-down';
+    inEl.textContent = ch;
+
+    slot.appendChild(outEl);
+    slot.appendChild(inEl);
+  }
+}
+

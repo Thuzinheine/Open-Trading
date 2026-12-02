@@ -8,6 +8,7 @@ import {
 } from '../TradingViewIcons';
 import { fmtPrice } from '../../utils/binance';
 import { useTicker } from '../../utils/tickerStore';
+import { RollingNumber } from '../CoinLogo';
 
 export interface ScaleBadgeItem {
   id: string;
@@ -26,7 +27,7 @@ export const ScaleBadgesLayer: React.FC<{
   scaleFontSize: number;
 }> = React.memo(({ badges, scalesPlacement, rightScaleWidth, scaleFontSize }) => {
   if (!badges.length) return null;
-  const widthPx = `${Math.max(64, rightScaleWidth - 1)}px`;
+  const widthPx = `${Math.max(62, rightScaleWidth - 1)}px`;
   const sideClass = scalesPlacement === 'left' ? 'left-0' : 'right-0';
 
   return (
@@ -40,20 +41,20 @@ export const ScaleBadgesLayer: React.FC<{
             height: `${badge.height}px`,
             width: widthPx,
             backgroundColor: badge.bgColor,
-            paddingLeft: '7px',
+            paddingLeft: '6px',
             paddingRight: '3px',
-            fontSize: `${scaleFontSize || 11}px`,
+            fontSize: `${scaleFontSize || 10}px`,
             fontFamily:
               '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
             fontVariantNumeric: 'tabular-nums',
             fontFeatureSettings: '"tnum" 1, "lnum" 1, "zero" 0',
           }}
         >
-          <span className="font-semibold leading-[14px] whitespace-nowrap tracking-[-0.01em]">
+          <span className="font-medium leading-[13px] whitespace-nowrap tracking-[-0.01em]">
             {badge.text}
           </span>
           {badge.subText && (
-            <span className="font-medium leading-[14px] whitespace-nowrap tracking-[-0.01em] opacity-95">
+            <span className="font-normal leading-[12px] whitespace-nowrap tracking-[-0.01em] opacity-95">
               {badge.subText}
             </span>
           )}
@@ -69,15 +70,17 @@ export const ChartStatusTickerDelta: React.FC<{
 }> = React.memo(({ symbol, visible }) => {
   const ticker = useTicker(symbol);
   if (!visible || !ticker) return null;
+  const signChg = ticker.chg >= 0 ? '+' : '\u2212';
+  const signPct = ticker.pct >= 0 ? '+' : '\u2212';
   return (
     <span
-      className={`font-mono-num text-[11px] font-medium ${
+      className={`font-mono-num text-[10.5px] font-medium inline-flex items-center ${
         ticker.pct >= 0 ? 'text-[var(--up)]' : 'text-[var(--down)]'
       }`}
     >
-      {ticker.chg >= 0 ? '+' : '\u2212'}
-      {fmtPrice(Math.abs(ticker.chg))} ({ticker.pct >= 0 ? '+' : '\u2212'}
-      {Math.abs(ticker.pct).toFixed(2)}%)
+      <RollingNumber
+        value={`${signChg}${fmtPrice(Math.abs(ticker.chg))} (${signPct}${Math.abs(ticker.pct).toFixed(2)}%)`}
+      />
     </span>
   );
 });
