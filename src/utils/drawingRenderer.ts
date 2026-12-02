@@ -211,13 +211,15 @@ function drawRoundedRect(
 }
 
 const TV_FONT_STACK =
-  '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+  '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const TV_MONO_STACK =
+  '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
 
 function drawPriceTag(ctx: CanvasRenderingContext2D, x: number, y: number, price: number, color: string) {
   const lbl = fmtPrice(price);
   ctx.save();
   ctx.setLineDash([]);
-  ctx.font = `400 10.5px ${TV_FONT_STACK}`;
+  ctx.font = `500 10.5px ${TV_MONO_STACK}`;
   const tw = ctx.measureText(lbl).width + 10;
   ctx.fillStyle = color;
   drawRoundedRect(ctx, Math.round(x - tw / 2), Math.round(y - 21), Math.round(tw), 17, 3);
@@ -402,7 +404,7 @@ function drawLineText(ctx: CanvasRenderingContext2D, s: DrawingObject, a: Screen
   ctx.setLineDash([]);
   ctx.translate(ax, ay);
   ctx.rotate(angle);
-  ctx.font = `${italic}${weight} ${fontSize}px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif`;
+  ctx.font = `${italic}${weight} ${fontSize}px ${TV_FONT_STACK}`;
   ctx.fillStyle = textColor;
   ctx.textAlign = alignH === 'left' ? 'left' : alignH === 'right' ? 'right' : 'center';
 
@@ -445,7 +447,7 @@ function drawBoxText(
 
   ctx.save();
   ctx.setLineDash([]);
-  ctx.font = `${italic}${weight} ${fontSize}px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif`;
+  ctx.font = `${italic}${weight} ${fontSize}px ${TV_FONT_STACK}`;
   ctx.fillStyle = textColor;
   ctx.textAlign = alignH === 'left' ? 'left' : alignH === 'right' ? 'right' : 'center';
 

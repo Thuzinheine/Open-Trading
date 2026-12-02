@@ -1582,7 +1582,7 @@ export const ChartWorkspace = React.memo(
                 { y: pb.y, price: axisTarget.p2.price },
               ];
               ctx.font =
-                '500 11px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+                '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
 
@@ -1642,7 +1642,7 @@ export const ChartWorkspace = React.memo(
               };
 
               ctx.font =
-                '500 11px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+                '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
 
@@ -1698,7 +1698,7 @@ export const ChartWorkspace = React.memo(
 
             ctx.save();
             ctx.font =
-              '500 11px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+              '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
             const tw = ctx.measureText(label).width;
             const padX = 7;
             const pillW = Math.ceil(tw + padX * 2);
@@ -1761,7 +1761,7 @@ export const ChartWorkspace = React.memo(
 
               ctx.save();
               ctx.font =
-                '500 11px -apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
+                '500 11px "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
               const tw = ctx.measureText(label).width;
               const pillW = Math.ceil(tw + 14);
               const pillH = 20;
@@ -2198,13 +2198,13 @@ export const ChartWorkspace = React.memo(
       const chart = createChart(chartContainerRef.current, {
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
-          textColor: isDarkMode ? '#d1d4dc' : '#131722',
-          fontFamily: '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif',
+          textColor: isDarkMode ? '#d6dce8' : '#131722',
+          fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: 11,
         },
         grid: {
-          vertLines: { color: isDarkMode ? '#1e222d' : '#f0f3fa' },
-          horzLines: { color: isDarkMode ? '#1e222d' : '#f0f3fa' },
+          vertLines: { color: isDarkMode ? '#131823' : '#f1f5f9' },
+          horzLines: { color: isDarkMode ? '#131823' : '#f1f5f9' },
         },
         crosshair: {
           mode: CrosshairMode.Normal,
@@ -2212,7 +2212,7 @@ export const ChartWorkspace = React.memo(
           horzLine: { color: '#9598a1', style: LineStyle.Dashed, labelVisible: false },
         },
         rightPriceScale: {
-          borderColor: isDarkMode ? '#2a2e39' : '#e0e3eb',
+          borderColor: isDarkMode ? '#1e2433' : '#e2e8f0',
           mode: PriceScaleMode.Logarithmic,
           autoScale: true,
           minimumWidth: 66,
@@ -2770,16 +2770,16 @@ export const ChartWorkspace = React.memo(
       const rsiChart = createChart(rsiContainerRef.current, {
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
-          textColor: isDarkMode ? '#d1d4dc' : '#131722',
-          fontFamily: '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif',
+          textColor: isDarkMode ? '#d6dce8' : '#131722',
+          fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: 10,
         },
         grid: {
-          vertLines: { color: isDarkMode ? '#1e222d' : '#f0f3fa' },
-          horzLines: { color: isDarkMode ? '#1e222d' : '#f0f3fa' },
+          vertLines: { color: isDarkMode ? '#131823' : '#f1f5f9' },
+          horzLines: { color: isDarkMode ? '#131823' : '#f1f5f9' },
         },
         rightPriceScale: {
-          borderColor: isDarkMode ? '#2a2e39' : '#e0e3eb',
+          borderColor: isDarkMode ? '#1e2433' : '#e2e8f0',
           scaleMargins: { top: 0.12, bottom: 0.12 },
         },
         timeScale: {
@@ -2853,12 +2853,12 @@ export const ChartWorkspace = React.memo(
       if (!chart || !cs || !ls || !as) return;
 
       const { canvas: cv, scales: sc, symbol: symCfg } = chartSettings;
-      const bg1 = cv.backgroundColor || (isDarkMode ? '#131722' : '#ffffff');
-      const bg2 = cv.backgroundColor2 || (isDarkMode ? '#1e222d' : '#f0f3fa');
-      const vGridCol = cv.vertGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa');
-      const hGridCol = cv.horzGridColor || (isDarkMode ? '#1e222d' : '#f0f3fa');
-      const txtCol = cv.scaleTextColor || (isDarkMode ? '#d1d4dc' : '#131722');
-      const borderCol = cv.scaleLineColor || (isDarkMode ? '#2a2e39' : '#e0e3eb');
+      const bg1 = cv.backgroundColor || (isDarkMode ? '#090b10' : '#ffffff');
+      const bg2 = cv.backgroundColor2 || (isDarkMode ? '#131823' : '#f1f5f9');
+      const vGridCol = cv.vertGridColor || (isDarkMode ? '#131823' : '#f1f5f9');
+      const hGridCol = cv.horzGridColor || (isDarkMode ? '#131823' : '#f1f5f9');
+      const txtCol = cv.scaleTextColor || (isDarkMode ? '#d6dce8' : '#131722');
+      const borderCol = cv.scaleLineColor || (isDarkMode ? '#1e2433' : '#e2e8f0');
 
       const chStyle =
         cv.crosshairStyle === 'solid'
@@ -2942,7 +2942,7 @@ export const ChartWorkspace = React.memo(
         layout: {
           background: { type: ColorType.Solid, color: 'transparent' },
           textColor: txtCol,
-          fontFamily: '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif',
+          fontFamily: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
           fontSize: cv.scaleFontSize || 11,
         },
         grid: {
@@ -4331,13 +4331,13 @@ export const ChartWorkspace = React.memo(
         if (!ctx) return null;
 
         const TV_SNAP_FONT =
-          '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif';
-        const frameBg = isDarkMode ? '#131722' : '#ffffff';
-        const frameText = isDarkMode ? '#d1d4dc' : '#131722';
-        const frameMuted = isDarkMode ? '#868993' : '#787b86';
-        const frameBorder = isDarkMode ? '#2a2e39' : '#e0e3eb';
+          '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        const frameBg = isDarkMode ? '#090b10' : '#ffffff';
+        const frameText = isDarkMode ? '#e6eaf2' : '#131722';
+        const frameMuted = isDarkMode ? '#8b94a7' : '#64748b';
+        const frameBorder = isDarkMode ? '#1e2433' : '#e2e8f0';
 
-        // 1. Outer TradingView snapshot margin background
+        // 1. Outer snapshot margin background
         ctx.save();
         ctx.scale(scaleX, scaleY);
         ctx.fillStyle = frameBg;
@@ -4370,7 +4370,7 @@ export const ChartWorkspace = React.memo(
           grad.addColorStop(0, bg1);
           grad.addColorStop(
             1,
-            chartSettings.canvas.backgroundColor2 || (isDarkMode ? '#1e222d' : '#f0f3fa')
+            chartSettings.canvas.backgroundColor2 || (isDarkMode ? '#131823' : '#f1f5f9')
           );
           ctx.fillStyle = grad;
         } else {
@@ -6201,8 +6201,8 @@ export const ChartWorkspace = React.memo(
 
     const chartBgStyle = useMemo<React.CSSProperties>(() => {
       const cv = chartSettings.canvas;
-      const bg1 = cv.backgroundColor || (isDarkMode ? '#131722' : '#ffffff');
-      const bg2 = cv.backgroundColor2 || (isDarkMode ? '#1e222d' : '#f0f3fa');
+      const bg1 = cv.backgroundColor || (isDarkMode ? '#090b10' : '#ffffff');
+      const bg2 = cv.backgroundColor2 || (isDarkMode ? '#131823' : '#f1f5f9');
       if (cv.backgroundType === 'gradient') {
         return { background: `linear-gradient(180deg, ${bg1} 0%, ${bg2} 100%)` };
       }
@@ -6260,19 +6260,19 @@ export const ChartWorkspace = React.memo(
             </div>
           )}
 
-          {/* Chart Legend (Exact TradingView Status Line: zero idle gap, bordered hover card with Flag & More, rectangular Open badge, 13px OHLC) */}
+          {/* OpenMarket Hybrid Chart Legend & Status Line */}
           <div
-            className={`absolute top-[6px] ${
+            className={`absolute top-[7px] ${
               chartSettings.scales.scalesPlacement === 'left' ? 'left-16' : 'left-[10px]'
             } z-10 pointer-events-none flex flex-col items-start gap-[3px] max-w-[calc(100%-96px)]`}
           >
-            <div className="pointer-events-none inline-flex items-center flex-wrap gap-x-[6px] gap-y-0.5">
+            <div className="pointer-events-none inline-flex items-center flex-wrap gap-x-[8px] gap-y-0.5">
               {(chartSettings.statusLine.logo || chartSettings.statusLine.title) && (
                 <div
                   data-ui-overlay="true"
-                  className="pointer-events-auto group/title inline-flex items-center h-[26px] pl-[4px] pr-[4px] -ml-[4px] rounded-[6px] border border-transparent hover:border-[var(--border-control)] hover:bg-[var(--bg-surface)] transition-colors"
+                  className="pointer-events-auto group/title inline-flex items-center h-[26px] pl-[4px] pr-[4px] -ml-[4px] rounded-[6px] border border-transparent hover:border-[var(--border-control)] hover:bg-[var(--bg-surface)] dark:hover:bg-[var(--bg-elevated)] transition-colors"
                 >
-                  <span className="font-normal text-[16px] leading-[22px] text-[var(--text-main)] inline-flex items-center gap-[6px]">
+                  <span className="font-condensed font-semibold text-[16.5px] leading-[22px] text-[var(--text-main)] inline-flex items-center gap-[6px]">
                     {chartSettings.statusLine.logo && (
                       <CoinLogo
                         symbol={symbol}
@@ -6292,7 +6292,7 @@ export const ChartWorkspace = React.memo(
                     )}
                   </span>
 
-                  {/* Hover-only Flag & More (...) inside the bordered title card — zero layout width when idle */}
+                  {/* Hover-only Flag & More (...) inside the bordered title card */}
                   <span className="hidden group-hover/title:inline-flex items-center gap-[2px] ml-[6px]">
                     {onToggleSymbolFlag && (
                       <button
@@ -6322,92 +6322,80 @@ export const ChartWorkspace = React.memo(
               )}
 
               {chartSettings.statusLine.openMarketStatus && (
-                <div className="pointer-events-none inline-flex items-center gap-[2px] rounded-full overflow-hidden select-none">
+                <span
+                  title={
+                    isReplayMode
+                      ? 'Bar Replay Mode'
+                      : wsStatus === 'live'
+                      ? 'Binance Real-Time WebSocket Connected'
+                      : wsStatus === 'connecting'
+                      ? 'Connecting to Binance Stream...'
+                      : 'Stream Disconnected'
+                  }
+                  className={`pointer-events-none inline-flex items-center gap-1.5 h-[19px] px-2 rounded-full text-[10.5px] font-mono-num font-semibold tracking-[0.04em] uppercase select-none border ${
+                    isReplayMode
+                      ? 'bg-[var(--amber)]/12 border-[var(--amber)]/25 text-[var(--amber)]'
+                      : wsStatus === 'live'
+                      ? 'bg-[#089981]/12 border-[#089981]/25 text-[#057a67] dark:text-[#10b981]'
+                      : wsStatus === 'connecting'
+                      ? 'bg-[var(--amber)]/12 border-[var(--amber)]/25 text-[var(--amber)]'
+                      : 'bg-[var(--down)]/12 border-[var(--down)]/25 text-[var(--down)]'
+                  }`}
+                >
                   <span
-                    className={`inline-flex items-center h-[18px] pl-[2px] pr-[6px] rounded-[2px] text-[12px] leading-[16px] font-normal whitespace-nowrap ${
+                    className={`w-[5.5px] h-[5.5px] rounded-full ${
                       isReplayMode
-                        ? 'bg-[var(--amber)]/15 text-[var(--amber)]'
+                        ? 'bg-[var(--amber)]'
                         : wsStatus === 'live'
-                        ? 'bg-[#089981]/14 text-[#056656] dark:text-[#22ab94]'
+                        ? 'bg-[#10b981] animate-live-pulse'
                         : wsStatus === 'connecting'
-                        ? 'bg-[var(--amber)]/15 text-[var(--amber)]'
-                        : 'bg-[var(--down)]/15 text-[var(--down)]'
+                        ? 'bg-[var(--amber)] animate-live-pulse'
+                        : 'bg-[var(--down)]'
                     }`}
-                  >
-                    <svg
-                      viewBox="0 0 18 18"
-                      className="w-[18px] h-[18px] shrink-0"
-                      aria-hidden="true"
-                    >
-                      <path fill="currentColor" d="M9 5a4 4 0 1 1 0 8 4 4 0 0 1 0-8" />
-                    </svg>
-                    <span className="ml-[2px]">
-                      {isReplayMode
-                        ? 'Replay'
-                        : wsStatus === 'live'
-                        ? 'Open'
-                        : wsStatus === 'connecting'
-                        ? 'Connecting'
-                        : 'Offline'}
-                    </span>
+                  />
+                  <span>
+                    {isReplayMode
+                      ? 'Replay'
+                      : wsStatus === 'live'
+                      ? 'Live'
+                      : wsStatus === 'connecting'
+                      ? 'Syncing'
+                      : 'Offline'}
                   </span>
-
-                  <button
-                    type="button"
-                    data-ui-overlay="true"
-                    onClick={() => onOpenChartSettings('symbol')}
-                    title="Indicative data — Get real-time market data"
-                    className="pointer-events-auto group/rt inline-flex items-center h-[18px] pl-[2px] pr-0 rounded-[2px] bg-[#c2185b]/12 dark:bg-[#e91e63]/20 text-[#b71c5c] dark:text-[#f48fb1] text-[12px] leading-[16px] font-normal whitespace-nowrap cursor-pointer"
-                  >
-                    <svg
-                      viewBox="0 0 18 18"
-                      className="w-[18px] h-[18px] shrink-0"
-                      aria-hidden="true"
-                    >
-                      <path
-                        fill="currentColor"
-                        d="M14 9.78q-.7 2.77-2.57 2.77-.9 0-2.5-.5a9 9 0 0 0-2.26-.53q-.95 0-1.45 1.03H4q.2-1.15.88-1.96t1.59-.81q.96 0 2.6.52 1.64.5 2.3.51 1.1 0 1.45-1.03zm0-4.43q-.7 2.78-2.57 2.78-.9 0-2.5-.51a9 9 0 0 0-2.26-.52q-.95 0-1.45 1.03H4q.2-1.15.88-1.96t1.59-.82q.96 0 2.6.53a9 9 0 0 0 2.3.5q1.1 0 1.45-1.03z"
-                      />
-                    </svg>
-                    <span className="ml-[2px]">Indicative data</span>
-                    <span className="ml-[6px] h-[18px] px-[6px] rounded-full bg-[#b71c5c] group-hover/rt:bg-[#9c154d] text-white text-[12px] leading-[16px] font-normal inline-flex items-center transition-colors">
-                      Get real-time
-                    </span>
-                  </button>
-                </div>
+                </span>
               )}
 
               {hasBars &&
                 (chartSettings.statusLine.ohlcValues ||
                   chartSettings.statusLine.barChangeValues ||
                   chartSettings.statusLine.volume) && (
-                  <div className="inline-flex items-center gap-[6px] font-mono-num text-[13px] leading-[18px] text-[var(--text-main)]">
+                  <div className="inline-flex items-center gap-[8px] font-mono-num text-[12px] leading-[18px] text-[var(--text-main)]">
                     {chartSettings.statusLine.ohlcValues && (
                       <>
                         <span>
-                          <span className="font-normal">O</span>
+                          <span className="font-medium text-[var(--text-muted)] mr-0.5">O</span>
                           <span ref={ohlcOpenElRef} />
                         </span>
                         <span>
-                          <span className="font-normal">H</span>
+                          <span className="font-medium text-[var(--text-muted)] mr-0.5">H</span>
                           <span ref={ohlcHighElRef} />
                         </span>
                         <span>
-                          <span className="font-normal">L</span>
+                          <span className="font-medium text-[var(--text-muted)] mr-0.5">L</span>
                           <span ref={ohlcLowElRef} />
                         </span>
                         <span>
-                          <span className="font-normal">C</span>
+                          <span className="font-medium text-[var(--text-muted)] mr-0.5">C</span>
                           <span ref={ohlcCloseElRef} />
                         </span>
                       </>
                     )}
                     {chartSettings.statusLine.barChangeValues && (
-                      <span ref={ohlcDiffElRef} className="font-normal" />
+                      <span ref={ohlcDiffElRef} className="font-medium" />
                     )}
                     {chartSettings.statusLine.volume && (
                       <span className="text-[var(--text-muted)]">
-                        Vol <b ref={ohlcVolElRef} className="font-normal text-[var(--text-main)]" />
+                        Vol <b ref={ohlcVolElRef} className="font-medium text-[var(--text-main)]" />
                       </span>
                     )}
                   </div>
@@ -7639,7 +7627,7 @@ export const ChartWorkspace = React.memo(
                   data-ui-overlay="true"
                   onContextMenu={(e) => e.preventDefault()}
                   style={{ left: `${leftPos}px`, top: `${topPos}px`, width: `${menuW}px` }}
-                  className="absolute z-50 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl py-1.5 text-[13px] text-[var(--text-main)] select-none"
+                  className="tv-animate-menu absolute z-50 bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_30px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)] py-1.5 text-[13px] text-[var(--text-main)] select-none"
                 >
                   {/* 1. Add alert on <drawing>... */}
                   <button
@@ -8023,7 +8011,7 @@ export const ChartWorkspace = React.memo(
                   data-ui-overlay="true"
                   onContextMenu={(e) => e.preventDefault()}
                   style={{ left: `${leftPos}px`, top: `${topPos}px`, width: `${menuW}px` }}
-                  className="tv-animate-menu absolute z-50 max-h-[calc(100%-40px)] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_8px_28px_rgba(0,0,0,0.2)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.55)] py-1.5 text-[13px] text-[var(--text-main)] select-none"
+                  className="tv-animate-menu absolute z-50 max-h-[calc(100%-40px)] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_30px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)] py-1.5 text-[13px] text-[var(--text-main)] select-none"
                 >
                   {/* 1. Reset chart view */}
                   <button
@@ -8662,7 +8650,7 @@ export const ChartWorkspace = React.memo(
             ref={crosshairTagElRef}
             className={`absolute top-0 ${
               chartSettings.scales.scalesPlacement === 'left' ? 'left-0' : 'right-0'
-            } z-[15] pointer-events-none bg-[#131722] dark:bg-[#2a2e39] text-white select-none rounded-none flex items-center overflow-hidden will-change-transform`}
+            } z-[15] pointer-events-none bg-[#131722] dark:bg-[#1e2638] text-white select-none rounded-none flex items-center overflow-hidden will-change-transform`}
             style={{
               visibility: 'hidden',
               height: '19px',
@@ -8671,7 +8659,7 @@ export const ChartWorkspace = React.memo(
               paddingRight: '3px',
               fontSize: `${chartSettings.canvas.scaleFontSize || 11}px`,
               fontFamily:
-                '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif',
+                '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
               fontVariantNumeric: 'tabular-nums',
             }}
           >
@@ -9016,9 +9004,9 @@ export const ChartWorkspace = React.memo(
             {scaleMenuOpen && (
               <div
                 onMouseLeave={() => setScaleSubmenu('none')}
-                className={`absolute ${
+                className={`tv-animate-menu absolute ${
                   chartSettings.scales.scalesPlacement === 'left' ? 'left-1' : 'right-1'
-                } bottom-[30px] w-[240px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-[6px] shadow-[0_2px_12px_rgba(0,0,0,0.18)] py-[6px] z-50 text-[14px] leading-[20px] font-normal text-[var(--text-main)] select-none`}
+                } bottom-[30px] w-[240px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.58)] py-[6px] z-50 text-[13.5px] leading-[20px] font-normal text-[var(--text-main)] select-none`}
               >
                 {/* Group 1: Auto, Lock ratio, Scale price chart only, Invert */}
                 <button
@@ -9471,8 +9459,8 @@ export const ChartWorkspace = React.memo(
           </div>
         )}
 
-        {/* Bottom Date Range & UTC Clock Strip (Exact TradingView 39px Bar, 14px Typography) */}
-        <div className="h-[39px] border-t border-[var(--border)] bg-[var(--bg-surface)] flex items-center justify-between px-2.5 text-[14px] shrink-0 select-none relative">
+        {/* Bottom Date Range & UTC Clock Strip */}
+        <div className="h-[38px] border-t border-[var(--border)] bg-[var(--bg-surface)] flex items-center justify-between px-2.5 text-[13px] shrink-0 select-none relative">
           <div className="flex items-center gap-0.5">
             {(
               [
@@ -9516,10 +9504,10 @@ export const ChartWorkspace = React.memo(
                   const targetBars = Math.max(12, Math.round((spanDays * 86400) / barSec));
                   applyZoomRange(targetBars);
                 }}
-                className={`h-[28px] px-[6px] rounded-[4px] text-[14px] transition-colors cursor-pointer ${
+                className={`tv-press h-[26px] px-[7px] rounded-[6px] font-mono-num text-[12.5px] transition-colors cursor-pointer ${
                   activeDateRange === rng.id
-                    ? 'bg-[var(--bg-active)] text-[var(--accent)] font-normal'
-                    : 'text-[var(--text-main)] font-normal hover:bg-[var(--bg-hover)]'
+                    ? 'bg-[var(--bg-active-blue)] text-[var(--accent)] font-semibold'
+                    : 'text-[var(--text-main)]/85 font-medium hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
                 {rng.id}

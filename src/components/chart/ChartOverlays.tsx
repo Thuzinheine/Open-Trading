@@ -44,7 +44,7 @@ export const ScaleBadgesLayer: React.FC<{
             paddingRight: '3px',
             fontSize: `${scaleFontSize || 11}px`,
             fontFamily:
-              '-apple-system, BlinkMacSystemFont, "Trebuchet MS", Roboto, Ubuntu, sans-serif',
+              '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
             fontVariantNumeric: 'tabular-nums',
           }}
         >
@@ -156,7 +156,7 @@ export const ChartBottomNav: React.FC<{
             onClick={onZoomOut}
             title="Zoom out"
             aria-label="Zoom out"
-            className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+            className="tv-press w-[24px] h-[24px] rounded-[6px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border)] dark:border-white/[0.08] shadow-[0_2px_6px_rgba(15,23,42,0.12)] inline-flex items-center justify-center cursor-pointer"
           >
             <NavZoomOutIcon className="w-[16px] h-[16px]" />
           </button>
@@ -165,7 +165,7 @@ export const ChartBottomNav: React.FC<{
             onClick={onZoomIn}
             title="Zoom in"
             aria-label="Zoom in"
-            className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+            className="tv-press w-[24px] h-[24px] rounded-[6px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border)] dark:border-white/[0.08] shadow-[0_2px_6px_rgba(15,23,42,0.12)] inline-flex items-center justify-center cursor-pointer"
           >
             <NavZoomInIcon className="w-[16px] h-[16px]" />
           </button>
@@ -177,7 +177,7 @@ export const ChartBottomNav: React.FC<{
             onClick={onScrollLeft}
             title="Scroll to the left"
             aria-label="Scroll to the left"
-            className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+            className="tv-press w-[24px] h-[24px] rounded-[6px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border)] dark:border-white/[0.08] shadow-[0_2px_6px_rgba(15,23,42,0.12)] inline-flex items-center justify-center cursor-pointer"
           >
             <NavScrollChevronIcon className="w-[16px] h-[16px] rotate-180" />
           </button>
@@ -186,7 +186,7 @@ export const ChartBottomNav: React.FC<{
             onClick={onScrollRight}
             title="Scroll to the right"
             aria-label="Scroll to the right"
-            className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+            className="tv-press w-[24px] h-[24px] rounded-[6px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border)] dark:border-white/[0.08] shadow-[0_2px_6px_rgba(15,23,42,0.12)] inline-flex items-center justify-center cursor-pointer"
           >
             <NavScrollChevronIcon className="w-[16px] h-[16px]" />
           </button>
@@ -197,7 +197,7 @@ export const ChartBottomNav: React.FC<{
           onClick={onResetView}
           title="Reset chart view (Alt + R)"
           aria-label="Reset chart view (Alt + R)"
-          className="w-[24px] h-[24px] rounded-[4px] bg-[var(--bg-surface)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] shadow-[0_2px_4px_rgba(0,0,0,0.2)] dark:border dark:border-white/10 inline-flex items-center justify-center cursor-pointer transition-colors"
+          className="tv-press w-[24px] h-[24px] rounded-[6px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] text-[var(--text-main)] border border-[var(--border)] dark:border-white/[0.08] shadow-[0_2px_6px_rgba(15,23,42,0.12)] inline-flex items-center justify-center cursor-pointer"
         >
           <NavResetViewIcon className="w-[16px] h-[16px]" />
         </button>
@@ -231,7 +231,7 @@ export const ChartReplayBar: React.FC<{
     return (
       <div
         data-ui-overlay="true"
-        className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-xl px-3 py-2 flex items-center gap-2.5 text-xs"
+        className="tv-animate-menu absolute bottom-4 left-1/2 -translate-x-1/2 z-20 bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_12px_32px_rgba(15,23,42,0.16)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] px-3 py-2 flex items-center gap-2.5 text-xs"
       >
         <div className="flex items-center gap-1 text-[var(--accent)] font-bold">
           <Rewind className="w-3.5 h-3.5" />

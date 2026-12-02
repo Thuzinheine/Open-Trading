@@ -2317,7 +2317,8 @@ export default function App() {
     [handleOpenChartSettings]
   );
   const handleOpenSidebarSettings = useCallback(
-    (tab?: 'symbol' | 'events') => handleOpenChartSettings(tab || 'symbol'),
+    (tab?: 'symbol' | 'alerts' | 'events') =>
+      handleOpenChartSettings(tab === 'events' ? 'alerts' : tab || 'symbol'),
     [handleOpenChartSettings]
   );
   const handleToggleTheme = useCallback(() => setIsDarkMode((d) => !d), []);
@@ -2393,7 +2394,7 @@ export default function App() {
   const handleCloseSearch = useCallback(() => setSearchOpen(false), []);
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col gap-[4px] bg-[var(--bg-gutter)] text-[var(--text-main)]">
+    <div className="h-screen w-screen overflow-hidden flex flex-col gap-0 bg-[var(--bg-app)] text-[var(--text-main)]">
       {/* Top Toolbar */}
       <TopBar
         currentSymbol={currentSymbol}
@@ -2425,9 +2426,9 @@ export default function App() {
         onToggleTheme={handleToggleTheme}
       />
 
-      {/* Main Workspace Row (Exact 4px TradingView Gutters + Crisp Panels) */}
-      <div className="flex-1 flex gap-[4px] min-h-0">
-        {/* Left Drawing Toolbox (TradingView Style with Flyout Menus) */}
+      {/* Main Workspace Row (OpenMarket 1px Hairline Dividers + Crisp Panels) */}
+      <div className="flex-1 flex gap-0 min-h-0">
+        {/* Left Drawing Toolbox */}
         <LeftToolbar
           activeTool={activeTool}
           onSelectTool={setActiveTool}
@@ -2452,7 +2453,7 @@ export default function App() {
         />
 
         {/* Center Chart + Bottom Paper Trade Drawer */}
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 rounded-[4px] overflow-hidden bg-[var(--bg-app)]">
+        <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-[var(--bg-app)]">
           <ChartWorkspace
             ref={chartWorkspaceRef}
             symbol={chartDataMeta.sym}
@@ -2649,7 +2650,7 @@ export default function App() {
           {toasts.map((t) => (
             <div
               key={t.id}
-              className="pointer-events-auto bg-[var(--bg-surface)] border border-[var(--border)] rounded-md shadow-xl px-3 py-2.5 flex items-start gap-2.5 text-xs"
+              className="tv-animate-menu pointer-events-auto bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_12px_32px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] px-3.5 py-2.5 flex items-start gap-2.5 text-xs"
             >
               {t.tone === 'success' ? (
                 <CheckCircle2 className="w-4 h-4 text-[var(--up)] shrink-0 mt-0.5" />

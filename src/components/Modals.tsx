@@ -78,11 +78,11 @@ export const SymbolSearchModal: React.FC<SymbolSearchModalProps> = React.memo(({
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-start justify-center pt-16 px-4"
+      className="fixed inset-0 bg-black/45 backdrop-blur-[2px] z-50 flex items-start justify-center pt-16 px-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[560px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl overflow-hidden"
+        className="tv-animate-modal w-full max-w-[560px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[12px] shadow-[0_16px_48px_rgba(15,23,42,0.2)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.65)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-3 border-b border-[var(--border)] flex items-center gap-3">
@@ -211,11 +211,11 @@ export const IndicatorsModal: React.FC<IndicatorsModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4"
+      className="fixed inset-0 bg-black/45 backdrop-blur-[2px] z-50 flex items-center justify-center px-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[480px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl overflow-hidden"
+        className="tv-animate-modal w-full max-w-[480px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[12px] shadow-[0_16px_48px_rgba(15,23,42,0.2)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.65)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">
@@ -462,11 +462,11 @@ export const CreateAlertModal: React.FC<CreateAlertModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center px-4"
+      className="fixed inset-0 bg-black/45 backdrop-blur-[2px] z-50 flex items-center justify-center px-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[400px] bg-[var(--bg-surface)] border border-[var(--border)] rounded-lg shadow-2xl overflow-hidden"
+        className="tv-animate-modal w-full max-w-[400px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[12px] shadow-[0_16px_48px_rgba(15,23,42,0.2)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.65)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-4 py-3 border-b border-[var(--border)] flex items-center justify-between">

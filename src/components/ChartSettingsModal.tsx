@@ -8,7 +8,6 @@ import {
   Pencil,
   TrendingUp,
   AlarmClock,
-  Calendar,
   ChevronDown,
   Trash2,
   Volume2,
@@ -46,7 +45,6 @@ const NAV_TABS: { id: ChartSettingsTab; label: string; icon: React.ReactNode }[]
   { id: 'canvas', label: 'Canvas', icon: <Pencil className="w-[17px] h-[17px]" strokeWidth={1.6} /> },
   { id: 'trading', label: 'Trading', icon: <TrendingUp className="w-[17px] h-[17px]" strokeWidth={1.6} /> },
   { id: 'alerts', label: 'Alerts', icon: <AlarmClock className="w-[17px] h-[17px]" strokeWidth={1.6} /> },
-  { id: 'events', label: 'Events', icon: <Calendar className="w-[17px] h-[17px]" strokeWidth={1.6} /> },
 ];
 
 // Exact 4x4 checkerboard inside a 24x24px inner swatch box (12px repeating conic period = 6px squares)
@@ -87,10 +85,10 @@ const TvCheckbox: React.FC<{
           e.preventDefault();
           if (!disabled) onChange(!checked);
         }}
-        className={`w-[16px] h-[16px] rounded-[4px] shrink-0 inline-flex items-center justify-center transition-colors duration-100 outline-none ${
+        className={`w-[16px] h-[16px] rounded-[5px] shrink-0 inline-flex items-center justify-center transition-colors duration-100 outline-none ${
           checked
-            ? 'bg-[#131722] dark:bg-[#f2f2f2] border border-[#131722] dark:border-[#f2f2f2] text-white dark:text-[#131722]'
-            : 'bg-transparent border border-[#b2b5be] dark:border-[#5d606b] hover:border-[#787b86]'
+            ? 'bg-[var(--accent)] border border-[var(--accent)] text-white'
+            : 'bg-transparent border border-[var(--border-control)] hover:border-[var(--text-muted)]'
         }`}
       >
         {checked && (
@@ -911,9 +909,16 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
     origY: number;
   } | null>(null);
 
+  const tabBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [navPill, setNavPill] = useState<{ top: number; height: number; ready: boolean }>({
+    top: 0,
+    height: 36,
+    ready: false,
+  });
+
   useEffect(() => {
     if (open) {
-      setActiveTab(initialTab);
+      setActiveTab(initialTab === 'events' ? 'alerts' : initialTab);
       setSnapshot(JSON.parse(JSON.stringify(settings)));
       setOpenPickerId(null);
       setTemplateMenuOpen(false);
@@ -924,6 +929,18 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialTab]);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const btn = tabBtnRefs.current[activeTab];
+    if (btn) {
+      setNavPill({
+        top: btn.offsetTop,
+        height: btn.offsetHeight,
+        ready: true,
+      });
+    }
+  }, [open, activeTab]);
 
   if (!open) return null;
 
@@ -959,13 +976,13 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
     setTemplateMenuOpen(false);
   };
 
-  const themeBgDefault = isDarkMode ? '#131722' : '#ffffff';
-  const themeGridDefault = isDarkMode ? '#1e222d' : '#f0f3fa';
-  const themeTextDefault = isDarkMode ? '#d1d4dc' : '#131722';
-  const themeLineDefault = isDarkMode ? '#2a2e39' : '#e0e3eb';
+  const themeBgDefault = isDarkMode ? '#090b10' : '#ffffff';
+  const themeGridDefault = isDarkMode ? '#131823' : '#f1f5f9';
+  const themeTextDefault = isDarkMode ? '#d6dce8' : '#131722';
+  const themeLineDefault = isDarkMode ? '#1e2433' : '#e2e8f0';
 
   const numClass =
-    'h-[34px] w-[104px] px-2.5 rounded-[7px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[13px] outline-none focus:border-[#131722] dark:focus:border-[#d1d4dc] transition-colors';
+    'h-[34px] w-[104px] px-2.5 rounded-[7px] border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-main)] font-mono-num text-[13px] outline-none focus:border-[var(--accent)] transition-colors';
 
   const sectionHeading =
     'text-[11px] font-semibold tracking-[0.04em] text-[var(--text-muted)] uppercase pt-1';
@@ -1003,7 +1020,7 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
         className="pointer-events-auto w-full max-w-[680px]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="tv-animate-modal w-full h-auto max-h-[min(684px,90vh)] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[12px] shadow-[0_12px_40px_rgba(0,0,0,0.22)] flex flex-col overflow-hidden transition-[height] duration-150">
+        <div className="tv-animate-modal w-full h-auto max-h-[min(684px,90vh)] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[12px] shadow-[0_16px_48px_rgba(15,23,42,0.2)] dark:shadow-[0_20px_56px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden transition-[height] duration-150">
           {/* Freely Draggable Header with Pointer Capture */}
           <div
             onPointerDown={(e) => {
@@ -1048,25 +1065,42 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
 
           {/* Body: Left Category Nav + Right Panel */}
           <div className="flex-1 flex min-h-0">
-            {/* Left Navigation */}
-            <nav className="w-[180px] py-3 px-2.5 space-y-0.5 shrink-0 bg-[var(--bg-surface)]">
+            {/* Left Navigation with Smooth Sliding Active Pill */}
+            <nav className="relative w-[184px] py-3 px-2.5 space-y-0.5 shrink-0 bg-[var(--bg-panel)] border-r border-[var(--border)]">
+              {navPill.ready && (
+                <div
+                  aria-hidden="true"
+                  style={{
+                    height: `${navPill.height}px`,
+                    transform: `translate3d(0, ${navPill.top - 12}px, 0)`,
+                    transition:
+                      'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  }}
+                  className="pointer-events-none absolute left-2.5 right-2.5 top-3 rounded-[7px] bg-[var(--bg-active-blue)] border border-[var(--accent)]/20"
+                />
+              )}
               {NAV_TABS.map((t) => {
                 const active = activeTab === t.id;
                 return (
                   <button
                     key={t.id}
+                    ref={(el) => {
+                      tabBtnRefs.current[t.id] = el;
+                    }}
                     type="button"
                     onClick={() => {
                       setActiveTab(t.id);
                       setOpenPickerId(null);
                     }}
-                    className={`w-full h-[36px] px-3 rounded-[6px] text-[13.5px] flex items-center gap-2.5 transition-colors cursor-pointer text-left ${
+                    className={`relative z-[1] w-full h-[36px] px-3 rounded-[7px] text-[13.5px] flex items-center gap-2.5 transition-colors cursor-pointer text-left ${
                       active
-                        ? 'bg-[#f0f3fa] dark:bg-[#2a2e39] text-[var(--text-main)] font-medium'
-                        : 'text-[var(--text-main)]/80 hover:bg-[var(--bg-hover)] hover:text-[var(--text-main)] font-normal'
+                        ? 'text-[var(--accent)] font-semibold'
+                        : 'text-[var(--text-main)]/80 hover:bg-[var(--bg-hover)]/70 hover:text-[var(--text-main)] font-normal'
                     }`}
                   >
-                    <span className="shrink-0 text-[var(--text-main)]/85">{t.icon}</span>
+                    <span className={`shrink-0 ${active ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}>
+                      {t.icon}
+                    </span>
                     <span className="truncate">{t.label}</span>
                   </button>
                 );
@@ -2310,16 +2344,6 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
                         />
                       </div>
 
-                      <div>
-                        <TvCheckbox
-                          checked={Boolean(settings.trading.showOrdersInSnapshots)}
-                          onChange={(v) => updateSection('trading', { showOrdersInSnapshots: v })}
-                          label="Orders, executions, and positions in chart snapshots"
-                        />
-                        <p className="text-[11.5px] text-[var(--text-muted)] ml-[26px] mt-1 leading-snug">
-                          Shows your trades on the chart in snapshots
-                        </p>
-                      </div>
                     </div>
                   </>
                 )}
@@ -2398,99 +2422,12 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
                     </div>
                   </>
                 )}
-
-                {/* ==================== 7. EVENTS ==================== */}
-                {activeTab === 'events' && (
-                  <>
-                    <div className={sectionHeading}>Events</div>
-
-                    <div className="grid grid-cols-[148px_172px_auto] items-center gap-2.5">
-                      <TvCheckbox
-                        checked={settings.events.ideas}
-                        onChange={(v) => updateSection('events', { ideas: v })}
-                        label="Ideas"
-                      />
-                      <TvSelect
-                        disabled={!settings.events.ideas}
-                        value={settings.events.ideasFilter}
-                        onChange={(val) =>
-                          updateSection('events', {
-                            ideasFilter: val as 'all' | 'followed' | 'mine',
-                          })
-                        }
-                        options={[
-                          { value: 'all', label: 'All ideas' },
-                          { value: 'followed', label: 'Ideas of followed users' },
-                          { value: 'mine', label: 'My ideas only' },
-                        ]}
-                        className="w-full"
-                      />
-                      <span title="Show published trading ideas on chart timeline">
-                        <HelpCircle className="w-3.5 h-3.5 text-[var(--text-muted)]" />
-                      </span>
-                    </div>
-
-                    <div>
-                      <TvCheckbox
-                        checked={settings.events.economicEvents}
-                        onChange={(v) => updateSection('events', { economicEvents: v })}
-                        label="Economic events"
-                      />
-                    </div>
-
-                    <div>
-                      <TvCheckbox
-                        indented
-                        disabled={!settings.events.economicEvents}
-                        checked={settings.events.onlyFutureEvents}
-                        onChange={(v) => updateSection('events', { onlyFutureEvents: v })}
-                        label="Only future events"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-[148px_auto] items-center gap-2.5 ml-6">
-                      <TvCheckbox
-                        checked={settings.events.sessionBreaks}
-                        onChange={(v) => updateSection('events', { sessionBreaks: v })}
-                        label="Events breaks"
-                      />
-                      <LineStyleSwatchPicker
-                        id="ev-breaks"
-                        color={settings.events.sessionBreaksColor}
-                        fallbackColor="#787b86"
-                        lineStyle={settings.events.sessionBreaksStyle ?? 'dashed'}
-                        disabled={!settings.events.sessionBreaks}
-                        openPickerId={openPickerId}
-                        setOpenPickerId={setOpenPickerId}
-                        onChangeColor={(c) => updateSection('events', { sessionBreaksColor: c })}
-                        onChangeLineStyle={(s) => updateSection('events', { sessionBreaksStyle: s })}
-                        title="Events Breaks Line"
-                      />
-                    </div>
-
-                    <div>
-                      <TvCheckbox
-                        checked={settings.events.latestNews}
-                        onChange={(v) => updateSection('events', { latestNews: v })}
-                        label="Latest news"
-                      />
-                    </div>
-
-                    <div className="pb-1">
-                      <TvCheckbox
-                        checked={settings.events.newsNotification}
-                        onChange={(v) => updateSection('events', { newsNotification: v })}
-                        label="News notification"
-                      />
-                    </div>
-                  </>
-                )}
               </div>
             </div>
           </div>
 
           {/* Footer: Template ⌄ | Cancel | Ok */}
-          <div className="px-6 py-3.5 border-t border-[var(--border)]/70 flex items-center justify-between bg-[var(--bg-surface)] shrink-0">
+          <div className="px-6 py-3.5 border-t border-[var(--border)] flex items-center justify-between bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] shrink-0">
             <div className="relative">
               <button
                 type="button"
@@ -2582,14 +2519,14 @@ export const ChartSettingsModal: React.FC<ChartSettingsModalProps> = ({
               <button
                 type="button"
                 onClick={handleCancel}
-                className="h-[34px] px-4 rounded-[7px] border border-[#131722] dark:border-[var(--border-control)] bg-[var(--bg-surface)] text-[13px] font-medium text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer transition-colors"
+                className="tv-press h-[34px] px-4 rounded-[7px] border border-[var(--border-control)] bg-[var(--bg-surface)] text-[13px] font-medium text-[var(--text-main)] hover:bg-[var(--bg-hover)] cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={onClose}
-                className="h-[34px] px-4 rounded-[7px] bg-[#131722] dark:bg-[var(--accent)] text-white text-[13px] font-semibold hover:opacity-90 cursor-pointer transition-opacity"
+                className="tv-press h-[34px] px-4 rounded-[7px] bg-[#131722] dark:bg-[var(--accent)] text-white text-[13px] font-semibold hover:opacity-90 cursor-pointer"
               >
                 Ok
               </button>

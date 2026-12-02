@@ -131,10 +131,18 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
   return (
     <aside
       ref={railRef}
-      className="relative w-[52px] bg-[var(--bg-surface)] rounded-tr-[4px] flex flex-col items-center py-1 shrink-0 select-none z-30"
+      className="relative w-[52px] bg-[var(--bg-surface)] border-r border-[var(--border)] flex flex-col items-center py-1 shrink-0 select-none z-30"
     >
-      {/* Category Tool Slots (Exact TradingView 52px x 38px per slot) */}
-      <div className="flex flex-col items-center w-full overflow-y-auto overflow-x-hidden pb-1.5">
+      {/* Category Tool Slots (52px x 38px per slot with subtle OpenMarket scroll-fade mask) */}
+      <div
+        style={{
+          maskImage:
+            'linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 12px), transparent 100%)',
+          WebkitMaskImage:
+            'linear-gradient(to bottom, transparent 0, #000 8px, #000 calc(100% - 12px), transparent 100%)',
+        }}
+        className="flex flex-col items-center w-full overflow-y-auto overflow-x-hidden py-1"
+      >
         {TOOL_GROUPS.map((group) => {
           const currentId = groupActiveTool[group.id] || group.defaultTool;
           const toolDef = ALL_TOOLS_MAP[currentId];
@@ -151,9 +159,9 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
                 type="button"
                 onClick={() => onSelectTool(currentId)}
                 title={`${toolDef.label}${toolDef.shortcut ? ` (${toolDef.shortcut})` : ''}`}
-                className={`w-[34px] h-[34px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+                className={`tv-press w-[34px] h-[34px] rounded-[7px] flex items-center justify-center cursor-pointer ${
                   isGroupActive
-                    ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                    ? 'bg-[var(--bg-active-blue)] text-[var(--accent)]'
                     : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
                 }`}
               >
@@ -205,9 +213,9 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
             type="button"
             onClick={() => onSelectTool('measure')}
             title="Measure Price & Bars (Drag)"
-            className={`w-[34px] h-[34px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+            className={`tv-press w-[34px] h-[34px] rounded-[7px] flex items-center justify-center cursor-pointer ${
               activeTool === 'measure'
-                ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                ? 'bg-[var(--bg-active-blue)] text-[var(--accent)]'
                 : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
             }`}
           >
@@ -221,9 +229,9 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
             type="button"
             onClick={() => onSelectTool('zoom_in')}
             title="Zoom In (Drag Box on Chart)"
-            className={`w-[34px] h-[34px] rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
+            className={`tv-press w-[34px] h-[34px] rounded-[7px] flex items-center justify-center cursor-pointer ${
               activeTool === 'zoom_in'
-                ? 'bg-[var(--bg-active)] text-[var(--accent)]'
+                ? 'bg-[var(--bg-active-blue)] text-[var(--accent)]'
                 : 'text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
             }`}
           >
@@ -437,7 +445,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
       {openGroup && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="fixed left-[56px] w-[256px] max-h-[calc(100vh-64px)] overflow-y-auto bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] py-2 z-50"
+          className="tv-animate-menu fixed left-[56px] w-[256px] max-h-[calc(100vh-64px)] overflow-y-auto bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] py-2 z-50"
         >
           {openGroup.tools.map((tool, idx) => {
             const prevSection = idx > 0 ? openGroup.tools[idx - 1].section : null;
@@ -503,7 +511,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
       {openMenuId === 'magnet' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="fixed left-[56px] w-[212px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] p-1.5 z-50 select-none"
+          className="tv-animate-menu fixed left-[56px] w-[212px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1.5 z-50 select-none"
         >
           <button
             type="button"
@@ -568,7 +576,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
       {openMenuId === 'lock' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="fixed left-[56px] w-[216px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] p-1.5 z-50 text-[14px]"
+          className="tv-animate-menu fixed left-[56px] w-[216px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1.5 z-50 text-[14px]"
         >
           <button
             type="button"
@@ -588,7 +596,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
       {openMenuId === 'hide' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="fixed left-[56px] w-[216px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] p-1.5 z-50 text-[14px]"
+          className="tv-animate-menu fixed left-[56px] w-[216px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1.5 z-50 text-[14px]"
         >
           <button
             type="button"
@@ -608,7 +616,7 @@ export const LeftToolbar: React.FC<LeftToolbarProps> = React.memo(({
       {openMenuId === 'trash' && (
         <div
           style={{ top: `${menuTop}px` }}
-          className="fixed left-[56px] w-[224px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] p-1.5 z-50 text-[14px]"
+          className="tv-animate-menu fixed left-[56px] w-[224px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] p-1.5 z-50 text-[14px]"
         >
           {selectedDrawingId && (
             <button

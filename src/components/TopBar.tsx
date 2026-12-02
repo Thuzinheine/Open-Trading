@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import {
   LineChart,
   AreaChart,
@@ -127,6 +127,27 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   const ctRef = useRef<HTMLDivElement>(null);
   const saveRef = useRef<HTMLDivElement>(null);
   const snapRef = useRef<HTMLDivElement>(null);
+  const tfStripRef = useRef<HTMLDivElement>(null);
+  const tfBtnRefs = useRef<Record<string, HTMLElement | null>>({});
+  const [tfIndicator, setTfIndicator] = useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+
+  useLayoutEffect(() => {
+    const strip = tfStripRef.current;
+    const activeEl = tfBtnRefs.current[interval];
+    if (strip && activeEl) {
+      setTfIndicator({
+        left: activeEl.offsetLeft,
+        width: activeEl.offsetWidth,
+        ready: true,
+      });
+    } else {
+      setTfIndicator((prev) => ({ ...prev, ready: false }));
+    }
+  }, [interval]);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -172,63 +193,78 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
   const isCustomQuickTf = !QUICK_TFS.some((q) => q.value === interval);
 
   return (
-    <header className="h-[38px] bg-[var(--bg-surface)] flex items-center pr-2.5 gap-0 shrink-0 select-none z-30 text-[14px]">
-      {/* Exact 52px x 38px Top-Left Cell aligned directly above the 52px LeftToolbar */}
-      <div className="w-[52px] h-[38px] flex items-center justify-center shrink-0">
+    <header className="h-[42px] bg-[var(--bg-surface)] border-b border-[var(--border)] flex items-center pr-2.5 gap-0 shrink-0 select-none z-30 text-[13.5px]">
+      {/* Exact 52px Top-Left Brand Cell aligned directly above the 52px LeftToolbar */}
+      <div className="w-[52px] h-full flex items-center justify-center shrink-0">
         <button
           type="button"
           onClick={onOpenSettings}
-          title="Workspace & Chart Settings"
-          className="relative w-[28px] h-[28px] rounded-full bg-[#687e99] hover:opacity-90 text-white text-[13px] font-semibold inline-flex items-center justify-center cursor-pointer transition-opacity"
+          title="TradePulse Workspace & Chart Settings"
+          className="tv-press relative w-[28px] h-[28px] rounded-[8px] bg-[#131722] dark:bg-[var(--bg-elevated)] border border-transparent dark:border-white/[0.1] hover:bg-[var(--accent)] dark:hover:border-[var(--accent)]/60 text-white text-[11px] font-bold tracking-tight inline-flex items-center justify-center cursor-pointer shadow-xs"
         >
-          <span>T</span>
+          <span>TP</span>
           {openPositionsCount > 0 && (
-            <span className="absolute -top-1 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#f23645] border-2 border-[var(--bg-surface)] text-white text-[10px] font-bold inline-flex items-center justify-center leading-none">
+            <span className="absolute -top-1 -right-1.5 min-w-[17px] h-[17px] px-1 rounded-full bg-[var(--down)] border-2 border-[var(--bg-surface)] text-white text-[9.5px] font-mono-num font-bold inline-flex items-center justify-center leading-none">
               {openPositionsCount}
             </span>
           )}
         </button>
       </div>
 
-      {/* Exact TradingView 28px Neutral Gray Symbol Search Pill */}
+      {/* OpenMarket Crisp Symbol Search Trigger */}
       <button
         type="button"
         onClick={onOpenSearch}
-        className="h-[28px] min-w-[126px] pl-3 pr-[2px] rounded-full bg-[#ebebeb] dark:bg-[#2a2a2a] hover:bg-[#e0e0e0] dark:hover:bg-[#383838] flex items-center justify-between gap-2 font-semibold text-[14px] text-[var(--text-main)] transition-colors whitespace-nowrap shrink-0 cursor-pointer ml-1 mr-0.5"
+        className="tv-press h-[28px] min-w-[126px] pl-3 pr-[3px] rounded-full bg-[var(--bg-elevated)] hover:bg-[var(--bg-hover)] border border-[var(--border)]/80 dark:border-white/[0.06] flex items-center justify-between gap-2 font-semibold text-[13.5px] text-[var(--text-main)] whitespace-nowrap shrink-0 cursor-pointer ml-0.5 mr-0.5"
         title="Symbol Search (Ctrl+K)"
       >
-        <span className="tracking-[-0.01em] truncate">{currentSymbol}</span>
-        <span className="w-[24px] h-[24px] rounded-full bg-[var(--bg-surface)] inline-flex items-center justify-center text-[var(--text-main)] shrink-0">
-          <TwoCandlesPillIcon className="w-[17px] h-[17px]" />
+        <span className="font-mono-num tracking-[-0.02em] truncate">{currentSymbol}</span>
+        <span className="w-[22px] h-[22px] rounded-full bg-[var(--bg-surface)] border border-[var(--border)]/50 inline-flex items-center justify-center text-[var(--text-main)] shrink-0">
+          <TwoCandlesPillIcon className="w-[15px] h-[15px]" />
         </span>
       </button>
 
-      {/* Compare / Add Symbol (+) — Official 28x28 SVG */}
+      {/* Compare / Add Symbol (+) */}
       <button
         type="button"
         onClick={onOpenSearch}
-        className="h-[34px] w-[34px] rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors shrink-0 cursor-pointer"
+        className="tv-press h-[32px] w-[32px] rounded-[6px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] shrink-0 cursor-pointer"
         title="Compare or Add Symbol"
       >
-        <CompareCirclePlusIcon className="w-[26px] h-[26px]" />
+        <CompareCirclePlusIcon className="w-[24px] h-[24px]" />
       </button>
 
-      <div className="w-px h-[22px] bg-[var(--border)] mx-1.5 shrink-0" />
+      <div className="w-px h-[20px] bg-[var(--border)] mx-1.5 shrink-0" />
 
-      {/* Timeframes (15m 1h 4h D W) — Active text in official TradingView Blue (#2962ff) */}
-      <div className="hidden md:flex items-center gap-0.5 shrink-0">
+      {/* Timeframes (15m 1h 4h D W) with Smooth Sliding Active Pill Indicator */}
+      <div ref={tfStripRef} className="relative hidden md:flex items-center gap-0.5 shrink-0">
+        {tfIndicator.ready && (
+          <div
+            aria-hidden="true"
+            style={{
+              width: `${tfIndicator.width}px`,
+              transform: `translate3d(${tfIndicator.left}px, 0, 0)`,
+              transition:
+                'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), width 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+            }}
+            className="pointer-events-none absolute top-0 left-0 h-[28px] rounded-[6px] bg-[var(--bg-active-blue)] border border-[var(--accent)]/20"
+          />
+        )}
         {QUICK_TFS.map((tf) => {
           const active = interval === tf.value;
           return (
             <button
               key={tf.value}
+              ref={(el) => {
+                tfBtnRefs.current[tf.value] = el;
+              }}
               type="button"
               onMouseEnter={() => onPrefetchInterval?.(tf.value)}
               onClick={() => onIntervalChange(tf.value)}
-              className={`h-[32px] px-[7px] rounded-[4px] text-[14px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`relative z-[1] h-[28px] px-[8px] rounded-[6px] text-[13px] font-mono-num transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 active
-                  ? 'bg-[var(--bg-active)] text-[var(--accent)] font-normal'
-                  : 'text-[var(--text-main)] font-normal hover:bg-[var(--bg-hover)]'
+                  ? 'text-[var(--accent)] font-semibold'
+                  : 'text-[var(--text-main)]/85 font-medium hover:text-[var(--text-main)] hover:bg-[var(--bg-hover)]/60'
               }`}
             >
               {tf.label}
@@ -236,7 +272,12 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
           );
         })}
         {isCustomQuickTf && (
-          <span className="h-[32px] px-[7px] rounded-[4px] text-[14px] bg-[var(--bg-active)] text-[var(--accent)] font-normal inline-flex items-center">
+          <span
+            ref={(el) => {
+              tfBtnRefs.current[interval] = el;
+            }}
+            className="relative z-[1] h-[28px] px-[8px] rounded-[6px] text-[13px] font-mono-num text-[var(--accent)] font-semibold inline-flex items-center"
+          >
             {interval}
           </span>
         )}
@@ -247,14 +288,14 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
         <button
           type="button"
           onClick={() => setTfMenuOpen((v) => !v)}
-          className="h-[32px] px-1.5 rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1 text-[14px] font-normal text-[var(--text-main)] transition-colors cursor-pointer"
+          className="tv-press h-[28px] px-1.5 rounded-[6px] hover:bg-[var(--bg-hover)] inline-flex items-center gap-1 text-[13px] font-medium text-[var(--text-main)] cursor-pointer"
           title="Chart interval"
         >
-          <span className="md:hidden font-semibold">{interval.toUpperCase()}</span>
-          <TvChevronDownIcon className="w-[8px] h-[4px] text-[var(--text-main)]" />
+          <span className="md:hidden font-mono-num font-semibold">{interval.toUpperCase()}</span>
+          <TvChevronDownIcon className="w-[8px] h-[4px] text-[var(--text-muted)]" />
         </button>
         {tfMenuOpen && (
-          <div className="absolute left-0 top-[36px] w-44 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] py-1.5 z-50">
+          <div className="tv-animate-menu absolute left-0 top-[35px] w-44 bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] py-1.5 z-50">
             {ALL_TFS.map((tf) => (
               <button
                 key={tf.value}
@@ -264,9 +305,9 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
                   onIntervalChange(tf.value);
                   setTfMenuOpen(false);
                 }}
-                className={`w-full px-3.5 py-1.5 text-left text-[13px] flex items-center justify-between hover:bg-[var(--bg-hover)] cursor-pointer ${
+                className={`w-full px-3.5 py-1.5 text-left text-[13px] flex items-center justify-between hover:bg-[var(--bg-hover)] cursor-pointer transition-colors ${
                   interval === tf.value
-                    ? 'text-[var(--accent)] font-semibold bg-[var(--bg-active)]'
+                    ? 'text-[var(--accent)] font-semibold bg-[var(--bg-active-blue)]'
                     : 'text-[var(--text-main)]'
                 }`}
               >
@@ -278,20 +319,20 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
         )}
       </div>
 
-      <div className="w-px h-[22px] bg-[var(--border)] mx-1.5 shrink-0" />
+      <div className="w-px h-[20px] bg-[var(--border)] mx-1.5 shrink-0" />
 
-      {/* Chart Type Dropdown (Official 28x28 Hollow Candles SVG) */}
+      {/* Chart Type Dropdown */}
       <div className="relative shrink-0" ref={ctRef}>
         <button
           type="button"
           onClick={() => setCtMenuOpen((v) => !v)}
-          className="h-[34px] w-[36px] rounded-[4px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] transition-colors whitespace-nowrap cursor-pointer"
+          className="tv-press h-[32px] w-[34px] rounded-[6px] hover:bg-[var(--bg-hover)] inline-flex items-center justify-center text-[var(--text-main)] whitespace-nowrap cursor-pointer"
           title={`Chart Style: ${currentCt.label}`}
         >
           {currentCt.icon}
         </button>
         {ctMenuOpen && (
-          <div className="absolute left-0 top-[36px] w-48 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] py-1.5 z-50">
+          <div className="tv-animate-menu absolute left-0 top-[36px] w-48 bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] py-1.5 z-50">
             {CHART_TYPES.map((ct) => (
               <button
                 key={ct.value}
@@ -429,7 +470,7 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
             </button>
           </div>
           {saveMenuOpen && (
-            <div className="absolute right-0 top-[36px] w-48 bg-[var(--bg-surface)] border border-[var(--border)] rounded-[8px] shadow-[0_6px_24px_rgba(0,0,0,0.14)] py-1.5 z-50 text-[13.5px] text-[var(--text-main)]">
+            <div className="tv-animate-menu absolute right-0 top-[36px] w-48 bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] py-1.5 z-50 text-[13.5px] text-[var(--text-main)]">
               <button
                 type="button"
                 onClick={() => {
@@ -516,7 +557,7 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
           {snapMenuOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-[36px] w-[262px] bg-[var(--bg-surface)] border border-black/[0.08] dark:border-white/[0.12] rounded-[10px] shadow-[0_8px_28px_rgba(0,0,0,0.14)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.5)] py-2 z-50 select-none"
+              className="tv-animate-menu absolute right-0 top-[36px] w-[262px] bg-[var(--bg-surface)] dark:bg-[var(--bg-elevated)] border border-[var(--border)] dark:border-white/[0.08] rounded-[10px] shadow-[0_10px_28px_rgba(15,23,42,0.14)] dark:shadow-[0_14px_36px_rgba(0,0,0,0.55)] py-2 z-50 select-none"
             >
               <div className="px-4 pt-1 pb-2 text-[11px] font-medium tracking-[0.06em] uppercase text-[var(--text-muted)]">
                 Chart Snapshot
@@ -641,20 +682,20 @@ export const TopBar: React.FC<TopBarProps> = React.memo(({
           )}
         </button>
 
-        {/* Clean Rounded Pill Trade Button (Exact TradingView 28px x 14px radius) */}
+        {/* Clean OpenMarket Trade Button */}
         <button
           type="button"
           onClick={onToggleTrade}
-          className={`h-[28px] px-3.5 ml-1 rounded-[14px] border text-[14px] font-normal inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+          className={`tv-press h-[28px] px-3.5 ml-1 rounded-[8px] border text-[13px] font-medium inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
             isTradeOpen
               ? 'border-[var(--accent)] bg-[var(--bg-active-blue)] text-[var(--accent)]'
-              : 'border-[var(--border)] text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
+              : 'border-[var(--border-control)] bg-[var(--bg-elevated)]/60 text-[var(--text-main)] hover:bg-[var(--bg-hover)]'
           }`}
           title="Paper Trading Panel"
         >
           <span>Trade</span>
           {openPositionsCount > 0 && (
-            <span className="font-mono-num text-[12px] font-semibold">({openPositionsCount})</span>
+            <span className="font-mono-num text-[11.5px] font-semibold">({openPositionsCount})</span>
           )}
         </button>
       </div>

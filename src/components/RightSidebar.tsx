@@ -81,7 +81,7 @@ interface RightSidebarProps {
   onToggleVisible: () => void;
   onToggleTrade: () => void;
   onOpenIndicators?: () => void;
-  onOpenSettings: (tab?: 'symbol' | 'events') => void;
+  onOpenSettings: (tab?: 'symbol' | 'alerts' | 'events') => void;
   watchlists: WatchlistCollection[];
   activeListId: string;
   onSelectWatchlist: (id: string) => void;
@@ -170,11 +170,11 @@ const WatchlistRow = React.memo<{
         onClick={() => onSelectSymbol(w.sym)}
         onContextMenu={(e) => onOpenContextMenu(e, w.sym)}
         style={gridColsStyle}
-        className={`group relative grid items-center pl-0 pr-2 h-[33px] text-[14px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
+        className={`group relative grid items-center pl-0 pr-2 h-[34px] text-[13.5px] font-normal cursor-pointer transition-colors border-b border-[var(--border-subtle)] ${
           isDragging ? 'opacity-40' : ''
         } ${
           isActive
-            ? 'ring-[1.5px] ring-inset ring-[var(--text-main)] rounded-[6px] bg-[var(--bg-surface)] z-[1]'
+            ? 'bg-[var(--bg-active-blue)] ring-1 ring-inset ring-[var(--accent)]/30 rounded-[6px] z-[1]'
             : 'hover:bg-[var(--bg-hover)]'
         }`}
       >
@@ -1146,8 +1146,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
   };
 
   return (
-    <div className="relative flex gap-[4px] shrink-0 h-full select-none">
-      {/* Left-Edge Tab Hider Notch (Exact TradingView 9x27px sidebar collapse/expand handle) */}
+    <div className="relative flex gap-0 shrink-0 h-full select-none">
+      {/* Left-Edge Tab Hider Notch */}
       <button
         type="button"
         onClick={onToggleVisible}
@@ -1165,7 +1165,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
       {visible && (
         <aside
           style={{ width: `${effectiveSidebarWidth}px` }}
-          className="relative hidden lg:flex flex-col bg-[var(--bg-surface)] rounded-[4px] overflow-hidden h-full"
+          className="relative hidden lg:flex flex-col bg-[var(--bg-panel)] border-l border-[var(--border)] overflow-hidden h-full"
         >
           {/* Draggable left-edge sidebar width resizer */}
           <div
@@ -1996,7 +1996,7 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                 )}
               </div>
 
-                {/* Draggable Horizontal Split Handle between Watchlist & Symbol Details */}
+                {/* Draggable Horizontal 1px Hairline Split Handle between Watchlist & Symbol Details */}
                 <div
                   onPointerDown={handleStartResizeSplit}
                   onDoubleClick={() => setWatchlistRatio(52)}
@@ -2004,27 +2004,27 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
                   aria-orientation="horizontal"
                   aria-label="Resize Watchlist and Symbol Details"
                   title="Drag to resize Watchlist / Details (Double-click to reset)"
-                  className={`group/split relative h-[5px] shrink-0 flex items-center justify-center cursor-row-resize select-none touch-none transition-colors ${
+                  className={`group/split relative h-px shrink-0 flex items-center justify-center cursor-row-resize select-none touch-none transition-colors ${
                     isDraggingSplit
-                      ? 'bg-[var(--accent)]/25'
-                      : 'bg-[var(--bg-gutter)] hover:bg-[var(--accent)]/20'
+                      ? 'bg-[var(--accent)]'
+                      : 'bg-[var(--border)] hover:bg-[var(--accent)]/60'
                   }`}
                 >
-                  {/* Generous invisible hit zone spanning the top edge of Details Box */}
+                  {/* Generous invisible hit zone spanning the divider */}
                   <span className="absolute -top-[5px] -bottom-[5px] inset-x-0 z-20 cursor-row-resize" />
                   <span
                     className={`relative z-30 h-[2px] rounded-full transition-all duration-150 ${
                       isDraggingSplit
                         ? 'w-12 bg-[var(--accent)]'
-                        : 'w-8 bg-[var(--text-muted)]/35 group-hover/split:w-12 group-hover/split:bg-[var(--accent)]'
+                        : 'w-8 bg-transparent group-hover/split:w-12 group-hover/split:bg-[var(--accent)]'
                     }`}
                   />
                 </div>
 
-                {/* Bottom Scrollable Symbol Details Panel (Compact TradingView Match) */}
+                {/* Bottom Scrollable Symbol Details Panel */}
                 <div
                   ref={detailsScrollRef}
-                  className="flex-1 min-h-[72px] overflow-y-auto px-3 pt-2 pb-3 bg-[var(--bg-surface)]"
+                  className="flex-1 min-h-[72px] overflow-y-auto px-3 pt-2.5 pb-3 bg-[var(--bg-panel)]"
                 >
                 {/* Sticky Header Row: Logo + Symbol | Grid, Notes, More */}
                 <div className="flex items-center justify-between mb-1.5">
@@ -2556,8 +2556,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
         </aside>
       )}
 
-      {/* Far-Right TradingView Icon Rail (Exact 45px Width, Full Native 44x44 Official SVGs with 3px-inset 8px-radius hover) */}
-      <aside className="w-[45px] bg-[var(--bg-surface)] rounded-tl-[4px] flex flex-col items-center py-0.5 justify-between shrink-0 overflow-y-auto overflow-x-hidden">
+      {/* Far-Right Icon Rail (45px Width with 1px hairline border) */}
+      <aside className="w-[45px] bg-[var(--bg-surface)] border-l border-[var(--border)] flex flex-col items-center py-0.5 justify-between shrink-0 overflow-y-auto overflow-x-hidden">
         {/* Top Rail Icons */}
         <div className="flex flex-col items-center gap-[2px]">
           <button
@@ -2668,8 +2668,8 @@ export const RightSidebar: React.FC<RightSidebarProps> = React.memo(({
 
           <button
             type="button"
-            onClick={() => onOpenSettings('events')}
-            title="Calendars & Events"
+            onClick={() => onOpenSettings('alerts')}
+            title="Alert & Notification Settings"
             className="relative w-[44px] h-[44px] flex items-center justify-center cursor-pointer group/rail"
           >
             <span className="absolute inset-[3px] rounded-[8px] group-hover/rail:bg-[var(--bg-hover)] transition-colors" />
