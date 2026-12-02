@@ -362,16 +362,6 @@ export const FlagRibbon: React.FC<FlagRibbonProps> = ({
   );
 };
 
-export function getRollCharWidth(ch: string): string {
-  if (ch >= '0' && ch <= '9') return '0.6em';
-  if (ch === '.' || ch === ',') return '0.27em';
-  if (ch === '+' || ch === '-' || ch === '\u2212') return '0.54em';
-  if (ch === '%') return '0.76em';
-  if (ch === '(' || ch === ')') return '0.34em';
-  if (ch === ' ') return '0.3em';
-  return '0.66em';
-}
-
 const RollCharSlot: React.FC<{
   ch: string;
   colorClass?: string;
@@ -388,7 +378,10 @@ const RollCharSlot: React.FC<{
   const isPunct = ch === '.' || ch === ',' || ch === ' ';
 
   return (
-    <span className={`roll-slot ${colorClass}`} style={{ width: getRollCharWidth(ch) }}>
+    <span className={`roll-slot ${colorClass}`}>
+      <span aria-hidden="true" className="invisible pointer-events-none select-none leading-none">
+        {ch === ' ' ? '\u00A0' : ch}
+      </span>
       {!isPunct && seq > 0 && outCh && (
         <span
           key={`out-${seq}`}
@@ -443,46 +436,28 @@ export const SplitPrice: React.FC<SplitPriceProps> = React.memo(({
   prevFormatted,
   isUp,
   className = '',
-  highlightTail,
 }) => {
   if (!formatted || formatted === '-') {
-    return <span className={className}>-</span>;
+    return <span className={`wl-cell__value ${className}`}>-</span>;
   }
 
-  let splitAt = -1;
-
-  if (prevFormatted && prevFormatted !== formatted && prevFormatted.length === formatted.length) {
-    for (let i = 0; i < formatted.length; i++) {
-      if (formatted[i] !== prevFormatted[i]) {
-        splitAt = i;
-        break;
-      }
-    }
-  }
-
-  if (splitAt === -1) {
-    const dotIdx = formatted.indexOf('.');
-    if (dotIdx === -1) {
-      splitAt = formatted.length;
-    } else {
-      const decimals = formatted.slice(dotIdx + 1);
-      const tailLen = highlightTail ?? (decimals.length >= 3 ? 2 : 1);
-      splitAt = Math.max(dotIdx + 1, formatted.length - tailLen);
-    }
-  }
-
+  const hasTicked = Boolean(prevFormatted && prevFormatted !== formatted);
   const dotIdx = formatted.indexOf('.');
   const anchor = dotIdx !== -1 ? dotIdx : formatted.length;
-  const tailColor = isUp ? 'text-[#089981]' : 'text-[#f23645]';
 
   return (
-    <span className={`inline-flex items-center whitespace-nowrap ${className}`} aria-label={formatted}>
-      {Array.from(formatted).map((ch, idx) => (
-        <RollCharSlot
-          key={idx - anchor}
-          ch={ch}
-          colorClass={idx >= splitAt ? tailColor : ''}
+    <span className={`wl-cell__value ${className}`} aria-label={formatted}>
+      {hasTicked && (
+        <span
+          key={formatted}
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-0 -z-10 rounded-[3px] ${
+            isUp ? 'animate-flash-up' : 'animate-flash-down'
+          }`}
         />
+      )}
+      {Array.from(formatted).map((ch, idx) => (
+        <RollCharSlot key={idx - anchor} ch={ch} />
       ))}
     </span>
   );
@@ -506,6 +481,14 @@ export function syncRollingDomText(
   if (prevText === nextText) return;
   container.setAttribute('data-roll-val', nextText);
 
+  const createSizer = (ch: string) => {
+    const sizer = document.createElement('span');
+    sizer.setAttribute('aria-hidden', 'true');
+    sizer.className = 'invisible pointer-events-none select-none leading-none';
+    sizer.textContent = ch === ' ' ? '\u00A0' : ch;
+    return sizer;
+  };
+
   if (!animate || !prevText || prevText.length !== nextText.length || container.children.length !== nextText.length) {
     container.textContent = '';
     const frag = document.createDocumentFragment();
@@ -513,8 +496,8 @@ export function syncRollingDomText(
       const ch = nextText[i];
       const slot = document.createElement('span');
       slot.className = 'roll-slot';
-      slot.style.width = getRollCharWidth(ch);
       slot.setAttribute('data-ch', ch);
+      slot.appendChild(createSizer(ch));
 
       const charEl = document.createElement('span');
       charEl.className = 'roll-char';
@@ -534,11 +517,11 @@ export function syncRollingDomText(
     if (oldCh === ch) continue;
 
     slot.setAttribute('data-ch', ch);
-    slot.style.width = getRollCharWidth(ch);
+    slot.textContent = '';
+    slot.appendChild(createSizer(ch));
 
     const isPunct = ch === '.' || ch === ',' || ch === ' ';
     if (isPunct) {
-      slot.textContent = '';
       const charEl = document.createElement('span');
       charEl.className = 'roll-char';
       charEl.textContent = ch;
@@ -546,7 +529,6 @@ export function syncRollingDomText(
       continue;
     }
 
-    slot.textContent = '';
     const outEl = document.createElement('span');
     outEl.className = 'roll-char animate-roll-out-down pointer-events-none';
     outEl.textContent = oldCh;
@@ -559,4 +541,5 @@ export function syncRollingDomText(
     slot.appendChild(inEl);
   }
 }
+
 

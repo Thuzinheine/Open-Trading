@@ -45,9 +45,9 @@ export const ScaleBadgesLayer: React.FC<{
             paddingRight: '3px',
             fontSize: `${scaleFontSize || 10}px`,
             fontFamily:
-              '"Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+              '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
             fontVariantNumeric: 'tabular-nums',
-            fontFeatureSettings: '"tnum" 1, "lnum" 1, "zero" 0',
+            fontFeatureSettings: '"tnum" 1',
           }}
         >
           <span className="font-medium leading-[13px] whitespace-nowrap tracking-[-0.01em]">

@@ -222,7 +222,7 @@ const WatchlistRow = React.memo<{
         </div>
 
         {cols.last && (
-          <span className="text-right font-mono-num text-[11.5px] text-[var(--text-main)] font-normal tabular-nums px-1 whitespace-nowrap">
+          <span className="text-right font-mono-num text-[12px] text-[var(--text-main)] font-normal tabular-nums px-1 whitespace-nowrap">
             {t ? (
               <SplitPrice
                 formatted={fmtPrice(t.last)}
@@ -230,54 +230,58 @@ const WatchlistRow = React.memo<{
                 isUp={tickUp}
               />
             ) : (
-              '-'
+              <span className="wl-cell__value">-</span>
             )}
           </span>
         )}
 
         {cols.chg && (
           <span
-            className={`text-right font-mono-num text-[11.5px] font-normal tabular-nums px-1 whitespace-nowrap ${
+            className={`text-right font-mono-num text-[12px] font-normal tabular-nums px-1 whitespace-nowrap ${
               t ? (isUp ? 'text-[#089981]' : 'text-[#f23645]') : 'text-[var(--text-muted)]'
             }`}
           >
             {t ? (
               <RollingNumber
                 value={`${t.chg < 0 ? '\u2212' : ''}${fmtPrice(Math.abs(t.chg))}`}
-                className="justify-end"
+                className="wl-cell__value justify-end"
               />
             ) : (
-              '-'
+              <span className="wl-cell__value">-</span>
             )}
           </span>
         )}
 
         {cols.chgPct && (
           <span
-            className={`text-right font-mono-num text-[11.5px] font-normal tabular-nums px-1 whitespace-nowrap ${
+            className={`text-right font-mono-num text-[12px] font-normal tabular-nums px-1 whitespace-nowrap ${
               t ? (isUp ? 'text-[#089981]' : 'text-[#f23645]') : 'text-[var(--text-muted)]'
             }`}
           >
             {t ? (
               <RollingNumber
                 value={`${t.pct < 0 ? '\u2212' : ''}${Math.abs(t.pct).toFixed(2)}%`}
-                className="justify-end"
+                className="wl-cell__value justify-end"
               />
             ) : (
-              '-'
+              <span className="wl-cell__value">-</span>
             )}
           </span>
         )}
 
         {cols.volume && (
-          <span className="text-right font-mono-num font-normal tabular-nums text-[var(--text-muted)] text-[11px] px-1 truncate">
-            {t ? fmtCompact(t.baseVol ?? (t.last > 0 ? t.vol / t.last : 0)) : '-'}
+          <span className="text-right font-mono-num font-normal tabular-nums text-[#5a5a5a] dark:text-[var(--text-muted)] text-[12px] px-1 truncate">
+            <span className="wl-cell__value">
+              {t ? fmtCompact(t.baseVol ?? (t.last > 0 ? t.vol / t.last : 0)) : '-'}
+            </span>
           </span>
         )}
 
         {cols.extHours && (
-          <span className="text-right font-mono-num font-normal tabular-nums text-[var(--text-muted)] text-[11px] px-1 truncate">
-            {t && t.low > 0 ? `${(((t.high - t.low) / t.low) * 100).toFixed(1)}%` : '-'}
+          <span className="text-right font-mono-num font-normal tabular-nums text-[#5a5a5a] dark:text-[var(--text-muted)] text-[12px] px-1 truncate">
+            <span className="wl-cell__value">
+              {t && t.low > 0 ? `${(((t.high - t.low) / t.low) * 100).toFixed(1)}%` : '-'}
+            </span>
           </span>
         )}
 

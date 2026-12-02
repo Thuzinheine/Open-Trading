@@ -62,9 +62,24 @@ body,
 }
 
 .font-mono-num {
-  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1, 'lnum' 1, 'zero' 0;
+  font-feature-settings: 'tnum' 1;
+}
+
+.wl-cell__value {
+  position: relative;
+  z-index: 0;
+  display: inline-block;
+  min-width: 0;
+  padding: 1px 3px;
+  margin: 0 -3px 0 0;
+  border-radius: 3px;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
 }
 
 .font-condensed {
@@ -89,18 +104,18 @@ body,
 }
 
 @keyframes flashUp {
-  0% { background-color: rgba(8, 153, 129, 0.22); }
+  0% { background-color: rgba(20, 96, 221, 0.28); }
   100% { background-color: transparent; }
 }
 @keyframes flashDown {
-  0% { background-color: rgba(242, 54, 69, 0.22); }
+  0% { background-color: rgba(255, 0, 60, 0.26); }
   100% { background-color: transparent; }
 }
 .animate-flash-up {
-  animation: flashUp 0.45s ease-out;
+  animation: flashUp 0.55s ease-out;
 }
 .animate-flash-down {
-  animation: flashDown 0.45s ease-out;
+  animation: flashDown 0.55s ease-out;
 }
 
 @keyframes livePulse {
